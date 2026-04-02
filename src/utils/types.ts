@@ -86,6 +86,10 @@ export interface PlayerState {
   soundEnabled: boolean;
   masterVolume: number; // 0.0 - 1.0
   kanjiMode: boolean; // true = むずかしい (kanji), false = かんたん (hiragana only)
+  activeQuests: string[];
+  completedQuests: string[];
+  questProgress: Record<string, Record<string, number>>; // questId -> targetId -> count
+  poisonedUntil?: number; // Unix timestamp (ms) when poison DoT expires
 }
 
 export interface MonsterTemplate {
@@ -111,12 +115,13 @@ export interface ItemDefinition {
   type: ItemType;
   stats?: Partial<Stats>;
   effect?: {
-    type: 'heal' | 'buff' | 'escape';
+    type: 'heal' | 'buff' | 'escape' | 'dungeonEscape';
     value: number;
   };
   buyPrice: number;
   sellPrice: number;
   unsellable?: boolean; // Legendary items: cannot sell, cannot unequip
+  dungeonMapId?: string; // For dungeon-specific keys: the mapId this key belongs to
 }
 
 export interface QuizQuestion {
@@ -156,4 +161,32 @@ export interface ShopData {
   id: string;
   nameKey: string;
   items: string[]; // item IDs
+}
+
+export type QuestStatus = 'available' | 'active' | 'completed';
+
+export interface QuestObjective {
+  type: 'talk' | 'defeat' | 'collect' | 'visit';
+  targetId: string;      // NPC id, monster id, item id, or map id
+  count?: number;         // for 'defeat' and 'collect' (default 1)
+  descriptionKey: string; // i18n key for objective text
+}
+
+export interface QuestReward {
+  exp?: number;
+  gold?: number;
+  items?: { itemId: string; quantity: number }[];
+}
+
+export interface QuestDefinition {
+  id: string;
+  titleKey: string;       // i18n key
+  descriptionKey: string; // i18n key
+  act: number;
+  prerequisites?: string[];  // quest IDs or storyFlags that must be true
+  objectives: QuestObjective[];
+  rewards: QuestReward;
+  giverNpcId?: string;    // NPC who offers/gives the quest (defaults to turnInNpcId)
+  turnInNpcId?: string;
+  turnInMapId?: string;
 }

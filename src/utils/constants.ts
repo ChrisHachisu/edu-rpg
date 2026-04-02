@@ -46,7 +46,27 @@ export const MAX_INVENTORY_SIZE = 20;
 export const GOLD_SELL_RATIO = 0.5;
 
 // Font
-export const FONT_FAMILY = 'PixelMplus12, monospace';
+export const FONT_FAMILY = "'Helvetica Neue', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif";
+
+// Overworld tile types (Act 2+)
+export const TILE_OVERWORLD_WIND = 13;
+export const TILE_DENSE_FOREST = 14;
+
+// Dungeon tile types (new structural tiles)
+export const TILE_SAVE_CRYSTAL = 14;
+export const TILE_LOCKED_DOOR = 15;
+export const TILE_FLOOR_KEY = 16;
+export const TILE_HIDDEN_WALL = 17;
+export const TILE_ENTRANCE_PLAQUE = 18;
+export const TILE_WIND_BARRIER = 19;
+export const TILE_RED_BARRIER = 20;
+export const TILE_BLUE_BARRIER = 21;
+export const TILE_GREEN_BARRIER = 22;
+export const TILE_CRYSTAL_PILLAR = 23;
+export const TILE_SHADOW_PORTAL = 29;
+export const TILE_SPIKE_TRAP = 30;      // Spike trap — passable, damages player on step
+export const TILE_SPIKE_TRIGGERED = 32; // Spike trap already fired — passable, no damage
+export const TILE_TRIPWIRE = 31;        // Tripwire  — passable, triggers poison gas on step
 
 // Colors
 export const COLORS = {

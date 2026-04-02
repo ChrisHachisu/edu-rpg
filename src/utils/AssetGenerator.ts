@@ -631,6 +631,7 @@ function generateMonsterSprites(scene: Phaser.Scene): void {
     { key: 'monster-ancientSphinx', color: 0xddbb66, shape: 'ancient-sphinx' },
     { key: 'monster-voidShade', color: 0x331144, shape: 'void-shade' },
     { key: 'monster-darkKnight', color: 0x222233, shape: 'dark-knight' },
+    // Special — monster-mimic uses PNG from public/assets/monsters/, no procedural fallback
   ];
 
   const size = 64; // Monster sprite size (increased from 48 for detail)
@@ -5927,6 +5928,76 @@ function drawMonster(g: ScaledGraphics, shape: string, color: number, size: numb
         g.fillRect(cx + 18, cy + 16, 2, 2);
         break;
       }
+      case 'mimic': {
+        // Ground shadow
+        g.fillStyle(0x000000, 0.2);
+        g.fillEllipse(cx, cy + 26, 40, 8);
+        // Chest body (lower half)
+        g.fillStyle(darker);
+        g.fillRect(cx - 18, cy + 4, 36, 20);
+        g.fillStyle(color);
+        g.fillRect(cx - 17, cy + 5, 34, 18);
+        // Horizontal band / hinge area
+        g.fillStyle(0xddaa33);
+        g.fillRect(cx - 17, cy + 12, 34, 3);
+        // Brass lock plate
+        g.fillStyle(0xeecc44);
+        g.fillRect(cx - 4, cy + 10, 8, 7);
+        g.fillStyle(darker);
+        g.fillRect(cx - 2, cy + 13, 4, 3);
+        // Rivets on chest body
+        g.fillStyle(0xddcc44);
+        g.fillCircle(cx - 15, cy + 7, 2);
+        g.fillCircle(cx + 15, cy + 7, 2);
+        g.fillCircle(cx - 15, cy + 21, 2);
+        g.fillCircle(cx + 15, cy + 21, 2);
+        // Open lid (tilted backward — upper section)
+        g.fillStyle(darker);
+        g.fillRect(cx - 18, cy - 16, 36, 4);
+        g.fillStyle(color);
+        g.fillRect(cx - 17, cy - 24, 34, 12);
+        // Lid top rim
+        g.fillStyle(0xddaa33);
+        g.fillRect(cx - 17, cy - 24, 34, 2);
+        // Lid rivets
+        g.fillStyle(0xddcc44);
+        g.fillCircle(cx - 14, cy - 22, 2);
+        g.fillCircle(cx + 14, cy - 22, 2);
+        // Dark interior
+        g.fillStyle(0x0a0604);
+        g.fillRect(cx - 16, cy - 12, 32, 16);
+        // Glowing eyes in dark interior
+        g.fillStyle(0xffee00);
+        g.fillCircle(cx - 7, cy - 4, 5);
+        g.fillCircle(cx + 7, cy - 4, 5);
+        g.fillStyle(0x111100);
+        g.fillCircle(cx - 6, cy - 4, 3);
+        g.fillCircle(cx + 8, cy - 4, 3);
+        g.fillStyle(0xffffff, 0.9);
+        g.fillCircle(cx - 8, cy - 6, 1);
+        g.fillCircle(cx + 6, cy - 6, 1);
+        // Teeth along bottom of lid opening
+        g.fillStyle(0xeeeecc);
+        for (let t = 0; t < 5; t++) {
+          g.fillTriangle(
+            cx - 13 + t * 7, cy - 13,
+            cx - 10 + t * 7, cy - 13,
+            cx - 11 + t * 7 + 1, cy - 8
+          );
+        }
+        // Stubby claw arms reaching out
+        g.fillStyle(color);
+        g.fillRect(cx - 24, cy + 6, 8, 5);
+        g.fillRect(cx + 16, cy + 6, 8, 5);
+        // Claws
+        g.fillStyle(lighter);
+        g.fillTriangle(cx - 26, cy + 5, cx - 29, cy + 9, cx - 24, cy + 9);
+        g.fillTriangle(cx - 22, cy + 3, cx - 25, cy + 6, cx - 20, cy + 6);
+        g.fillTriangle(cx + 26, cy + 5, cx + 29, cy + 9, cx + 24, cy + 9);
+        g.fillTriangle(cx + 22, cy + 3, cx + 25, cy + 6, cx + 20, cy + 6);
+        break;
+      }
+
       default: {
         // Fallback - draw a simple shape
         g.fillStyle(0xff00ff, 1);
@@ -6697,6 +6768,318 @@ function generateTilesets(scene: Phaser.Scene): void {
     g.fillRect(8, 20, 8, 1);
   });
 
+  // ow-10: Forest dungeon entrance — dark gap between twisted trees
+  generateTile(scene, 'ow-10', 0x44aa44, 0x55bb55, undefined, g => {
+    // Dense tree canopy (left)
+    g.fillStyle(0x1a4a1a);
+    g.fillRect(0, 0, 8, 22);
+    g.fillRect(0, 0, 10, 10);
+    // Dense tree canopy (right)
+    g.fillRect(16, 0, 8, 22);
+    g.fillRect(14, 0, 10, 10);
+    // Tree trunks
+    g.fillStyle(0x3d2a1a);
+    g.fillRect(2, 6, 4, 18);
+    g.fillRect(18, 6, 4, 18);
+    // Bark texture
+    g.fillStyle(0x4a3520);
+    g.fillRect(3, 8, 2, 3);
+    g.fillRect(19, 10, 2, 3);
+    g.fillRect(2, 14, 3, 2);
+    g.fillRect(19, 16, 3, 2);
+    // Dark gap between trees (entrance)
+    g.fillStyle(0x080808);
+    g.fillRect(7, 4, 10, 20);
+    g.fillRect(8, 3, 8, 1);
+    g.fillRect(9, 2, 6, 1);
+    // Deepest darkness
+    g.fillStyle(0x030303);
+    g.fillRect(9, 8, 6, 14);
+    g.fillRect(10, 6, 4, 2);
+    // Overhanging branches (top)
+    g.fillStyle(0x1a4a1a);
+    g.fillRect(8, 0, 3, 3);
+    g.fillRect(13, 0, 3, 3);
+    g.fillRect(10, 0, 4, 1);
+    // Leaf detail on branches
+    g.fillStyle(0x226622);
+    g.fillRect(8, 1, 2, 1);
+    g.fillRect(14, 1, 2, 1);
+    g.fillRect(6, 3, 2, 2);
+    g.fillRect(16, 3, 2, 2);
+    // Grass at base
+    g.fillStyle(0x3d9e3d);
+    g.fillRect(0, 21, 7, 3);
+    g.fillRect(17, 21, 7, 3);
+    g.fillStyle(0x2e8a2e);
+    g.fillRect(0, 22, 3, 2);
+    g.fillRect(21, 22, 3, 2);
+    // Subtle fog wisps in the entrance
+    g.fillStyle(0x334433, 0.3);
+    g.fillRect(9, 12, 6, 1);
+    g.fillRect(8, 16, 8, 1);
+    // Glowing eyes deep inside (eerie detail)
+    g.fillStyle(0x66ff66, 0.4);
+    g.fillRect(10, 10, 1, 1);
+    g.fillRect(13, 10, 1, 1);
+  });
+
+  // ow-11: Wooden signpost — brown post with directional board on grass
+  generateTile(scene, 'ow-11', 0x44aa44, 0x55bb55, undefined, g => {
+    // Grass base (same as ow-0)
+    g.fillStyle(0x3d9e3d);
+    g.fillRect(0, 20, 24, 4);
+    g.fillStyle(0x2e8a2e);
+    g.fillRect(2, 21, 3, 2);
+    g.fillRect(18, 22, 4, 2);
+    // Wooden post (center)
+    g.fillStyle(0x5c3a1e);
+    g.fillRect(11, 8, 3, 16);
+    // Post shadow/highlight
+    g.fillStyle(0x4a2e16);
+    g.fillRect(11, 8, 1, 16);
+    g.fillStyle(0x6b4527);
+    g.fillRect(13, 8, 1, 16);
+    // Sign board (horizontal plank)
+    g.fillStyle(0x8b6914);
+    g.fillRect(3, 5, 19, 7);
+    // Board border/frame
+    g.fillStyle(0x6b5010);
+    g.fillRect(3, 5, 19, 1);
+    g.fillRect(3, 11, 19, 1);
+    g.fillRect(3, 5, 1, 7);
+    g.fillRect(21, 5, 1, 7);
+    // Board wood grain
+    g.fillStyle(0x9e7a1c);
+    g.fillRect(5, 7, 14, 1);
+    g.fillRect(6, 9, 12, 1);
+    // Arrow detail on board (pointing right)
+    g.fillStyle(0x3d2a1a);
+    g.fillRect(7, 8, 8, 1);
+    g.fillRect(13, 7, 2, 1);
+    g.fillRect(13, 9, 2, 1);
+    // Post cap (small top piece)
+    g.fillStyle(0x6b4527);
+    g.fillRect(10, 3, 5, 3);
+    g.fillStyle(0x5c3a1e);
+    g.fillRect(11, 4, 3, 1);
+  });
+
+  // ow-12: Stone tower — grey/blue stone tower with pointed roof, small windows, lightning
+  generateTile(scene, 'ow-12', 0x44aa44, 0x55bb55, undefined, g => {
+    // Grass base
+    g.fillStyle(0x3d9e3d);
+    g.fillRect(0, 20, 24, 4);
+    g.fillStyle(0x2e8a2e);
+    g.fillRect(2, 21, 3, 2);
+    g.fillRect(18, 22, 4, 2);
+    // Tower body (grey-blue stone)
+    g.fillStyle(0x6a6a80);
+    g.fillRect(7, 6, 10, 14);
+    // Darker stone texture
+    g.fillStyle(0x5a5a70);
+    g.fillRect(7, 6, 10, 1);
+    g.fillRect(7, 10, 10, 1);
+    g.fillRect(7, 14, 10, 1);
+    g.fillRect(7, 18, 10, 1);
+    // Stone mortar lines (vertical)
+    g.fillStyle(0x555568);
+    g.fillRect(12, 6, 1, 14);
+    // Lighter stone highlights
+    g.fillStyle(0x7a7a90);
+    g.fillRect(8, 7, 3, 2);
+    g.fillRect(14, 11, 2, 2);
+    g.fillRect(9, 15, 2, 2);
+    // Pointed roof (dark blue-grey)
+    g.fillStyle(0x3a3a55);
+    g.fillTriangle(12, 0, 5, 7, 19, 7);
+    // Roof highlight
+    g.fillStyle(0x4a4a65);
+    g.fillTriangle(12, 1, 7, 6, 12, 6);
+    // Small windows (dark)
+    g.fillStyle(0x222233);
+    g.fillRect(9, 8, 2, 2);
+    g.fillRect(14, 12, 2, 2);
+    g.fillRect(9, 16, 2, 2);
+    // Window glow (faint yellow)
+    g.fillStyle(0xaaaa44, 0.3);
+    g.fillRect(9, 8, 1, 1);
+    g.fillRect(14, 12, 1, 1);
+    // Lightning bolt (bright yellow)
+    g.fillStyle(0xffee44, 0.8);
+    g.fillRect(19, 1, 2, 1);
+    g.fillRect(18, 2, 2, 1);
+    g.fillRect(19, 3, 3, 1);
+    g.fillRect(20, 4, 2, 1);
+    g.fillRect(19, 5, 2, 1);
+    // Lightning glow
+    g.fillStyle(0xffffaa, 0.3);
+    g.fillRect(18, 0, 4, 2);
+    g.fillRect(17, 3, 3, 2);
+    // Tower base (wider foundation)
+    g.fillStyle(0x5a5a70);
+    g.fillRect(6, 19, 12, 2);
+    // Door
+    g.fillStyle(0x3a2a1a);
+    g.fillRect(10, 17, 4, 3);
+    g.fillStyle(0x4a3a2a);
+    g.fillRect(11, 17, 2, 2);
+  });
+
+  // ow-13: Wind barrier — light blue-grey base with bold swirling wind lines
+  generateTile(scene, 'ow-13', 0x3d9e3d, 0x2e8a2e, undefined, g => {
+    // Light blue-grey base (clearly different from green grass)
+    g.fillStyle(0x88aacc);
+    g.fillRect(0, 0, 24, 24);
+    // Darker blue patches for depth
+    g.fillStyle(0x7799bb);
+    g.fillRect(0, 6, 24, 3);
+    g.fillRect(0, 16, 24, 3);
+    // Bold white wind streaks (3px thick, highly visible)
+    g.fillStyle(0xffffff, 0.9);
+    g.fillRect(0, 3, 20, 2);
+    g.fillRect(4, 10, 20, 2);
+    g.fillRect(0, 19, 18, 2);
+    // Secondary wind streaks (light blue)
+    g.fillStyle(0xccddff, 0.8);
+    g.fillRect(2, 7, 16, 2);
+    g.fillRect(6, 14, 18, 2);
+    // Debris particles (bright white, larger)
+    g.fillStyle(0xffffff, 0.8);
+    g.fillRect(3, 2, 2, 2);
+    g.fillRect(14, 5, 2, 2);
+    g.fillRect(8, 12, 2, 2);
+    g.fillRect(18, 17, 2, 2);
+    g.fillRect(5, 21, 2, 2);
+    g.fillRect(20, 2, 1, 1);
+  });
+
+  // ow-14: Dense forest — solid dark green canopy, impenetrable, dark trunk patterns
+  generateTile(scene, 'ow-14', 0x1a5e1a, 0x164e16, undefined, g => {
+    // Solid dark canopy
+    g.fillStyle(0x1a5e1a);
+    g.fillRect(0, 0, 24, 24);
+    // Darker canopy patches
+    g.fillStyle(0x144a14);
+    g.fillRect(2, 2, 6, 5);
+    g.fillRect(14, 8, 7, 6);
+    g.fillRect(5, 16, 8, 5);
+    g.fillStyle(0x185618);
+    g.fillRect(10, 1, 5, 4);
+    g.fillRect(1, 10, 6, 4);
+    g.fillRect(16, 18, 6, 4);
+    // Dark brown trunk patterns (barely visible through canopy)
+    g.fillStyle(0x2a1a0a, 0.6);
+    g.fillRect(6, 8, 2, 8);
+    g.fillRect(16, 4, 2, 7);
+    g.fillRect(11, 14, 2, 6);
+  });
+
+  // ow-15: Crystal cave entrance — light blue crystalline mountain with cave opening
+  generateTile(scene, 'ow-15', 0x44aa44, 0x55bb55, undefined, g => {
+    // Grass base
+    g.fillStyle(0x44aa44);
+    g.fillRect(0, 0, 24, 24);
+    g.fillStyle(0x55bb55);
+    g.fillRect(1, 22, 3, 2); g.fillRect(19, 21, 3, 2);
+    // Light blue mountain shape (wide base, narrow peak)
+    g.fillStyle(0x6699cc);
+    g.fillRect(2, 14, 20, 10); // wide base
+    g.fillStyle(0x77aadd);
+    g.fillRect(4, 10, 16, 8); // mid section
+    g.fillStyle(0x88bbee);
+    g.fillRect(6, 6, 12, 8); // upper section
+    g.fillStyle(0x99ccff);
+    g.fillRect(8, 3, 8, 6); // peak area
+    g.fillRect(10, 1, 4, 4); // tip
+    // Crystal highlights (lighter blue sparkles)
+    g.fillStyle(0xbbddff);
+    g.fillRect(7, 5, 2, 1); g.fillRect(15, 7, 2, 1);
+    g.fillRect(5, 11, 1, 2); g.fillRect(18, 12, 1, 2);
+    g.fillStyle(0xddeeff);
+    g.fillRect(10, 2, 1, 1); g.fillRect(13, 3, 1, 1);
+    // Dark cave opening (center bottom)
+    g.fillStyle(0x111133);
+    g.fillRect(8, 15, 8, 9);
+    g.fillStyle(0x0a0a22);
+    g.fillRect(9, 16, 6, 8);
+    // Crystal glints at cave edges
+    g.fillStyle(0xaaccee);
+    g.fillRect(8, 14, 1, 2); g.fillRect(15, 14, 1, 2);
+    // Interior sparkle
+    g.fillStyle(0x5588bb, 0.5);
+    g.fillRect(10, 18, 1, 1); g.fillRect(13, 20, 1, 1);
+  });
+
+  // ow-16: Frozen cave entrance — snowy rocky cliff with icy cave opening
+  generateTile(scene, 'ow-16', 0x44aa44, 0x55bb55, undefined, g => {
+    // Snow-covered ground base
+    g.fillStyle(0xd8e4ee);
+    g.fillRect(0, 0, 24, 24);
+    g.fillStyle(0xccddea);
+    g.fillRect(2, 20, 5, 4); g.fillRect(17, 22, 4, 2);
+    // Rocky cliff face (blueish grey)
+    g.fillStyle(0x7788a0);
+    g.fillRect(1, 4, 22, 18);
+    // Rounded cliff top
+    g.fillStyle(0x7788a0);
+    g.fillRect(2, 3, 20, 1);
+    g.fillRect(3, 2, 18, 1);
+    g.fillRect(5, 1, 14, 1);
+    // Snow cap on top
+    g.fillStyle(0xe8f0f6);
+    g.fillRect(3, 1, 18, 2);
+    g.fillRect(5, 0, 14, 2);
+    g.fillStyle(0xf0f4f8);
+    g.fillRect(6, 0, 12, 1);
+    // Snow draping down sides
+    g.fillStyle(0xd8e4ee);
+    g.fillRect(2, 3, 3, 2);
+    g.fillRect(19, 3, 3, 2);
+    g.fillRect(1, 5, 2, 1);
+    g.fillRect(21, 5, 2, 1);
+    // Ice details on rock
+    g.fillStyle(0x99aacc, 0.4);
+    g.fillRect(4, 7, 3, 2);
+    g.fillRect(17, 10, 3, 2);
+    // Dark cave opening (center bottom)
+    g.fillStyle(0x112233);
+    g.fillRect(7, 12, 10, 12);
+    g.fillStyle(0x0a1520);
+    g.fillRect(8, 13, 8, 11);
+    // Icicles hanging at cave entrance
+    g.fillStyle(0xaaccdd);
+    g.fillRect(8, 12, 1, 3);
+    g.fillRect(10, 12, 1, 2);
+    g.fillRect(13, 12, 1, 2);
+    g.fillRect(15, 12, 1, 3);
+    // Interior frost sparkle
+    g.fillStyle(0x5588bb, 0.4);
+    g.fillRect(10, 17, 1, 1); g.fillRect(13, 19, 1, 1);
+  });
+
+  // ow-17: Snow ground tile — for terrain around frozen lake
+  generateTile(scene, 'ow-17', 0xd8e4ee, 0xcedaea, undefined, g => {
+    g.fillStyle(0xd8e4ee);
+    g.fillRect(0, 0, 12, 12);
+    g.fillStyle(0xcedaea);
+    g.fillRect(12, 0, 12, 12);
+    g.fillStyle(0xd2dfe8);
+    g.fillRect(0, 12, 12, 12);
+    g.fillStyle(0xdce8f0);
+    g.fillRect(12, 12, 12, 12);
+    // Snow texture specks
+    g.fillStyle(0xe8f0f6, 0.6);
+    g.fillRect(4, 3, 2, 1);
+    g.fillRect(16, 8, 2, 1);
+    g.fillRect(7, 17, 2, 1);
+    g.fillRect(19, 21, 1, 1);
+    // Subtle shadows
+    g.fillStyle(0xc0d0e0, 0.3);
+    g.fillRect(2, 10, 4, 1);
+    g.fillRect(14, 15, 3, 1);
+  });
+
   // Castle interior tiles — ornate stone with royal detailing (native 24×24)
   // castle-0: Polished stone floor with red carpet runner, torch glow warmth
   generateTile(scene, 'castle-0', 0x555566, 0x4a4a5a, undefined, g => {
@@ -6853,7 +7236,21 @@ function generateTilesets(scene: Phaser.Scene): void {
     g.fillRect(12, 2, 3, 2);
     g.fillRect(13, 4, 2, 1);
   });
-  // castle-3: Ornate archway with pillars, carved details, banner
+  // castle-4/8: chest tiles with castle floor background
+  generateTile(scene, 'castle-4', 0x555566, 0x4a4a5a, undefined, g => { drawChest(g); });
+  generateTile(scene, 'castle-8', 0x555566, 0x4a4a5a, undefined, g => { drawOpenedChest(g); });
+  // castle-* aliases: reuse dng-* for everything else.
+  for (const idx of [3, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]) {
+    const srcKey = `dng-${idx}`;
+    const destKey = `castle-${idx}`;
+    if (scene.textures.exists(srcKey)) {
+      const src = scene.textures.get(srcKey);
+      const frame = src.getSourceImage();
+      scene.textures.addImage(destKey, frame as HTMLImageElement);
+    }
+  }
+
+  if (false as boolean) { // dead code — castle custom tiles replaced
   generateTile(scene, 'castle-3', 0x555566, 0x4a4a5a, undefined, g => {
     // Stone pillars
     g.fillStyle(0x666677);
@@ -7346,6 +7743,7 @@ function generateTilesets(scene: Phaser.Scene): void {
     g.fillRect(10, 17, 1, 2);
     g.fillRect(13, 6, 1, 2);
   });
+  } // end castle 3-11 dead code
 
   // Town tiles: 0=floor, 1=fence, 2=roof, 3=grass, 4=fountain, 5=path, 6=save, 7=exit
   // town-0: Cobblestone floor — irregular stone pattern with mortar lines
@@ -8413,8 +8811,8 @@ function generateTilesets(scene: Phaser.Scene): void {
     g.fillStyle(0x333333);
     g.fillRect(6, 20, 12, 3);
   });
-  // dng-4: Treasure chest with gold trim, iron bands
-  generateTile(scene, 'dng-4', 0x444444, 0x3a3a3a, undefined, g => {
+  // Helper: draw treasure chest on any background color (function declaration for hoisting)
+  function drawChest(g: ScaledGraphics) {
     // Shadow beneath chest
     g.fillStyle(0x222222, 0.5);
     g.fillRect(4, 20, 16, 3);
@@ -8469,7 +8867,11 @@ function generateTilesets(scene: Phaser.Scene): void {
     g.fillStyle(0x3a3a3a);
     g.fillRect(0, 22, 4, 2);
     g.fillRect(20, 22, 4, 2);
-  });
+  }
+
+  // dng-4: Treasure chest (dungeon grey background)
+  generateTile(scene, 'dng-4', 0x444444, 0x3a3a3a, undefined, g => { drawChest(g); });
+
   // dng-5: Lava with flowing currents, intense glow
   generateTile(scene, 'dng-5', 0x331111, 0x221111, undefined, g => {
     // Molten base
@@ -8634,8 +9036,7 @@ function generateTilesets(scene: Phaser.Scene): void {
     g.fillRect(20, 15, 2, 1);
     g.fillRect(21, 14, 2, 1);
   });
-  // dng-8: Opened chest with scattered coins
-  generateTile(scene, 'dng-8', 0x444444, 0x3a3a3a, undefined, g => {
+  function drawOpenedChest(g: ScaledGraphics) {
     // Shadow
     g.fillStyle(0x222222, 0.4);
     g.fillRect(4, 20, 16, 3);
@@ -8688,7 +9089,11 @@ function generateTilesets(scene: Phaser.Scene): void {
     g.fillStyle(0xffcc44);
     g.fillRect(9, 17, 1, 1);
     g.fillRect(15, 18, 1, 1);
-  });
+  }
+
+  // dng-8: Opened chest (dungeon grey background)
+  generateTile(scene, 'dng-8', 0x444444, 0x3a3a3a, undefined, g => { drawOpenedChest(g); });
+
   // dng-9: Descending stairs into darkness
   generateTile(scene, 'dng-9', 0x444444, 0x3a3a3a, undefined, g => {
     // Steps descending (lighter at top, darker at bottom)
@@ -8906,6 +9311,3341 @@ function generateTilesets(scene: Phaser.Scene): void {
     // Yellow up arrow
     g.fillStyle(0xffcc00);
     g.fillTriangle(12, 0, 8, 4, 16, 4);
+  });
+
+  // dng-14: Save crystal — glowing blue/purple crystal on dungeon floor
+  generateTile(scene, 'dng-14', 0x444444, 0x3a3a3a, undefined, g => {
+    // Floor base (same as dng-0)
+    g.fillStyle(0x3e3e3e);
+    g.fillRect(0, 8, 24, 16);
+    g.fillRect(2, 6, 20, 2);
+    // Crystal base
+    g.fillStyle(0x333355);
+    g.fillRect(8, 16, 8, 4);
+    // Crystal body — faceted blue/purple
+    g.fillStyle(0x4466cc);
+    g.fillRect(10, 6, 4, 10);
+    g.fillStyle(0x5588ee);
+    g.fillRect(9, 8, 6, 8);
+    g.fillStyle(0x6699ff);
+    g.fillRect(10, 7, 4, 6);
+    // Crystal top point
+    g.fillStyle(0x77aaff);
+    g.fillTriangle(12, 2, 9, 8, 15, 8);
+    // Highlight facets
+    g.fillStyle(0xaaccff, 0.6);
+    g.fillRect(11, 8, 1, 4);
+    g.fillRect(10, 10, 1, 2);
+    // Glow effect
+    g.fillStyle(0x6688ff, 0.15);
+    g.fillRect(4, 4, 16, 16);
+    g.fillStyle(0x8899ff, 0.1);
+    g.fillRect(2, 2, 20, 20);
+    // Sparkles
+    g.fillStyle(0xccddff, 0.7);
+    g.fillRect(6, 5, 1, 1);
+    g.fillRect(17, 7, 1, 1);
+    g.fillRect(5, 14, 1, 1);
+    g.fillRect(18, 12, 1, 1);
+  });
+
+  // dng-15: Locked door — heavy door with keyhole
+  generateTile(scene, 'dng-15', 0x444444, 0x3a3a3a, undefined, g => {
+    // Door frame (dark stone)
+    g.fillStyle(0x333333);
+    g.fillRect(2, 0, 20, 24);
+    // Door body (dark wood)
+    g.fillStyle(0x4a3020);
+    g.fillRect(4, 2, 16, 20);
+    // Wood planks
+    g.fillStyle(0x3d2818);
+    g.fillRect(4, 8, 16, 1);
+    g.fillRect(4, 14, 16, 1);
+    // Iron bands
+    g.fillStyle(0x555555);
+    g.fillRect(3, 4, 18, 2);
+    g.fillRect(3, 18, 18, 2);
+    // Keyhole plate
+    g.fillStyle(0x666666);
+    g.fillRect(14, 10, 4, 5);
+    g.fillStyle(0x777777);
+    g.fillRect(15, 11, 2, 3);
+    // Keyhole
+    g.fillStyle(0x111111);
+    g.fillCircle(16, 12, 1);
+    g.fillRect(16, 12, 1, 2);
+    // Lock icon hint (yellow)
+    g.fillStyle(0xddaa33, 0.5);
+    g.fillRect(14, 10, 1, 1);
+    g.fillRect(18, 10, 1, 1);
+  });
+
+  // dng-16: Floor key — small golden key on dungeon floor
+  generateTile(scene, 'dng-16', 0x444444, 0x3a3a3a, undefined, g => {
+    // Floor base (same as dng-0)
+    g.fillStyle(0x3e3e3e);
+    g.fillRect(0, 0, 24, 24);
+    g.fillStyle(0x3a3a3a);
+    g.fillRect(2, 4, 6, 3);
+    g.fillRect(14, 12, 5, 3);
+    // Key body (golden)
+    g.fillStyle(0xddaa33);
+    g.fillRect(7, 10, 10, 3);
+    // Key head (ring)
+    g.fillStyle(0xeecc44);
+    g.fillRect(5, 9, 4, 5);
+    g.fillStyle(0x444444);
+    g.fillRect(6, 10, 2, 3);
+    // Key teeth
+    g.fillStyle(0xddaa33);
+    g.fillRect(15, 13, 1, 2);
+    g.fillRect(17, 13, 1, 2);
+    // Key shine
+    g.fillStyle(0xffee88, 0.5);
+    g.fillRect(8, 10, 4, 1);
+    g.fillRect(5, 9, 2, 1);
+    // Glow on floor
+    g.fillStyle(0xddaa33, 0.08);
+    g.fillRect(3, 7, 18, 10);
+  });
+
+  // dng-17: Hidden wall — looks exactly like dng-1 (wall) but is walkable
+  generateTile(scene, 'dng-17', 0x222222, 0x1a1a1a, undefined, g => {
+    // Exact copy of dng-1 brick pattern
+    g.fillStyle(0x2a2a2a);
+    g.fillRect(0, 0, 11, 5);
+    g.fillRect(13, 0, 11, 5);
+    g.fillRect(0, 7, 8, 5);
+    g.fillRect(10, 7, 14, 5);
+    g.fillRect(0, 14, 12, 5);
+    g.fillRect(14, 14, 10, 5);
+    g.fillRect(3, 20, 10, 4);
+    g.fillRect(15, 20, 9, 4);
+    // Mortar lines
+    g.fillStyle(0x1e1e1e);
+    g.fillRect(0, 5, 24, 2);
+    g.fillRect(0, 12, 24, 2);
+    g.fillRect(0, 19, 24, 1);
+    g.fillRect(12, 0, 1, 5);
+    g.fillRect(9, 7, 1, 5);
+    g.fillRect(13, 14, 1, 5);
+    g.fillRect(14, 20, 1, 4);
+    // Moss
+    g.fillStyle(0x334433, 0.4);
+    g.fillRect(0, 20, 4, 4);
+    g.fillRect(20, 22, 4, 2);
+    // Subtle crack hint (very faint, only visible if looking carefully)
+    g.fillStyle(0x2e2e2e, 0.6);
+    g.fillRect(11, 6, 2, 1);
+    g.fillRect(12, 4, 1, 3);
+  });
+
+  // dng-18: Entrance plaque — large stone slab mounted on wall, clearly interactable
+  generateTile(scene, 'dng-18', 0x444444, 0x3a3a3a, undefined, g => {
+    // Wall background (this tile sits on a wall)
+    g.fillStyle(0x333333);
+    g.fillRect(0, 0, 24, 24);
+    // Dark stone mortar lines
+    g.fillStyle(0x2a2a2a);
+    g.fillRect(0, 0, 24, 1);
+    g.fillRect(0, 23, 24, 1);
+    g.fillRect(0, 0, 1, 24);
+    g.fillRect(23, 0, 1, 24);
+    // Large stone slab — fills most of the tile
+    g.fillStyle(0x8a7d6b); // tan stone
+    g.fillRect(2, 2, 20, 20);
+    // Slab highlight (lighter top edge for depth)
+    g.fillStyle(0x9e9080);
+    g.fillRect(2, 2, 20, 2);
+    g.fillRect(2, 2, 2, 20);
+    // Slab shadow (darker bottom/right edge)
+    g.fillStyle(0x6b6050);
+    g.fillRect(2, 20, 20, 2);
+    g.fillRect(20, 2, 2, 20);
+    // Inner face of the plaque
+    g.fillStyle(0x7a6e5c);
+    g.fillRect(4, 4, 16, 16);
+    // Carved border groove
+    g.fillStyle(0x5e5448);
+    g.fillRect(4, 4, 16, 1);
+    g.fillRect(4, 19, 16, 1);
+    g.fillRect(4, 4, 1, 16);
+    g.fillRect(19, 4, 1, 16);
+    // Text markings — carved writing lines
+    g.fillStyle(0x554d40);
+    g.fillRect(6, 7, 12, 1);
+    g.fillRect(6, 9, 12, 1);
+    g.fillRect(6, 11, 10, 1);
+    g.fillRect(6, 13, 12, 1);
+    g.fillRect(6, 15, 8, 1);
+    g.fillRect(6, 17, 11, 1);
+    // Corner ornaments (chiseled decorations)
+    g.fillStyle(0xa09080);
+    g.fillRect(4, 4, 3, 3);
+    g.fillRect(17, 4, 3, 3);
+    g.fillRect(4, 17, 3, 3);
+    g.fillRect(17, 17, 3, 3);
+    // Inner corner detail
+    g.fillStyle(0x6b6050);
+    g.fillRect(5, 5, 1, 1);
+    g.fillRect(18, 5, 1, 1);
+    g.fillRect(5, 18, 1, 1);
+    g.fillRect(18, 18, 1, 1);
+  });
+
+  // dng-19: Wind barrier — natural stone boulder blocking the corridor
+  generateTile(scene, 'dng-19', 0x444444, 0x3a3a3a, undefined, g => {
+    // Floor base visible at corners
+    g.fillStyle(0x3a3a3a);
+    g.fillRect(0, 0, 24, 24);
+    // Boulder body — rounded irregular stone shape
+    g.fillStyle(0x5a5550);
+    g.fillRect(2, 4, 20, 16);
+    g.fillRect(4, 2, 16, 20);
+    g.fillRect(3, 3, 18, 18);
+    // Stone grain — lighter patches
+    g.fillStyle(0x6a6560);
+    g.fillRect(5, 5, 8, 3);
+    g.fillRect(13, 10, 6, 4);
+    g.fillRect(4, 15, 5, 3);
+    // Subtle highlights on top edge
+    g.fillStyle(0x757068);
+    g.fillRect(6, 3, 10, 1);
+    g.fillRect(5, 4, 12, 1);
+    // Cracks and texture detail
+    g.fillStyle(0x484440, 0.8);
+    g.fillRect(8, 7, 1, 4);
+    g.fillRect(9, 10, 3, 1);
+    g.fillRect(15, 5, 1, 3);
+    g.fillRect(6, 14, 4, 1);
+    g.fillRect(14, 15, 1, 3);
+    // Shadow at bottom
+    g.fillStyle(0x3a3530);
+    g.fillRect(3, 19, 18, 2);
+    g.fillRect(4, 20, 16, 1);
+    // Very subtle blue-grey wind wisps at edges
+    g.fillStyle(0x7799aa, 0.2);
+    g.fillRect(1, 6, 2, 1);
+    g.fillRect(21, 9, 2, 1);
+    g.fillRect(1, 14, 2, 1);
+    g.fillRect(21, 17, 2, 1);
+    g.fillStyle(0x8899aa, 0.15);
+    g.fillRect(0, 8, 1, 2);
+    g.fillRect(23, 12, 1, 2);
+  });
+
+  // dng-20: Ice-blue crystal wall — blocking the path until pillars solved
+  generateTile(scene, 'dng-20', 0x444444, 0x3a3a3a, undefined, g => {
+    // Dark floor base
+    g.fillStyle(0x333333);
+    g.fillRect(0, 0, 24, 24);
+    g.fillStyle(0x2a2a2a);
+    g.fillRect(0, 16, 24, 8);
+    // Ice-blue crystal cluster — main crystals
+    g.fillStyle(0x4499cc);
+    g.fillRect(4, 4, 4, 14);
+    g.fillRect(10, 2, 5, 16);
+    g.fillRect(17, 6, 4, 12);
+    // Lighter blue highlights
+    g.fillStyle(0x66bbee);
+    g.fillRect(5, 5, 2, 10);
+    g.fillRect(11, 3, 3, 12);
+    g.fillRect(18, 7, 2, 8);
+    // Bright highlights (crystal tips)
+    g.fillStyle(0xaaddff);
+    g.fillRect(6, 4, 1, 3);
+    g.fillRect(12, 2, 1, 4);
+    g.fillRect(19, 6, 1, 3);
+    // Glow effect
+    g.fillStyle(0x66bbee, 0.15);
+    g.fillRect(2, 2, 20, 20);
+    // Sparkle points
+    g.fillStyle(0xcceeFF, 0.8);
+    g.fillRect(7, 6, 1, 1);
+    g.fillRect(14, 4, 1, 1);
+    g.fillRect(20, 9, 1, 1);
+  });
+
+  // dng-21: Blue crystal barrier — glowing blue crystals blocking the path
+  generateTile(scene, 'dng-21', 0x444444, 0x3a3a3a, undefined, g => {
+    // Dark floor base
+    g.fillStyle(0x333333);
+    g.fillRect(0, 0, 24, 24);
+    g.fillStyle(0x2a2a2a);
+    g.fillRect(0, 16, 24, 8);
+    // Blue crystal cluster — main crystals
+    g.fillStyle(0x2244cc);
+    g.fillRect(4, 4, 4, 14);
+    g.fillRect(10, 2, 5, 16);
+    g.fillRect(17, 6, 4, 12);
+    // Lighter blue highlights
+    g.fillStyle(0x4466ff);
+    g.fillRect(5, 5, 2, 10);
+    g.fillRect(11, 3, 3, 12);
+    g.fillRect(18, 7, 2, 8);
+    // Bright highlights (crystal tips)
+    g.fillStyle(0x6688ff);
+    g.fillRect(6, 4, 1, 3);
+    g.fillRect(12, 2, 1, 4);
+    g.fillRect(19, 6, 1, 3);
+    // Glow effect
+    g.fillStyle(0x2244ff, 0.15);
+    g.fillRect(2, 2, 20, 20);
+    // Sparkle points
+    g.fillStyle(0xaabbff, 0.8);
+    g.fillRect(7, 6, 1, 1);
+    g.fillRect(14, 4, 1, 1);
+    g.fillRect(20, 9, 1, 1);
+  });
+
+  // dng-22: Green crystal barrier — glowing green crystals blocking the path
+  generateTile(scene, 'dng-22', 0x444444, 0x3a3a3a, undefined, g => {
+    // Dark floor base
+    g.fillStyle(0x333333);
+    g.fillRect(0, 0, 24, 24);
+    g.fillStyle(0x2a2a2a);
+    g.fillRect(0, 16, 24, 8);
+    // Green crystal cluster — main crystals
+    g.fillStyle(0x22aa44);
+    g.fillRect(4, 4, 4, 14);
+    g.fillRect(10, 2, 5, 16);
+    g.fillRect(17, 6, 4, 12);
+    // Lighter green highlights
+    g.fillStyle(0x44dd66);
+    g.fillRect(5, 5, 2, 10);
+    g.fillRect(11, 3, 3, 12);
+    g.fillRect(18, 7, 2, 8);
+    // Bright highlights (crystal tips)
+    g.fillStyle(0x66ff88);
+    g.fillRect(6, 4, 1, 3);
+    g.fillRect(12, 2, 1, 4);
+    g.fillRect(19, 6, 1, 3);
+    // Glow effect
+    g.fillStyle(0x22ff44, 0.15);
+    g.fillRect(2, 2, 20, 20);
+    // Sparkle points
+    g.fillStyle(0xaaffcc, 0.8);
+    g.fillRect(7, 6, 1, 1);
+    g.fillRect(14, 4, 1, 1);
+    g.fillRect(20, 9, 1, 1);
+  });
+
+  // Castle variants aliased to dng-* above
+  if (false as boolean) { // dead code
+  generateTile(scene, 'castle-14', 0x444444, 0x3a3a3a, undefined, g => {
+    // Same as dng-14 (save crystal)
+    g.fillStyle(0x3e3e3e);
+    g.fillRect(0, 8, 24, 16);
+    g.fillRect(2, 6, 20, 2);
+    g.fillStyle(0x333355);
+    g.fillRect(8, 16, 8, 4);
+    g.fillStyle(0x4466cc);
+    g.fillRect(10, 6, 4, 10);
+    g.fillStyle(0x5588ee);
+    g.fillRect(9, 8, 6, 8);
+    g.fillStyle(0x6699ff);
+    g.fillRect(10, 7, 4, 6);
+    g.fillStyle(0x77aaff);
+    g.fillTriangle(12, 2, 9, 8, 15, 8);
+    g.fillStyle(0xaaccff, 0.6);
+    g.fillRect(11, 8, 1, 4);
+    g.fillStyle(0x6688ff, 0.15);
+    g.fillRect(4, 4, 16, 16);
+    g.fillStyle(0xccddff, 0.7);
+    g.fillRect(6, 5, 1, 1);
+    g.fillRect(17, 7, 1, 1);
+  });
+  generateTile(scene, 'castle-15', 0x444444, 0x3a3a3a, undefined, g => {
+    // Same as dng-15 (locked door)
+    g.fillStyle(0x333333);
+    g.fillRect(2, 0, 20, 24);
+    g.fillStyle(0x4a3020);
+    g.fillRect(4, 2, 16, 20);
+    g.fillStyle(0x3d2818);
+    g.fillRect(4, 8, 16, 1);
+    g.fillRect(4, 14, 16, 1);
+    g.fillStyle(0x555555);
+    g.fillRect(3, 4, 18, 2);
+    g.fillRect(3, 18, 18, 2);
+    g.fillStyle(0x666666);
+    g.fillRect(14, 10, 4, 5);
+    g.fillStyle(0x777777);
+    g.fillRect(15, 11, 2, 3);
+    g.fillStyle(0x111111);
+    g.fillCircle(16, 12, 1);
+    g.fillRect(16, 12, 1, 2);
+    g.fillStyle(0xddaa33, 0.5);
+    g.fillRect(14, 10, 1, 1);
+    g.fillRect(18, 10, 1, 1);
+  });
+  generateTile(scene, 'castle-16', 0x444444, 0x3a3a3a, undefined, g => {
+    // Same as dng-16 (floor key)
+    g.fillStyle(0x3e3e3e);
+    g.fillRect(0, 0, 24, 24);
+    g.fillStyle(0xddaa33);
+    g.fillRect(7, 10, 10, 3);
+    g.fillStyle(0xeecc44);
+    g.fillRect(5, 9, 4, 5);
+    g.fillStyle(0x444444);
+    g.fillRect(6, 10, 2, 3);
+    g.fillStyle(0xddaa33);
+    g.fillRect(15, 13, 1, 2);
+    g.fillRect(17, 13, 1, 2);
+    g.fillStyle(0xffee88, 0.5);
+    g.fillRect(8, 10, 4, 1);
+    g.fillStyle(0xddaa33, 0.08);
+    g.fillRect(3, 7, 18, 10);
+  });
+  generateTile(scene, 'castle-17', 0x222222, 0x1a1a1a, undefined, g => {
+    // Same as dng-17 (hidden wall — looks like wall)
+    g.fillStyle(0x2a2a2a);
+    g.fillRect(0, 0, 11, 5);
+    g.fillRect(13, 0, 11, 5);
+    g.fillRect(0, 7, 8, 5);
+    g.fillRect(10, 7, 14, 5);
+    g.fillRect(0, 14, 12, 5);
+    g.fillRect(14, 14, 10, 5);
+    g.fillRect(3, 20, 10, 4);
+    g.fillRect(15, 20, 9, 4);
+    g.fillStyle(0x1e1e1e);
+    g.fillRect(0, 5, 24, 2);
+    g.fillRect(0, 12, 24, 2);
+    g.fillRect(0, 19, 24, 1);
+    g.fillRect(12, 0, 1, 5);
+    g.fillRect(9, 7, 1, 5);
+    g.fillRect(13, 14, 1, 5);
+    g.fillRect(14, 20, 1, 4);
+    g.fillStyle(0x334433, 0.4);
+    g.fillRect(0, 20, 4, 4);
+    g.fillRect(20, 22, 4, 2);
+    g.fillStyle(0x2e2e2e, 0.6);
+    g.fillRect(11, 6, 2, 1);
+    g.fillRect(12, 4, 1, 3);
+  });
+  generateTile(scene, 'castle-18', 0x444444, 0x3a3a3a, undefined, g => {
+    // Same as dng-18 (entrance plaque) — large stone slab on wall
+    g.fillStyle(0x333333);
+    g.fillRect(0, 0, 24, 24);
+    g.fillStyle(0x2a2a2a);
+    g.fillRect(0, 0, 24, 1);
+    g.fillRect(0, 23, 24, 1);
+    g.fillRect(0, 0, 1, 24);
+    g.fillRect(23, 0, 1, 24);
+    g.fillStyle(0x8a7d6b);
+    g.fillRect(2, 2, 20, 20);
+    g.fillStyle(0x9e9080);
+    g.fillRect(2, 2, 20, 2);
+    g.fillRect(2, 2, 2, 20);
+    g.fillStyle(0x6b6050);
+    g.fillRect(2, 20, 20, 2);
+    g.fillRect(20, 2, 2, 20);
+    g.fillStyle(0x7a6e5c);
+    g.fillRect(4, 4, 16, 16);
+    g.fillStyle(0x5e5448);
+    g.fillRect(4, 4, 16, 1);
+    g.fillRect(4, 19, 16, 1);
+    g.fillRect(4, 4, 1, 16);
+    g.fillRect(19, 4, 1, 16);
+    g.fillStyle(0x554d40);
+    g.fillRect(6, 7, 12, 1);
+    g.fillRect(6, 9, 12, 1);
+    g.fillRect(6, 11, 10, 1);
+    g.fillRect(6, 13, 12, 1);
+    g.fillRect(6, 15, 8, 1);
+    g.fillRect(6, 17, 11, 1);
+    g.fillStyle(0xa09080);
+    g.fillRect(4, 4, 3, 3);
+    g.fillRect(17, 4, 3, 3);
+    g.fillRect(4, 17, 3, 3);
+    g.fillRect(17, 17, 3, 3);
+    g.fillStyle(0x6b6050);
+    g.fillRect(5, 5, 1, 1);
+    g.fillRect(18, 5, 1, 1);
+    g.fillRect(5, 18, 1, 1);
+    g.fillRect(18, 18, 1, 1);
+  });
+
+  // castle-19: Wind barrier (same as dng-19)
+  generateTile(scene, 'castle-19', 0x444444, 0x3a3a3a, undefined, g => {
+    g.fillStyle(0x1a2a3a);
+    g.fillRect(0, 0, 24, 24);
+    g.fillStyle(0x6699cc, 0.7);
+    g.fillRect(0, 3, 8, 2);
+    g.fillRect(4, 8, 10, 2);
+    g.fillRect(2, 14, 12, 2);
+    g.fillRect(8, 19, 10, 2);
+    g.fillStyle(0x99ccff, 0.8);
+    g.fillRect(1, 4, 6, 1);
+    g.fillRect(6, 9, 8, 1);
+    g.fillRect(3, 15, 10, 1);
+    g.fillRect(10, 20, 8, 1);
+    g.fillStyle(0xddeeff, 0.9);
+    g.fillRect(3, 3, 3, 1);
+    g.fillRect(10, 8, 4, 1);
+    g.fillRect(5, 14, 3, 1);
+    g.fillRect(14, 19, 4, 1);
+    g.fillStyle(0xbbddff, 0.6);
+    g.fillRect(16, 1, 2, 2);
+    g.fillRect(20, 6, 2, 2);
+    g.fillRect(0, 11, 2, 2);
+    g.fillRect(18, 16, 2, 2);
+    g.fillRect(12, 22, 2, 2);
+    g.fillStyle(0x334466, 0.5);
+    g.fillRect(10, 1, 6, 1);
+    g.fillRect(14, 6, 8, 1);
+    g.fillRect(0, 12, 4, 1);
+    g.fillRect(16, 17, 6, 1);
+    g.fillStyle(0xaaddff, 0.7);
+    g.fillRect(9, 10, 6, 4);
+    g.fillStyle(0xcceeFF, 0.9);
+    g.fillRect(10, 11, 4, 2);
+    g.fillStyle(0xffffff, 0.6);
+    g.fillRect(11, 11, 2, 1);
+  });
+
+  // castle-20: Ice-blue crystal wall (same as dng-20)
+  generateTile(scene, 'castle-20', 0x444444, 0x3a3a3a, undefined, g => {
+    g.fillStyle(0x333333); g.fillRect(0, 0, 24, 24);
+    g.fillStyle(0x2a2a2a); g.fillRect(0, 16, 24, 8);
+    g.fillStyle(0x4499cc); g.fillRect(4, 4, 4, 14); g.fillRect(10, 2, 5, 16); g.fillRect(17, 6, 4, 12);
+    g.fillStyle(0x66bbee); g.fillRect(5, 5, 2, 10); g.fillRect(11, 3, 3, 12); g.fillRect(18, 7, 2, 8);
+    g.fillStyle(0xaaddff); g.fillRect(6, 4, 1, 3); g.fillRect(12, 2, 1, 4); g.fillRect(19, 6, 1, 3);
+    g.fillStyle(0x66bbee, 0.15); g.fillRect(2, 2, 20, 20);
+    g.fillStyle(0xcceeFF, 0.8); g.fillRect(7, 6, 1, 1); g.fillRect(14, 4, 1, 1); g.fillRect(20, 9, 1, 1);
+  });
+
+  // castle-21: Blue crystal barrier (same as dng-21)
+  generateTile(scene, 'castle-21', 0x444444, 0x3a3a3a, undefined, g => {
+    g.fillStyle(0x333333); g.fillRect(0, 0, 24, 24);
+    g.fillStyle(0x2a2a2a); g.fillRect(0, 16, 24, 8);
+    g.fillStyle(0x2244cc); g.fillRect(4, 4, 4, 14); g.fillRect(10, 2, 5, 16); g.fillRect(17, 6, 4, 12);
+    g.fillStyle(0x4466ff); g.fillRect(5, 5, 2, 10); g.fillRect(11, 3, 3, 12); g.fillRect(18, 7, 2, 8);
+    g.fillStyle(0x6688ff); g.fillRect(6, 4, 1, 3); g.fillRect(12, 2, 1, 4); g.fillRect(19, 6, 1, 3);
+    g.fillStyle(0x2244ff, 0.15); g.fillRect(2, 2, 20, 20);
+    g.fillStyle(0xaabbff, 0.8); g.fillRect(7, 6, 1, 1); g.fillRect(14, 4, 1, 1); g.fillRect(20, 9, 1, 1);
+  });
+
+  // castle-22: Green crystal barrier (same as dng-22)
+  generateTile(scene, 'castle-22', 0x444444, 0x3a3a3a, undefined, g => {
+    g.fillStyle(0x333333); g.fillRect(0, 0, 24, 24);
+    g.fillStyle(0x2a2a2a); g.fillRect(0, 16, 24, 8);
+    g.fillStyle(0x22aa44); g.fillRect(4, 4, 4, 14); g.fillRect(10, 2, 5, 16); g.fillRect(17, 6, 4, 12);
+    g.fillStyle(0x44dd66); g.fillRect(5, 5, 2, 10); g.fillRect(11, 3, 3, 12); g.fillRect(18, 7, 2, 8);
+    g.fillStyle(0x66ff88); g.fillRect(6, 4, 1, 3); g.fillRect(12, 2, 1, 4); g.fillRect(19, 6, 1, 3);
+    g.fillStyle(0x22ff44, 0.15); g.fillRect(2, 2, 20, 20);
+    g.fillStyle(0xaaffcc, 0.8); g.fillRect(7, 6, 1, 1); g.fillRect(14, 4, 1, 1); g.fillRect(20, 9, 1, 1);
+  });
+
+  // dng-23: Crystal resonance pillar — fluorescent pillar on dungeon floor
+  generateTile(scene, 'dng-23', 0x444444, 0x3a3a3a, undefined, g => {
+    // Dark dungeon floor base
+    g.fillStyle(0x333333);
+    g.fillRect(0, 0, 24, 24);
+    g.fillStyle(0x2a2a2a);
+    g.fillRect(0, 18, 24, 6);
+    // Wide ambient glow (white-blue)
+    g.fillStyle(0xccddff, 0.15);
+    g.fillCircle(12, 10, 12);
+    g.fillStyle(0xccddff, 0.25);
+    g.fillCircle(12, 10, 8);
+    // Pillar base on floor
+    g.fillStyle(0x8866bb);
+    g.fillRect(7, 18, 10, 4);
+    // Crystal pillar body — bright neon pink/purple
+    g.fillStyle(0xdd88ff);
+    g.fillRect(9, 4, 6, 16);
+    g.fillStyle(0xee99ff);
+    g.fillRect(10, 3, 4, 16);
+    // Crystal top point
+    g.fillStyle(0xffaaff);
+    g.fillRect(11, 1, 2, 4);
+    // White highlight on top facet
+    g.fillStyle(0xffffff, 0.9);
+    g.fillRect(11, 1, 2, 1);
+    g.fillStyle(0xffffff, 0.6);
+    g.fillRect(11, 2, 1, 1);
+    // Inner glow — fluorescent
+    g.fillStyle(0xffccff, 0.4);
+    g.fillRect(10, 5, 4, 10);
+    // Sparkle highlights
+    g.fillStyle(0xffffff, 0.7);
+    g.fillRect(11, 4, 1, 1); g.fillRect(13, 8, 1, 1);
+    g.fillStyle(0xffddff, 0.6);
+    g.fillRect(10, 7, 1, 1); g.fillRect(12, 12, 1, 1);
+  });
+
+  // castle-23: Crystal resonance pillar (castle variant — same crystal cluster design)
+  generateTile(scene, 'castle-23', 0x444444, 0x3a3a3a, undefined, g => {
+    g.fillStyle(0x333333); g.fillRect(0, 0, 24, 24);
+    g.fillStyle(0x2a2a2a); g.fillRect(0, 18, 24, 6);
+    g.fillStyle(0x8855cc, 0.15); g.fillRect(3, 14, 18, 8);
+    g.fillStyle(0x7744aa); g.fillRect(10, 3, 4, 16);
+    g.fillStyle(0xaa77dd); g.fillRect(11, 2, 2, 15);
+    g.fillStyle(0xbb88ee); g.fillRect(11, 1, 2, 2);
+    g.fillStyle(0xddbbff); g.fillRect(12, 0, 1, 2);
+    g.fillStyle(0x6633aa); g.fillRect(9, 5, 1, 13);
+    g.fillStyle(0x9966cc); g.fillRect(14, 4, 1, 14);
+    g.fillStyle(0x7744aa); g.fillRect(6, 8, 3, 10);
+    g.fillStyle(0xaa77dd); g.fillRect(7, 7, 1, 9);
+    g.fillStyle(0xbb88ee); g.fillRect(7, 6, 1, 2);
+    g.fillStyle(0x7744aa); g.fillRect(15, 6, 3, 12);
+    g.fillStyle(0xaa77dd); g.fillRect(16, 5, 1, 11);
+    g.fillStyle(0xbb88ee); g.fillRect(16, 4, 1, 2);
+    g.fillStyle(0xffffff, 0.9); g.fillRect(12, 0, 1, 1);
+    g.fillStyle(0xeeddff, 0.7); g.fillRect(11, 4, 1, 2); g.fillRect(7, 7, 1, 1); g.fillRect(16, 5, 1, 1);
+    g.fillStyle(0xffffff, 0.6); g.fillRect(13, 6, 1, 1); g.fillRect(8, 10, 1, 1); g.fillRect(17, 8, 1, 1);
+  });
+  } // end castle 14-23 dead code
+
+  // ═══════════════════════════════════════════════════════════════════
+  //   MECHANIC TILES — ice, sand, torch pickup
+  // ═══════════════════════════════════════════════════════════════════
+
+  // dng-24: Torch pickup tile — glowing orange flame on stone floor (BRIGHT)
+  generateTile(scene, 'dng-24', 0x444444, 0x3a3a3a, undefined, g => {
+    // Stone floor base
+    g.fillStyle(0x3e3e3e);
+    g.fillRect(0, 8, 24, 8);
+    g.fillStyle(0x484848);
+    g.fillRect(4, 4, 16, 16);
+    // Torch stand
+    g.fillStyle(0x5a3a1a);
+    g.fillRect(11, 10, 2, 10);
+    g.fillStyle(0x4a2e14);
+    g.fillRect(10, 20, 4, 2);
+    // Wide ambient glow — fills most of the tile
+    g.fillStyle(0xff6600, 0.15);
+    g.fillCircle(12, 8, 14);
+    g.fillStyle(0xff8800, 0.25);
+    g.fillCircle(12, 8, 11);
+    // Bright inner glow
+    g.fillStyle(0xffaa00, 0.45);
+    g.fillCircle(12, 8, 8);
+    g.fillStyle(0xffcc33, 0.5);
+    g.fillCircle(12, 8, 5);
+    // Flame — larger and more saturated
+    g.fillStyle(0xff4400);
+    g.fillEllipse(12, 6, 6, 9);
+    g.fillStyle(0xff8800);
+    g.fillEllipse(12, 6, 4, 7);
+    g.fillStyle(0xffcc00);
+    g.fillEllipse(12, 7, 3, 5);
+    g.fillStyle(0xffee66);
+    g.fillEllipse(12, 8, 2, 3);
+    // Hot white core
+    g.fillStyle(0xffffcc, 0.8);
+    g.fillRect(11, 8, 2, 2);
+  });
+
+  // dng-25: Ice tile — glossy light blue/white surface
+  generateTile(scene, 'dng-25', 0x88bbdd, 0x99ccee, undefined, g => {
+    // Base icy blue
+    g.fillStyle(0x7aaccf);
+    g.fillRect(0, 0, 12, 12);
+    g.fillStyle(0x99ccee);
+    g.fillRect(12, 12, 12, 12);
+    // Frost patterns
+    g.fillStyle(0xaaddff, 0.5);
+    g.fillRect(2, 3, 6, 1);
+    g.fillRect(14, 7, 5, 1);
+    g.fillRect(6, 15, 7, 1);
+    g.fillRect(16, 19, 4, 1);
+    // Glossy highlights
+    g.fillStyle(0xcceeff, 0.6);
+    g.fillRect(3, 4, 3, 1);
+    g.fillRect(15, 8, 2, 1);
+    g.fillRect(8, 16, 3, 1);
+    g.fillStyle(0xddf0ff, 0.7);
+    g.fillRect(5, 2, 1, 1);
+    g.fillRect(17, 6, 1, 1);
+    g.fillRect(10, 14, 1, 1);
+    g.fillRect(20, 20, 1, 1);
+    // Crack lines
+    g.fillStyle(0x6699bb, 0.4);
+    g.fillRect(4, 6, 1, 4);
+    g.fillRect(5, 9, 3, 1);
+    g.fillRect(14, 2, 1, 3);
+    g.fillRect(18, 14, 1, 5);
+    g.fillRect(8, 20, 4, 1);
+    // Sparkle dots
+    g.fillStyle(0xffffff, 0.8);
+    g.fillRect(6, 1, 1, 1);
+    g.fillRect(19, 5, 1, 1);
+    g.fillRect(2, 13, 1, 1);
+    g.fillRect(21, 18, 1, 1);
+    g.fillRect(11, 22, 1, 1);
+  });
+
+  // dng-26: Sand pit — dark hole in desert floor
+  generateTile(scene, 'dng-26', 0x222211, 0x1a1a0e, undefined, g => {
+    // Dark pit center
+    g.fillStyle(0x111108);
+    g.fillCircle(12, 12, 9);
+    // Edge shading
+    g.fillStyle(0x2a2a18, 0.7);
+    g.fillCircle(12, 12, 11);
+    g.fillStyle(0x111108);
+    g.fillCircle(12, 12, 8);
+    // Sand edges around the rim
+    g.fillStyle(0x998866);
+    g.fillRect(0, 0, 24, 2);
+    g.fillRect(0, 22, 24, 2);
+    g.fillRect(0, 0, 2, 24);
+    g.fillRect(22, 0, 2, 24);
+    g.fillStyle(0x887755);
+    g.fillRect(2, 2, 3, 1);
+    g.fillRect(19, 2, 3, 1);
+    g.fillRect(2, 21, 3, 1);
+    g.fillRect(19, 21, 3, 1);
+    // Depth rings
+    g.fillStyle(0x1a1a10, 0.5);
+    g.fillCircle(12, 12, 6);
+    g.fillStyle(0x080804);
+    g.fillCircle(12, 12, 3);
+  });
+
+  // dng-27: Quicksand tile — tan/brown swirling texture
+  generateTile(scene, 'dng-27', 0xaa8855, 0x997744, undefined, g => {
+    // Base sand
+    g.fillStyle(0x9e7b48);
+    g.fillRect(0, 0, 12, 24);
+    g.fillStyle(0xb08a55);
+    g.fillRect(12, 0, 12, 24);
+    // Swirl patterns
+    g.fillStyle(0x886633, 0.5);
+    g.fillCircle(8, 8, 4);
+    g.fillCircle(16, 16, 4);
+    g.fillStyle(0x9a7a44, 0.5);
+    g.fillCircle(8, 8, 2);
+    g.fillCircle(16, 16, 2);
+    // Ripple lines
+    g.fillStyle(0x7a5e30, 0.4);
+    g.fillRect(1, 5, 8, 1);
+    g.fillRect(10, 12, 10, 1);
+    g.fillRect(3, 19, 7, 1);
+    g.fillRect(15, 3, 6, 1);
+    // Lighter sand streaks
+    g.fillStyle(0xbb9966, 0.4);
+    g.fillRect(4, 7, 5, 1);
+    g.fillRect(13, 14, 5, 1);
+    g.fillRect(6, 21, 4, 1);
+    // Bubbling dots
+    g.fillStyle(0x664422, 0.6);
+    g.fillCircle(6, 10, 1);
+    g.fillCircle(18, 6, 1);
+    g.fillCircle(10, 18, 1);
+    g.fillCircle(20, 21, 1);
+  });
+
+  // dng-29: Shadow portal — dark purple/black swirl pattern on floor
+  generateTile(scene, 'dng-29', 0x1a0a2e, 0x120820, undefined, g => {
+    // Dark base
+    g.fillStyle(0x0d0618);
+    g.fillRect(0, 0, 24, 24);
+    // Outer swirl ring — dark purple
+    g.fillStyle(0x3a1466, 0.7);
+    g.fillCircle(12, 12, 10);
+    // Mid ring — deeper purple
+    g.fillStyle(0x2a0e4e, 0.8);
+    g.fillCircle(12, 12, 7);
+    // Inner void — near black
+    g.fillStyle(0x0a0416, 0.9);
+    g.fillCircle(12, 12, 4);
+    // Swirl streaks — glowing purple arcs
+    g.fillStyle(0x7733cc, 0.5);
+    g.fillRect(5, 11, 5, 1);
+    g.fillRect(14, 12, 5, 1);
+    g.fillRect(11, 5, 1, 4);
+    g.fillRect(12, 15, 1, 5);
+    // Bright highlights — portal energy sparks
+    g.fillStyle(0xaa55ff, 0.6);
+    g.fillRect(7, 8, 2, 1);
+    g.fillRect(15, 14, 2, 1);
+    g.fillRect(10, 16, 1, 2);
+    g.fillRect(13, 6, 1, 2);
+    // Central glow dot
+    g.fillStyle(0xcc88ff, 0.4);
+    g.fillCircle(12, 12, 2);
+  });
+
+  // dng-30: Spike trap (untriggered) — nearly identical to dng-0; only 4 tiny pinhole hints
+  generateTile(scene, 'dng-30', 0x444444, 0x3a3a3a, undefined, g => {
+    // Identical stone block grid to dng-0
+    g.fillStyle(0x3a3a3a);
+    g.fillRect(0, 11, 24, 1);
+    g.fillRect(8, 0, 1, 11);
+    g.fillRect(17, 0, 1, 11);
+    g.fillRect(5, 12, 1, 12);
+    g.fillRect(12, 12, 1, 12);
+    g.fillRect(20, 12, 1, 12);
+    g.fillStyle(0x363636, 0.5);
+    g.fillRect(1, 2, 5, 3);
+    g.fillRect(14, 14, 4, 3);
+    g.fillRect(9, 18, 3, 2);
+    g.fillStyle(0x4e4e4e);
+    g.fillRect(10, 1, 3, 3);
+    g.fillRect(19, 13, 3, 2);
+    g.fillRect(1, 14, 3, 2);
+    g.fillStyle(0x333333);
+    g.fillRect(3, 6, 2, 2);
+    g.fillRect(13, 3, 2, 1);
+    g.fillRect(7, 20, 2, 1);
+    g.fillStyle(0x4a4a5a, 0.2);
+    g.fillRect(2, 8, 3, 1);
+    g.fillRect(15, 18, 4, 1);
+    g.fillStyle(0x2e2e2e);
+    g.fillRect(6, 4, 1, 2);
+    g.fillRect(18, 7, 1, 2);
+    g.fillRect(10, 15, 1, 2);
+    g.fillStyle(0x334433, 0.4);
+    g.fillRect(1, 10, 1, 1);
+    g.fillRect(21, 22, 1, 1);
+    g.fillRect(7, 13, 1, 1);
+    // 4 subtle spike holes — just small dark 2×2 squares, no colored ring
+    // Positions match the spike centers in dng-32: (6,6), (18,6), (6,18), (18,18)
+    const holePos: [number, number][] = [[6,6],[18,6],[6,18],[18,18]];
+    for (const [hx, hy] of holePos) {
+      g.fillStyle(0x0e0e0e, 0.85);
+      g.fillRect(hx, hy, 2, 2);
+    }
+  });
+  // dng-32: Spike trap (triggered) — same floor with 4 symmetric upward spikes
+  generateTile(scene, 'dng-32', 0x444444, 0x3a3a3a, undefined, g => {
+    // Same stone floor base as dng-0
+    g.fillStyle(0x3a3a3a);
+    g.fillRect(0, 11, 24, 1);
+    g.fillRect(8, 0, 1, 11);
+    g.fillRect(17, 0, 1, 11);
+    g.fillRect(5, 12, 1, 12);
+    g.fillRect(12, 12, 1, 12);
+    g.fillRect(20, 12, 1, 12);
+    g.fillStyle(0x363636, 0.5);
+    g.fillRect(1, 2, 5, 3);
+    g.fillRect(14, 14, 4, 3);
+    g.fillStyle(0x333333);
+    g.fillRect(3, 6, 2, 2);
+    // Dark staining at spike bases — symmetric at (6,10), (18,10), (6,22), (18,22)
+    g.fillStyle(0x3a1208, 0.55);
+    g.fillCircle(6, 10, 3);
+    g.fillCircle(18, 10, 3);
+    g.fillCircle(6, 22, 3);
+    g.fillCircle(18, 22, 3);
+    // 4 symmetric upward spikes — tip at (cx, cy-4), base at (cx±4, cy+3)
+    // Positions: (6,6), (18,6), (6,18), (18,18)
+    const spkPos: [number, number][] = [[6,6],[18,6],[6,18],[18,18]];
+    for (const [sx, sy] of spkPos) {
+      g.fillStyle(0x888877);
+      g.fillTriangle(sx, sy - 4, sx - 4, sy + 4, sx + 4, sy + 4);
+      // Lighter highlight on left face for metallic look
+      g.fillStyle(0xbbbbaa, 0.75);
+      g.fillTriangle(sx, sy - 3, sx - 2, sy + 3, sx + 1, sy + 3);
+    }
+  });
+
+  // dng-31: Tripwire — completely invisible; identical to dng-0 floor tile
+  // The wire spans wall-to-wall and is undetectable by sight.
+  // Players can disarm by pressing Z while facing the tile, or discover it by walking through.
+  generateTile(scene, 'dng-31', 0x444444, 0x3a3a3a, undefined, g => {
+    // Exact same stone block grid as dng-0 — no visual difference whatsoever
+    g.fillStyle(0x3a3a3a);
+    g.fillRect(0, 11, 24, 1);
+    g.fillRect(8, 0, 1, 11);
+    g.fillRect(17, 0, 1, 11);
+    g.fillRect(5, 12, 1, 12);
+    g.fillRect(12, 12, 1, 12);
+    g.fillRect(20, 12, 1, 12);
+    g.fillStyle(0x363636, 0.5);
+    g.fillRect(1, 2, 5, 3);
+    g.fillRect(14, 14, 4, 3);
+    g.fillRect(9, 18, 3, 2);
+    g.fillStyle(0x4e4e4e);
+    g.fillRect(10, 1, 3, 3);
+    g.fillRect(19, 13, 3, 2);
+    g.fillRect(1, 14, 3, 2);
+    g.fillStyle(0x333333);
+    g.fillRect(3, 6, 2, 2);
+    g.fillRect(13, 3, 2, 1);
+    g.fillRect(7, 20, 2, 1);
+    g.fillStyle(0x4a4a5a, 0.2);
+    g.fillRect(2, 8, 3, 1);
+    g.fillRect(15, 18, 4, 1);
+    g.fillStyle(0x2e2e2e);
+    g.fillRect(6, 4, 1, 2);
+    g.fillRect(18, 7, 1, 2);
+    g.fillRect(10, 15, 1, 2);
+    g.fillStyle(0x334433, 0.4);
+    g.fillRect(1, 10, 1, 1);
+    g.fillRect(21, 22, 1, 1);
+    g.fillRect(7, 13, 1, 1);
+  });
+
+  // ════════════════════════════════════════════════════════════════════
+  //   Forest dungeon tiles — Haunted Forest maze theme (native 24×24)
+  //   Uses 'forest-' prefix. Walls = dense trees, floor = dirt path,
+  //   transitions = clearings/paths instead of stairs.
+  // ════════════════════════════════════════════════════════════════════
+
+  // forest-0: Dirt path floor with grass edges and scattered leaves
+  generateTile(scene, 'forest-0', 0x6b5a3e, 0x5e4d33, undefined, g => {
+    // Base dirt
+    g.fillStyle(0x5e4d33);
+    g.fillRect(0, 0, 24, 24);
+    // Lighter dirt patches
+    g.fillStyle(0x7a6648);
+    g.fillRect(3, 2, 5, 3);
+    g.fillRect(14, 8, 4, 3);
+    g.fillRect(8, 16, 6, 3);
+    g.fillRect(1, 12, 3, 2);
+    // Darker worn spots
+    g.fillStyle(0x4a3d28);
+    g.fillRect(8, 4, 3, 2);
+    g.fillRect(18, 14, 3, 2);
+    g.fillRect(2, 20, 2, 2);
+    // Grass tufts (edges)
+    g.fillStyle(0x3d7a3d);
+    g.fillRect(0, 0, 2, 3);
+    g.fillRect(22, 0, 2, 3);
+    g.fillRect(0, 21, 2, 3);
+    g.fillRect(22, 21, 2, 3);
+    g.fillRect(0, 10, 1, 3);
+    g.fillRect(23, 14, 1, 3);
+    // Darker grass
+    g.fillStyle(0x2e6a2e);
+    g.fillRect(0, 1, 1, 2);
+    g.fillRect(23, 1, 1, 2);
+    g.fillRect(0, 22, 1, 2);
+    g.fillRect(23, 22, 1, 2);
+    // Scattered leaves
+    g.fillStyle(0x8a6622, 0.5);
+    g.fillRect(5, 7, 2, 1);
+    g.fillRect(16, 3, 1, 1);
+    g.fillRect(11, 19, 2, 1);
+    g.fillRect(20, 10, 1, 1);
+    // Root texture
+    g.fillStyle(0x4a3a22, 0.4);
+    g.fillRect(6, 13, 4, 1);
+    g.fillRect(15, 20, 3, 1);
+  });
+
+  // forest-1: Dense dark trees (wall) — thick trunks and dark canopy
+  generateTile(scene, 'forest-1', 0x0e1e0e, 0x0a160a, undefined, g => {
+    // Dense canopy base
+    g.fillStyle(0x132a13);
+    g.fillRect(0, 0, 24, 14);
+    g.fillStyle(0x0e220e);
+    g.fillRect(0, 14, 24, 10);
+    // Tree trunks
+    g.fillStyle(0x2a1e10);
+    g.fillRect(3, 8, 3, 16);
+    g.fillRect(11, 6, 3, 18);
+    g.fillRect(19, 9, 3, 15);
+    // Bark texture
+    g.fillStyle(0x352818);
+    g.fillRect(4, 10, 1, 4);
+    g.fillRect(12, 8, 1, 4);
+    g.fillRect(20, 12, 1, 4);
+    g.fillRect(3, 16, 2, 2);
+    g.fillRect(11, 18, 2, 2);
+    g.fillRect(19, 17, 2, 2);
+    // Dark canopy clusters
+    g.fillStyle(0x0a1a0a);
+    g.fillRect(0, 0, 8, 8);
+    g.fillRect(8, 0, 8, 6);
+    g.fillRect(16, 0, 8, 9);
+    // Leaf highlights
+    g.fillStyle(0x1a3a1a);
+    g.fillRect(1, 2, 3, 2);
+    g.fillRect(9, 1, 3, 2);
+    g.fillRect(17, 3, 3, 2);
+    g.fillRect(5, 5, 4, 2);
+    g.fillRect(14, 2, 3, 2);
+    // Very dark shadows between trees
+    g.fillStyle(0x060e06);
+    g.fillRect(6, 10, 5, 4);
+    g.fillRect(14, 12, 5, 3);
+    g.fillRect(0, 16, 3, 4);
+    g.fillRect(22, 14, 2, 6);
+    // Undergrowth
+    g.fillStyle(0x1a2a1a);
+    g.fillRect(0, 20, 24, 4);
+    g.fillStyle(0x0e1e0e);
+    g.fillRect(5, 21, 4, 3);
+    g.fillRect(15, 20, 4, 4);
+    // Faint mist
+    g.fillStyle(0x334433, 0.15);
+    g.fillRect(0, 15, 24, 2);
+  });
+
+  // forest-2: Forest clearing — lighter green area with wildflowers
+  generateTile(scene, 'forest-2', 0x4a8a4a, 0x3e7a3e, undefined, g => {
+    // Grass base
+    g.fillStyle(0x3e7a3e);
+    g.fillRect(0, 0, 24, 24);
+    // Lighter patches
+    g.fillStyle(0x52a052);
+    g.fillRect(3, 4, 6, 4);
+    g.fillRect(14, 12, 5, 4);
+    g.fillRect(8, 18, 4, 3);
+    // Sun dappling
+    g.fillStyle(0x5eb85e, 0.4);
+    g.fillRect(6, 2, 3, 2);
+    g.fillRect(16, 6, 3, 2);
+    g.fillRect(2, 14, 3, 2);
+    g.fillRect(18, 18, 3, 2);
+    // Darker grass shadows
+    g.fillStyle(0x2e6a2e);
+    g.fillRect(10, 8, 4, 2);
+    g.fillRect(1, 20, 3, 2);
+    g.fillRect(19, 2, 3, 2);
+    // Wildflowers
+    g.fillStyle(0xddcc33);
+    g.fillRect(5, 10, 1, 1);
+    g.fillRect(15, 4, 1, 1);
+    g.fillStyle(0xcc5566);
+    g.fillRect(10, 14, 1, 1);
+    g.fillRect(20, 20, 1, 1);
+    g.fillStyle(0x8888ee);
+    g.fillRect(3, 18, 1, 1);
+    g.fillRect(18, 9, 1, 1);
+    // Small stones
+    g.fillStyle(0x888877);
+    g.fillRect(8, 6, 2, 1);
+    g.fillRect(14, 16, 2, 1);
+  });
+
+  // forest-4 and forest-8: chest tiles with forest floor background
+  generateTile(scene, 'forest-4', 0x6b5a3e, 0x5e4d33, undefined, g => { drawChest(g); });
+  generateTile(scene, 'forest-8', 0x6b5a3e, 0x5e4d33, undefined, g => { drawOpenedChest(g); });
+
+  // forest-* aliases: reuse standard dng-* sprites for everything else.
+  // Unique to forest: floor (0), wall (1), cracked (2), chest (4,8), hidden wall (17), sign (18), lantern (24).
+  for (const idx of [3, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 25, 26, 27]) {
+    const srcKey = `dng-${idx}`;
+    const destKey = `forest-${idx}`;
+    if (scene.textures.exists(srcKey)) {
+      const src = scene.textures.get(srcKey);
+      const frame = src.getSourceImage();
+      scene.textures.addImage(destKey, frame as HTMLImageElement);
+    }
+  }
+
+  // (forest-3 through forest-27 custom tiles removed — using dng-* aliases above)
+  if (false) { // dead code — kept for reference, never executes
+  generateTile(scene, 'forest-3', 0x6b5a3e, 0x5e4d33, undefined, g => {
+    // Dirt floor base
+    g.fillStyle(0x5e4d33);
+    g.fillRect(0, 0, 24, 24);
+    // Twisted tree arch — left trunk
+    g.fillStyle(0x3d2a1a);
+    g.fillRect(1, 0, 4, 24);
+    g.fillRect(5, 0, 2, 8);
+    // Right trunk
+    g.fillRect(19, 0, 4, 24);
+    g.fillRect(17, 0, 2, 8);
+    // Arch top (branches meeting)
+    g.fillStyle(0x2a1e10);
+    g.fillRect(5, 0, 14, 3);
+    g.fillRect(7, 3, 10, 2);
+    g.fillRect(9, 5, 6, 1);
+    // Bark detail
+    g.fillStyle(0x4a3520);
+    g.fillRect(2, 4, 2, 3);
+    g.fillRect(20, 6, 2, 3);
+    g.fillRect(2, 12, 2, 3);
+    g.fillRect(20, 14, 2, 3);
+    // Skull warning (carved into arch)
+    g.fillStyle(0xccccaa);
+    g.fillRect(10, 1, 4, 3);
+    g.fillStyle(0x111111);
+    g.fillRect(10, 2, 1, 1);
+    g.fillRect(13, 2, 1, 1);
+    g.fillRect(11, 3, 2, 1);
+    // Hanging vines
+    g.fillStyle(0x2a5a2a);
+    g.fillRect(6, 3, 1, 5);
+    g.fillRect(17, 3, 1, 4);
+    g.fillRect(8, 5, 1, 3);
+    g.fillRect(15, 5, 1, 3);
+    // Scattered leaves on floor
+    g.fillStyle(0x8a6622, 0.4);
+    g.fillRect(8, 18, 2, 1);
+    g.fillRect(14, 20, 2, 1);
+  });
+
+  // forest-4: Treasure chest on forest floor
+  generateTile(scene, 'forest-4', 0x6b5a3e, 0x5e4d33, undefined, g => {
+    // Dirt floor
+    g.fillStyle(0x5e4d33);
+    g.fillRect(0, 0, 24, 24);
+    // Grass edges
+    g.fillStyle(0x3d7a3d);
+    g.fillRect(0, 0, 2, 3);
+    g.fillRect(22, 0, 2, 3);
+    g.fillRect(0, 21, 2, 3);
+    g.fillRect(22, 21, 2, 3);
+    // Chest body
+    g.fillStyle(0x6b4422);
+    g.fillRect(7, 12, 10, 8);
+    g.fillStyle(0x7a5533);
+    g.fillRect(8, 13, 8, 6);
+    // Chest lid
+    g.fillStyle(0x5a3a18);
+    g.fillRect(7, 10, 10, 3);
+    g.fillRect(8, 9, 8, 1);
+    // Metal bands
+    g.fillStyle(0x888844);
+    g.fillRect(7, 14, 10, 1);
+    g.fillRect(7, 18, 10, 1);
+    // Lock
+    g.fillStyle(0xccaa44);
+    g.fillRect(11, 14, 2, 3);
+    g.fillStyle(0xaa8833);
+    g.fillRect(11, 15, 2, 1);
+    // Moss on chest
+    g.fillStyle(0x3d6a3d, 0.5);
+    g.fillRect(7, 18, 3, 2);
+    g.fillRect(14, 18, 3, 2);
+    // Leaves around
+    g.fillStyle(0x8a6622, 0.4);
+    g.fillRect(4, 16, 2, 1);
+    g.fillRect(18, 14, 2, 1);
+  });
+
+  // forest-5: Dark swamp water (replaces lava for forest)
+  generateTile(scene, 'forest-5', 0x1a2a1a, 0x0e1e0e, undefined, g => {
+    // Dark water base
+    g.fillStyle(0x0e1e0e);
+    g.fillRect(0, 0, 24, 24);
+    // Murky green-brown patches
+    g.fillStyle(0x1a2a1a);
+    g.fillRect(0, 0, 12, 12);
+    g.fillRect(12, 12, 12, 12);
+    g.fillStyle(0x162216);
+    g.fillRect(6, 6, 12, 12);
+    // Ripple lines
+    g.fillStyle(0x223322, 0.5);
+    g.fillRect(2, 4, 8, 1);
+    g.fillRect(12, 10, 10, 1);
+    g.fillRect(4, 18, 8, 1);
+    // Surface scum
+    g.fillStyle(0x334422, 0.4);
+    g.fillRect(1, 8, 4, 2);
+    g.fillRect(16, 4, 5, 2);
+    g.fillRect(8, 20, 6, 2);
+    // Bubbles
+    g.fillStyle(0x2a3a2a, 0.6);
+    g.fillCircle(5, 12, 1);
+    g.fillCircle(18, 16, 1);
+    g.fillCircle(10, 6, 1);
+  });
+
+  // forest-6: Path leading out (stairs up equivalent) — sunlit clearing with path
+  generateTile(scene, 'forest-6', 0x6b5a3e, 0x5e4d33, undefined, g => {
+    // Dirt path
+    g.fillStyle(0x5e4d33);
+    g.fillRect(0, 0, 24, 24);
+    // Sunlit center
+    g.fillStyle(0x7a6b50);
+    g.fillRect(4, 2, 16, 20);
+    g.fillStyle(0x8a7b60, 0.4);
+    g.fillRect(6, 4, 12, 16);
+    // Light beams (sun through canopy)
+    g.fillStyle(0xaaaa66, 0.2);
+    g.fillRect(8, 0, 3, 24);
+    g.fillRect(14, 0, 3, 24);
+    g.fillStyle(0xbbbb77, 0.15);
+    g.fillRect(10, 2, 4, 20);
+    // Arrow/path indicator (upward)
+    g.fillStyle(0x9e8855);
+    g.fillRect(11, 4, 2, 8);
+    g.fillRect(10, 6, 4, 1);
+    g.fillRect(9, 7, 6, 1);
+    // Grass border
+    g.fillStyle(0x3d7a3d);
+    g.fillRect(0, 0, 3, 6);
+    g.fillRect(21, 0, 3, 6);
+    g.fillRect(0, 18, 3, 6);
+    g.fillRect(21, 18, 3, 6);
+    g.fillStyle(0x2e6a2e);
+    g.fillRect(0, 3, 1, 3);
+    g.fillRect(23, 3, 1, 3);
+  });
+
+  // forest-7: Boss clearing — dark open area with ominous presence
+  generateTile(scene, 'forest-7', 0x4a3a28, 0x3e3020, undefined, g => {
+    // Dark dirt floor
+    g.fillStyle(0x3e3020);
+    g.fillRect(0, 0, 24, 24);
+    // Dead grass patches
+    g.fillStyle(0x5a4a30);
+    g.fillRect(2, 3, 5, 3);
+    g.fillRect(16, 8, 4, 3);
+    g.fillRect(8, 16, 6, 3);
+    // Skull/bone hints
+    g.fillStyle(0xccccaa, 0.5);
+    g.fillRect(4, 14, 2, 2);
+    g.fillRect(18, 18, 2, 1);
+    // Dark ominous center
+    g.fillStyle(0x2a2018);
+    g.fillRect(6, 6, 12, 12);
+    // Beast shadow (large dark shape)
+    g.fillStyle(0x1a1410);
+    g.fillRect(8, 8, 8, 8);
+    g.fillRect(7, 10, 10, 4);
+    // Glowing eyes
+    g.fillStyle(0xff4444, 0.7);
+    g.fillRect(10, 10, 1, 1);
+    g.fillRect(13, 10, 1, 1);
+    // Claw marks on ground
+    g.fillStyle(0x332818, 0.6);
+    g.fillRect(3, 8, 1, 3);
+    g.fillRect(4, 9, 1, 3);
+    g.fillRect(5, 10, 1, 3);
+    g.fillRect(18, 6, 1, 3);
+    g.fillRect(19, 7, 1, 3);
+    g.fillRect(20, 8, 1, 3);
+    // Surrounding dead branches
+    g.fillStyle(0x3d2a1a, 0.5);
+    g.fillRect(0, 2, 2, 1);
+    g.fillRect(22, 4, 2, 1);
+    g.fillRect(1, 20, 2, 1);
+    g.fillRect(21, 22, 2, 1);
+  });
+
+  // forest-8: Opened chest on forest floor (moss-covered)
+  generateTile(scene, 'forest-8', 0x6b5a3e, 0x5e4d33, undefined, g => {
+    // Dirt floor
+    g.fillStyle(0x5e4d33);
+    g.fillRect(0, 0, 24, 24);
+    g.fillStyle(0x3d7a3d);
+    g.fillRect(0, 0, 2, 3);
+    g.fillRect(22, 0, 2, 3);
+    g.fillRect(0, 21, 2, 3);
+    g.fillRect(22, 21, 2, 3);
+    // Chest body (open)
+    g.fillStyle(0x6b4422);
+    g.fillRect(7, 14, 10, 6);
+    g.fillStyle(0x7a5533);
+    g.fillRect(8, 15, 8, 4);
+    // Open lid (tilted back)
+    g.fillStyle(0x5a3a18);
+    g.fillRect(7, 10, 10, 4);
+    g.fillRect(8, 9, 8, 1);
+    // Empty interior visible
+    g.fillStyle(0x3a2210);
+    g.fillRect(8, 14, 8, 2);
+    // Metal bands
+    g.fillStyle(0x888844);
+    g.fillRect(7, 17, 10, 1);
+    // Moss on chest
+    g.fillStyle(0x3d6a3d, 0.6);
+    g.fillRect(7, 18, 4, 2);
+    g.fillRect(13, 18, 4, 2);
+    g.fillRect(7, 10, 2, 2);
+    g.fillRect(15, 10, 2, 2);
+    // Scattered coins
+    g.fillStyle(0xddaa33, 0.6);
+    g.fillRect(5, 18, 1, 1);
+    g.fillRect(18, 16, 1, 1);
+    g.fillRect(12, 20, 1, 1);
+  });
+
+  // forest-9: Path deeper into forest (stairs down equivalent)
+  generateTile(scene, 'forest-9', 0x6b5a3e, 0x5e4d33, undefined, g => {
+    // Dirt path
+    g.fillStyle(0x5e4d33);
+    g.fillRect(0, 0, 24, 24);
+    // Dense trees narrowing (perspective path)
+    g.fillStyle(0x0e1e0e);
+    g.fillRect(0, 0, 6, 24);
+    g.fillRect(18, 0, 6, 24);
+    g.fillStyle(0x1a2a1a);
+    g.fillRect(4, 0, 3, 12);
+    g.fillRect(17, 0, 3, 12);
+    // Dark tunnel of trees ahead
+    g.fillStyle(0x080808);
+    g.fillRect(7, 0, 10, 8);
+    g.fillRect(8, 8, 8, 4);
+    g.fillRect(9, 12, 6, 2);
+    // Path narrowing into darkness
+    g.fillStyle(0x4a3d28);
+    g.fillRect(7, 14, 10, 10);
+    g.fillStyle(0x5e4d33);
+    g.fillRect(8, 16, 8, 8);
+    // Arrow/path indicator (downward)
+    g.fillStyle(0x7a6648);
+    g.fillRect(11, 16, 2, 6);
+    g.fillRect(10, 19, 4, 1);
+    g.fillRect(9, 20, 6, 1);
+    // Fog wisps
+    g.fillStyle(0x334433, 0.3);
+    g.fillRect(7, 10, 10, 1);
+    g.fillRect(8, 6, 8, 1);
+    // Faint eerie glow deep inside
+    g.fillStyle(0x225522, 0.2);
+    g.fillRect(10, 2, 4, 4);
+    // Tree trunk detail
+    g.fillStyle(0x2a1e10);
+    g.fillRect(1, 4, 3, 16);
+    g.fillRect(20, 4, 3, 16);
+    g.fillStyle(0x352818);
+    g.fillRect(2, 8, 1, 3);
+    g.fillRect(21, 10, 1, 3);
+  });
+
+  // forest-10: Boss exit portal — magical clearing with swirling green energy
+  generateTile(scene, 'forest-10', 0x6b5a3e, 0x5e4d33, undefined, g => {
+    // Forest floor
+    g.fillStyle(0x5e4d33);
+    g.fillRect(0, 0, 24, 24);
+    g.fillStyle(0x3d7a3d);
+    g.fillRect(0, 0, 3, 3);
+    g.fillRect(21, 0, 3, 3);
+    g.fillRect(0, 21, 3, 3);
+    g.fillRect(21, 21, 3, 3);
+    // Glowing green portal
+    g.fillStyle(0x225522);
+    g.fillCircle(12, 12, 8);
+    g.fillStyle(0x338833);
+    g.fillCircle(12, 12, 6);
+    g.fillStyle(0x44aa44);
+    g.fillCircle(12, 12, 4);
+    g.fillStyle(0x66cc66, 0.6);
+    g.fillCircle(12, 12, 2);
+    // Swirl lines
+    g.fillStyle(0x77dd77, 0.4);
+    g.fillRect(6, 11, 4, 1);
+    g.fillRect(14, 13, 4, 1);
+    g.fillRect(11, 6, 1, 4);
+    g.fillRect(13, 14, 1, 4);
+    // Glow aura
+    g.fillStyle(0x44aa44, 0.15);
+    g.fillRect(2, 2, 20, 20);
+  });
+
+  // forest-11: Boss warp portal — sinister purple vortex in forest clearing
+  generateTile(scene, 'forest-11', 0x6b5a3e, 0x5e4d33, undefined, g => {
+    // Forest floor
+    g.fillStyle(0x5e4d33);
+    g.fillRect(0, 0, 24, 24);
+    g.fillStyle(0x3d7a3d);
+    g.fillRect(0, 0, 3, 3);
+    g.fillRect(21, 0, 3, 3);
+    g.fillRect(0, 21, 3, 3);
+    g.fillRect(21, 21, 3, 3);
+    // Purple vortex
+    g.fillStyle(0x332255);
+    g.fillCircle(12, 12, 8);
+    g.fillStyle(0x553388);
+    g.fillCircle(12, 12, 6);
+    g.fillStyle(0x7744aa);
+    g.fillCircle(12, 12, 4);
+    g.fillStyle(0x9966cc, 0.6);
+    g.fillCircle(12, 12, 2);
+    // Energy ring
+    g.fillStyle(0xaa77dd, 0.3);
+    g.fillRect(4, 11, 16, 2);
+    g.fillRect(11, 4, 2, 16);
+    // Eerie glow
+    g.fillStyle(0x7744aa, 0.15);
+    g.fillRect(2, 2, 20, 20);
+  });
+
+  // forest-12: Boss exit path — trail leading out of the forest
+  generateTile(scene, 'forest-12', 0x6b5a3e, 0x5e4d33, undefined, g => {
+    // Dirt path
+    g.fillStyle(0x5e4d33);
+    g.fillRect(0, 0, 24, 24);
+    // Sunlit clearing
+    g.fillStyle(0x7a6b50);
+    g.fillRect(4, 4, 16, 16);
+    g.fillStyle(0x8a7b60, 0.3);
+    g.fillRect(6, 6, 12, 12);
+    // Light beams
+    g.fillStyle(0xaaaa66, 0.2);
+    g.fillRect(9, 0, 2, 24);
+    g.fillRect(13, 0, 2, 24);
+    // Path arrows upward
+    g.fillStyle(0x9e8855);
+    g.fillRect(11, 6, 2, 6);
+    g.fillRect(10, 8, 4, 1);
+    g.fillRect(9, 9, 6, 1);
+    // Green grass border
+    g.fillStyle(0x3d7a3d);
+    g.fillRect(0, 0, 3, 24);
+    g.fillRect(21, 0, 3, 24);
+  });
+
+  // forest-14: Save crystal on forest floor — blue/purple crystal among roots
+  generateTile(scene, 'forest-14', 0x6b5a3e, 0x5e4d33, undefined, g => {
+    // Dirt floor
+    g.fillStyle(0x5e4d33);
+    g.fillRect(0, 0, 24, 24);
+    // Roots around crystal
+    g.fillStyle(0x3d2a1a);
+    g.fillRect(3, 16, 18, 2);
+    g.fillRect(5, 14, 3, 2);
+    g.fillRect(16, 14, 3, 2);
+    // Crystal structure
+    g.fillStyle(0x333355);
+    g.fillRect(8, 16, 8, 4);
+    g.fillStyle(0x4466cc);
+    g.fillRect(10, 6, 4, 10);
+    g.fillStyle(0x5588ee);
+    g.fillRect(9, 8, 6, 8);
+    g.fillStyle(0x6699ff);
+    g.fillRect(10, 7, 4, 6);
+    // Crystal peak
+    g.fillStyle(0x77aaff);
+    g.fillTriangle(12, 2, 9, 8, 15, 8);
+    // Glow
+    g.fillStyle(0xaaccff, 0.6);
+    g.fillRect(11, 8, 1, 4);
+    g.fillStyle(0x6688ff, 0.15);
+    g.fillRect(4, 4, 16, 16);
+    // Sparkles
+    g.fillStyle(0xccddff, 0.7);
+    g.fillRect(6, 5, 1, 1);
+    g.fillRect(17, 7, 1, 1);
+    // Moss at base
+    g.fillStyle(0x3d6a3d, 0.5);
+    g.fillRect(3, 18, 4, 2);
+    g.fillRect(17, 18, 4, 2);
+  });
+
+  // forest-15: Vine barrier (locked door equivalent) — thick tangled vines blocking path
+  generateTile(scene, 'forest-15', 0x6b5a3e, 0x5e4d33, undefined, g => {
+    // Dirt floor visible at edges
+    g.fillStyle(0x5e4d33);
+    g.fillRect(0, 0, 24, 24);
+    // Dense vine wall
+    g.fillStyle(0x1a3a1a);
+    g.fillRect(2, 0, 20, 24);
+    // Thick vine strands
+    g.fillStyle(0x2a5a2a);
+    g.fillRect(4, 0, 3, 24);
+    g.fillRect(10, 0, 2, 24);
+    g.fillRect(15, 0, 3, 24);
+    // Cross vines
+    g.fillStyle(0x1a4a1a);
+    g.fillRect(2, 4, 20, 2);
+    g.fillRect(2, 12, 20, 2);
+    g.fillRect(2, 20, 20, 2);
+    // Thorns
+    g.fillStyle(0x553322);
+    g.fillRect(7, 3, 1, 1);
+    g.fillRect(12, 8, 1, 1);
+    g.fillRect(18, 11, 1, 1);
+    g.fillRect(5, 16, 1, 1);
+    g.fillRect(14, 19, 1, 1);
+    // Lock/keyhole area (magical glow)
+    g.fillStyle(0xccaa44);
+    g.fillRect(11, 10, 2, 4);
+    g.fillStyle(0xaa8833);
+    g.fillRect(11, 11, 2, 2);
+    g.fillStyle(0x111111);
+    g.fillCircle(12, 12, 1);
+    // Glow around lock
+    g.fillStyle(0xddaa33, 0.3);
+    g.fillRect(9, 9, 6, 6);
+  });
+
+  // forest-16: Floor key on forest floor — golden key among leaves
+  generateTile(scene, 'forest-16', 0x6b5a3e, 0x5e4d33, undefined, g => {
+    // Dirt floor
+    g.fillStyle(0x5e4d33);
+    g.fillRect(0, 0, 24, 24);
+    // Grass edges
+    g.fillStyle(0x3d7a3d);
+    g.fillRect(0, 0, 2, 3);
+    g.fillRect(22, 0, 2, 3);
+    g.fillRect(0, 21, 2, 3);
+    g.fillRect(22, 21, 2, 3);
+    // Scattered leaves
+    g.fillStyle(0x8a6622, 0.4);
+    g.fillRect(4, 8, 2, 1);
+    g.fillRect(17, 6, 2, 1);
+    g.fillRect(6, 18, 2, 1);
+    // Key
+    g.fillStyle(0xddaa33);
+    g.fillRect(10, 10, 4, 2);
+    g.fillRect(14, 10, 1, 4);
+    g.fillStyle(0xccaa44);
+    g.fillCircle(10, 11, 2);
+    g.fillStyle(0xaa8833);
+    g.fillCircle(10, 11, 1);
+    // Glow
+    g.fillStyle(0xffdd66, 0.2);
+    g.fillRect(7, 7, 10, 8);
+  });
+  } // end dead code — forest-17 below is LIVE (hidden wall matching forest wall)
+
+  // forest-17: Hidden wall — looks exactly like forest-1 (dense trees) but walkable
+  generateTile(scene, 'forest-17', 0x0e1e0e, 0x0a160a, undefined, g => {
+    // Dense canopy base (identical to forest-1)
+    g.fillStyle(0x132a13);
+    g.fillRect(0, 0, 24, 14);
+    g.fillStyle(0x0e220e);
+    g.fillRect(0, 14, 24, 10);
+    g.fillStyle(0x2a1e10);
+    g.fillRect(3, 8, 3, 16);
+    g.fillRect(11, 6, 3, 18);
+    g.fillRect(19, 9, 3, 15);
+    g.fillStyle(0x352818);
+    g.fillRect(4, 10, 1, 4);
+    g.fillRect(12, 8, 1, 4);
+    g.fillRect(20, 12, 1, 4);
+    g.fillStyle(0x0a1a0a);
+    g.fillRect(0, 0, 8, 8);
+    g.fillRect(8, 0, 8, 6);
+    g.fillRect(16, 0, 8, 9);
+    g.fillStyle(0x1a3a1a);
+    g.fillRect(1, 2, 3, 2);
+    g.fillRect(9, 1, 3, 2);
+    g.fillRect(17, 3, 3, 2);
+    g.fillRect(5, 5, 4, 2);
+    g.fillRect(14, 2, 3, 2);
+    g.fillStyle(0x060e06);
+    g.fillRect(6, 10, 5, 4);
+    g.fillRect(14, 12, 5, 3);
+    g.fillRect(0, 16, 3, 4);
+    g.fillRect(22, 14, 2, 6);
+    g.fillStyle(0x1a2a1a);
+    g.fillRect(0, 20, 24, 4);
+    g.fillStyle(0x0e1e0e);
+    g.fillRect(5, 21, 4, 3);
+    g.fillRect(15, 20, 4, 4);
+    g.fillStyle(0x334433, 0.15);
+    g.fillRect(0, 15, 24, 2);
+  });
+
+  // forest-18: Entrance plaque — old wooden sign nailed to a tree trunk
+  generateTile(scene, 'forest-18', 0x6b5a3e, 0x5e4d33, undefined, g => {
+    // Dirt floor
+    g.fillStyle(0x5e4d33);
+    g.fillRect(0, 0, 24, 24);
+    // Tree trunk background
+    g.fillStyle(0x3d2a1a);
+    g.fillRect(6, 0, 12, 24);
+    // Bark texture
+    g.fillStyle(0x4a3520);
+    g.fillRect(8, 2, 3, 3);
+    g.fillRect(13, 6, 3, 3);
+    g.fillRect(8, 14, 3, 3);
+    g.fillRect(13, 18, 3, 3);
+    // Wooden sign board
+    g.fillStyle(0x7a6644);
+    g.fillRect(4, 6, 16, 10);
+    g.fillStyle(0x8a7755);
+    g.fillRect(5, 7, 14, 8);
+    // Sign border
+    g.fillStyle(0x5a4a33);
+    g.fillRect(4, 6, 16, 1);
+    g.fillRect(4, 15, 16, 1);
+    g.fillRect(4, 6, 1, 10);
+    g.fillRect(19, 6, 1, 10);
+    // Text lines (carved scratches)
+    g.fillStyle(0x554433);
+    g.fillRect(6, 9, 12, 1);
+    g.fillRect(6, 12, 10, 1);
+    // Nails
+    g.fillStyle(0x888888);
+    g.fillRect(5, 8, 1, 1);
+    g.fillRect(18, 8, 1, 1);
+    g.fillRect(5, 14, 1, 1);
+    g.fillRect(18, 14, 1, 1);
+    // Moss growing on sign
+    g.fillStyle(0x3d6a3d, 0.5);
+    g.fillRect(4, 14, 3, 2);
+    g.fillRect(16, 14, 4, 2);
+  });
+
+  // forest-24: Torch pickup — glowing lantern hanging from branch on forest floor (BRIGHT)
+  generateTile(scene, 'forest-24', 0x6b5a3e, 0x5e4d33, undefined, g => {
+    // Wide ambient glow — fills most of the tile for visibility
+    g.fillStyle(0xff6600, 0.12);
+    g.fillCircle(12, 10, 14);
+    g.fillStyle(0xff8800, 0.2);
+    g.fillCircle(12, 10, 10);
+    // Dirt floor
+    g.fillStyle(0x5e4d33);
+    g.fillRect(0, 0, 24, 24);
+    // Bright glow behind lantern
+    g.fillStyle(0xff8822, 0.35);
+    g.fillRect(4, 2, 16, 18);
+    g.fillStyle(0xffaa44, 0.25);
+    g.fillRect(6, 4, 12, 14);
+    // Branch above
+    g.fillStyle(0x3d2a1a);
+    g.fillRect(4, 2, 16, 2);
+    g.fillRect(10, 0, 4, 2);
+    // Lantern body
+    g.fillStyle(0x666655);
+    g.fillRect(10, 6, 4, 8);
+    g.fillStyle(0x777766);
+    g.fillRect(11, 7, 2, 6);
+    // Lantern hook
+    g.fillStyle(0x555544);
+    g.fillRect(11, 4, 2, 2);
+    // Flame inside — bigger and brighter
+    g.fillStyle(0xff6600);
+    g.fillRect(10, 7, 4, 5);
+    g.fillStyle(0xff8822);
+    g.fillRect(11, 8, 2, 3);
+    g.fillStyle(0xffcc44);
+    g.fillRect(11, 9, 2, 2);
+    g.fillStyle(0xffee88, 0.9);
+    g.fillRect(11, 9, 2, 1);
+    // Bright glow halo
+    g.fillStyle(0xffcc33, 0.4);
+    g.fillCircle(12, 10, 6);
+    g.fillStyle(0xffaa00, 0.3);
+    g.fillCircle(12, 10, 8);
+    // Grass
+    g.fillStyle(0x3d7a3d);
+    g.fillRect(0, 21, 3, 3);
+    g.fillRect(21, 21, 3, 3);
+  });
+
+  if (false as boolean) { // dead code — forest-25 through forest-27 aliased above
+  // forest-25: Ice tile (same as dng-25, not used in haunted forest but needed for completeness)
+  generateTile(scene, 'forest-25', 0x88bbdd, 0x99ccee, undefined, g => {
+    g.fillStyle(0x99ccee);
+    g.fillRect(0, 0, 12, 24);
+    g.fillStyle(0xaaddee);
+    g.fillRect(12, 0, 12, 24);
+    g.fillStyle(0xbbeeee, 0.3);
+    g.fillRect(4, 4, 8, 2);
+    g.fillRect(12, 12, 8, 2);
+    g.fillRect(2, 18, 6, 2);
+    g.fillStyle(0xffffff, 0.2);
+    g.fillRect(6, 6, 1, 1);
+    g.fillRect(16, 8, 1, 1);
+    g.fillRect(10, 16, 1, 1);
+    g.fillRect(20, 20, 1, 1);
+  });
+
+  // forest-26: Pit — dark hole among roots
+  generateTile(scene, 'forest-26', 0x1a1a0e, 0x111108, undefined, g => {
+    g.fillStyle(0x5e4d33);
+    g.fillRect(0, 0, 24, 24);
+    g.fillStyle(0x111108);
+    g.fillCircle(12, 12, 8);
+    g.fillStyle(0x080804);
+    g.fillCircle(12, 12, 5);
+    g.fillStyle(0x3d2a1a);
+    g.fillRect(2, 10, 3, 2);
+    g.fillRect(19, 10, 3, 2);
+    g.fillRect(10, 2, 2, 3);
+    g.fillRect(10, 19, 2, 3);
+  });
+
+  // forest-27: Quicksand/mud pit — dark brown swirling mud
+  generateTile(scene, 'forest-27', 0x5a4422, 0x4a3618, undefined, g => {
+    g.fillStyle(0x4a3618);
+    g.fillRect(0, 0, 24, 24);
+    g.fillStyle(0x3a2a12);
+    g.fillRect(0, 0, 12, 12);
+    g.fillRect(12, 12, 12, 12);
+    g.fillStyle(0x5a4422, 0.5);
+    g.fillCircle(8, 8, 4);
+    g.fillCircle(16, 16, 4);
+    g.fillStyle(0x3a2a12, 0.4);
+    g.fillRect(1, 5, 8, 1);
+    g.fillRect(10, 12, 10, 1);
+    g.fillRect(3, 19, 7, 1);
+    g.fillStyle(0x6a5a3a, 0.4);
+    g.fillRect(4, 7, 5, 1);
+    g.fillRect(13, 14, 5, 1);
+    g.fillStyle(0x332210, 0.6);
+    g.fillCircle(6, 10, 1);
+    g.fillCircle(18, 6, 1);
+    g.fillCircle(10, 18, 1);
+  });
+  } // end dead code block
+
+  // ═══════════════════════════════════════════════════════════════════
+  //   TOWER TILES — stone tower interior (Storm Nest)
+  // ═══════════════════════════════════════════════════════════════════
+
+  // tower-0: Stone brick floor — lighter grey, clean masonry pattern
+  generateTile(scene, 'tower-0', 0x7a7a88, 0x6e6e7a, undefined, g => {
+    // Stone block grid (lighter masonry)
+    g.fillStyle(0x6e6e7a);
+    g.fillRect(0, 11, 24, 1);
+    g.fillRect(8, 0, 1, 11);
+    g.fillRect(17, 0, 1, 11);
+    g.fillRect(5, 12, 1, 12);
+    g.fillRect(12, 12, 1, 12);
+    g.fillRect(20, 12, 1, 12);
+    // Stone highlights
+    g.fillStyle(0x8a8a98);
+    g.fillRect(2, 2, 4, 3);
+    g.fillRect(10, 13, 3, 2);
+    g.fillRect(15, 4, 3, 2);
+    // Subtle wear
+    g.fillStyle(0x6a6a78);
+    g.fillRect(4, 7, 2, 2);
+    g.fillRect(14, 18, 3, 1);
+    g.fillRect(1, 15, 2, 1);
+    // Light mortar lines
+    g.fillStyle(0x8888a0, 0.3);
+    g.fillRect(0, 5, 24, 1);
+    g.fillRect(0, 17, 24, 1);
+  });
+
+  // tower-1: Stone brick wall — darker grey with mortar lines, arrow slit window
+  generateTile(scene, 'tower-1', 0x4a4a5a, 0x3e3e4e, undefined, g => {
+    // Brick mortar grid
+    g.fillStyle(0x555568);
+    g.fillRect(0, 7, 24, 1);
+    g.fillRect(0, 15, 24, 1);
+    g.fillRect(0, 23, 24, 1);
+    g.fillRect(12, 0, 1, 7);
+    g.fillRect(6, 8, 1, 7);
+    g.fillRect(18, 8, 1, 7);
+    g.fillRect(12, 16, 1, 7);
+    // Darker stone texture
+    g.fillStyle(0x3a3a4a);
+    g.fillRect(1, 1, 5, 3);
+    g.fillRect(14, 9, 3, 3);
+    g.fillRect(2, 17, 4, 3);
+    // Arrow slit window
+    g.fillStyle(0x222233);
+    g.fillRect(11, 2, 2, 4);
+    g.fillStyle(0x1a1a2a);
+    g.fillRect(11, 3, 2, 2);
+    // Faint light through slit
+    g.fillStyle(0x6688aa, 0.3);
+    g.fillRect(11, 3, 1, 1);
+    // Stone highlights
+    g.fillStyle(0x555570);
+    g.fillRect(8, 10, 2, 1);
+    g.fillRect(15, 18, 3, 1);
+    g.fillRect(3, 4, 2, 1);
+  });
+
+  // tower-2: Cracked stone floor
+  generateTile(scene, 'tower-2', 0x7a7a88, 0x6e6e7a, undefined, g => {
+    // Base masonry (same as tower-0)
+    g.fillStyle(0x6e6e7a);
+    g.fillRect(0, 11, 24, 1);
+    g.fillRect(8, 0, 1, 11);
+    g.fillRect(17, 0, 1, 11);
+    g.fillRect(5, 12, 1, 12);
+    g.fillRect(12, 12, 1, 12);
+    g.fillRect(20, 12, 1, 12);
+    // Cracks — dark lines
+    g.fillStyle(0x444455);
+    g.fillRect(3, 3, 1, 4);
+    g.fillRect(4, 6, 1, 3);
+    g.fillRect(5, 8, 1, 2);
+    g.fillRect(14, 14, 1, 5);
+    g.fillRect(15, 18, 1, 3);
+    g.fillRect(16, 20, 1, 2);
+    g.fillRect(9, 5, 1, 3);
+    g.fillRect(10, 7, 1, 2);
+    // Rubble specks
+    g.fillStyle(0x666678);
+    g.fillRect(6, 9, 1, 1);
+    g.fillRect(16, 19, 1, 1);
+    g.fillRect(2, 14, 1, 1);
+    // Worn patches
+    g.fillStyle(0x6a6a78, 0.6);
+    g.fillRect(10, 13, 4, 3);
+    g.fillRect(1, 2, 3, 2);
+  });
+
+  // tower-4/8: chest tiles with tower floor background
+  generateTile(scene, 'tower-4', 0x7a7a88, 0x6e6e7a, undefined, g => { drawChest(g); });
+  generateTile(scene, 'tower-8', 0x7a7a88, 0x6e6e7a, undefined, g => { drawOpenedChest(g); });
+  // tower-* aliases: reuse dng-* for everything else.
+  for (const idx of [3, 5, 6, 7, 9, 10, 12, 14, 15, 16, 17, 18, 24]) {
+    const srcKey = `dng-${idx}`;
+    const destKey = `tower-${idx}`;
+    if (scene.textures.exists(srcKey)) {
+      const src = scene.textures.get(srcKey);
+      const frame = src.getSourceImage();
+      scene.textures.addImage(destKey, frame as HTMLImageElement);
+    }
+  }
+
+  // tower-19 kept (unique wind barrier stone). tower-24 aliased above.
+  // Deleted: tower-3 through tower-18 custom tiles (replaced by dng-* aliases)
+
+  // tower-25: Wind corridor floor — stone floor with arrow markings showing wind direction
+  generateTile(scene, 'tower-25', 0x7a7a88, 0x6e6e7a, undefined, g => {
+    // Stone block grid base (same as tower-0)
+    g.fillStyle(0x6e6e7a);
+    g.fillRect(0, 11, 24, 1);
+    g.fillRect(8, 0, 1, 11);
+    g.fillRect(17, 0, 1, 11);
+    g.fillRect(5, 12, 1, 12);
+    g.fillRect(13, 12, 1, 12);
+    // Wind arrow pattern — gray chevron arrows pointing upward (toward entrance)
+    g.fillStyle(0x999999, 0.6);
+    // Arrow 1 (upper)
+    g.fillRect(11, 3, 2, 2);
+    g.fillRect(9, 5, 2, 2);
+    g.fillRect(13, 5, 2, 2);
+    g.fillRect(7, 7, 2, 1);
+    g.fillRect(15, 7, 2, 1);
+    // Arrow 2 (lower)
+    g.fillRect(11, 14, 2, 2);
+    g.fillRect(9, 16, 2, 2);
+    g.fillRect(13, 16, 2, 2);
+    g.fillRect(7, 18, 2, 1);
+    g.fillRect(15, 18, 2, 1);
+    // Subtle wind streaks
+    g.fillStyle(0xaaaacc, 0.3);
+    g.fillRect(3, 9, 5, 1);
+    g.fillRect(16, 10, 5, 1);
+    g.fillRect(5, 20, 4, 1);
+    g.fillRect(15, 21, 4, 1);
+  });
+
+  if (false as boolean) { // dead code block start
+  generateTile(scene, 'tower-3', 0x7a7a88, 0x6e6e7a, undefined, g => {
+    // Stone floor base
+    g.fillStyle(0x7a7a88);
+    g.fillRect(0, 0, 24, 24);
+    // Archway pillars (left and right)
+    g.fillStyle(0x555568);
+    g.fillRect(0, 0, 6, 24);
+    g.fillRect(18, 0, 6, 24);
+    // Pillar detail
+    g.fillStyle(0x4a4a5a);
+    g.fillRect(1, 0, 1, 24);
+    g.fillRect(4, 0, 1, 24);
+    g.fillRect(19, 0, 1, 24);
+    g.fillRect(22, 0, 1, 24);
+    // Arch top (curved stone)
+    g.fillStyle(0x555568);
+    g.fillRect(6, 0, 12, 4);
+    g.fillRect(7, 4, 10, 2);
+    g.fillRect(8, 6, 8, 1);
+    // Keystone
+    g.fillStyle(0x6a6a7a);
+    g.fillRect(11, 0, 2, 4);
+    // Dark passage
+    g.fillStyle(0x222233);
+    g.fillRect(6, 7, 12, 17);
+    // Passage depth shading
+    g.fillStyle(0x2a2a3a);
+    g.fillRect(7, 8, 10, 14);
+    // Floor visible inside
+    g.fillStyle(0x5a5a68);
+    g.fillRect(7, 20, 10, 4);
+  });
+
+  // tower-4: Treasure chest on stone floor (same icon as dng-4)
+  generateTile(scene, 'tower-4', 0x7a7a88, 0x6e6e7a, undefined, g => {
+    // Shadow beneath chest
+    g.fillStyle(0x222222, 0.5);
+    g.fillRect(4, 20, 16, 3);
+    // Chest body
+    g.fillStyle(0x996622);
+    g.fillRect(4, 11, 16, 10);
+    g.fillStyle(0xaa7722);
+    g.fillRect(5, 12, 14, 8);
+    // Chest lid
+    g.fillStyle(0xbb8833);
+    g.fillRect(4, 7, 16, 5);
+    g.fillStyle(0xcc9933);
+    g.fillRect(5, 7, 14, 3);
+    g.fillStyle(0xddaa44);
+    g.fillRect(6, 7, 12, 1);
+    // Iron bands
+    g.fillStyle(0x666666);
+    g.fillRect(4, 12, 16, 1);
+    g.fillRect(4, 16, 16, 1);
+    g.fillRect(4, 20, 16, 1);
+    // Iron band rivets
+    g.fillStyle(0x888888);
+    g.fillRect(5, 12, 1, 1);
+    g.fillRect(18, 12, 1, 1);
+    g.fillRect(5, 16, 1, 1);
+    g.fillRect(18, 16, 1, 1);
+    // Gold lock plate
+    g.fillStyle(0xddaa33);
+    g.fillRect(9, 13, 6, 3);
+    g.fillStyle(0xffcc44);
+    g.fillRect(10, 14, 4, 1);
+    g.fillStyle(0x886611);
+    g.fillRect(11, 14, 2, 2);
+    // Corner rivets (iron)
+    g.fillStyle(0x888888);
+    g.fillRect(4, 11, 1, 1);
+    g.fillRect(19, 11, 1, 1);
+    g.fillRect(4, 20, 1, 1);
+    g.fillRect(19, 20, 1, 1);
+    // Wood grain
+    g.fillStyle(0x886611);
+    g.fillRect(7, 13, 1, 6);
+    g.fillRect(16, 13, 1, 6);
+    g.fillStyle(0x775511);
+    g.fillRect(10, 17, 1, 3);
+    g.fillRect(13, 17, 1, 3);
+    // Lid wood grain
+    g.fillStyle(0xaa7722);
+    g.fillRect(7, 8, 1, 3);
+    g.fillRect(16, 8, 1, 3);
+  });
+
+  // tower-6: Stairs UP to exit (same ascending stairs as dng-6)
+  generateTile(scene, 'tower-6', 0x7a7a88, 0x6e6e7a, undefined, g => {
+    // 5 steps ascending
+    g.fillStyle(0x666666);
+    g.fillRect(2, 19, 20, 4);
+    g.fillStyle(0x777777);
+    g.fillRect(3, 15, 17, 4);
+    g.fillStyle(0x888888);
+    g.fillRect(4, 11, 14, 4);
+    g.fillStyle(0x999999);
+    g.fillRect(5, 7, 11, 4);
+    g.fillStyle(0xaaaaaa);
+    g.fillRect(6, 3, 8, 4);
+    // Step edge highlights (lit from above)
+    g.fillStyle(0xbbbbbb);
+    g.fillRect(2, 19, 20, 1);
+    g.fillRect(3, 15, 17, 1);
+    g.fillRect(4, 11, 14, 1);
+    g.fillRect(5, 7, 11, 1);
+    g.fillRect(6, 3, 8, 1);
+    // Step shadows
+    g.fillStyle(0x555555);
+    g.fillRect(2, 22, 20, 1);
+    g.fillRect(3, 18, 17, 1);
+    g.fillRect(4, 14, 14, 1);
+    g.fillRect(5, 10, 11, 1);
+    // Worn step details
+    g.fillStyle(0x5e5e5e);
+    g.fillRect(8, 20, 3, 1);
+    g.fillRect(10, 16, 2, 1);
+    g.fillRect(7, 12, 2, 1);
+    // Light from above
+    g.fillStyle(0xddddaa, 0.15);
+    g.fillRect(6, 3, 8, 5);
+    g.fillStyle(0xddddaa, 0.08);
+    g.fillRect(4, 8, 12, 4);
+    // Yellow up arrow
+    g.fillStyle(0xffcc00);
+    g.fillTriangle(10, 1, 7, 4, 13, 4);
+  });
+
+  // tower-7: Boss area (same monster silhouette as dng-7)
+  generateTile(scene, 'tower-7', 0x7a7a88, 0x6e6e7a, undefined, g => {
+    // Monster body — large, fills most of the tile
+    g.fillStyle(0x551122);
+    g.fillRect(6, 7, 12, 11);
+    g.fillRect(5, 9, 14, 8);
+    // Head — large and distinct
+    g.fillStyle(0x661133);
+    g.fillRect(8, 3, 8, 5);
+    g.fillStyle(0x771144);
+    g.fillRect(9, 3, 6, 4);
+    // Large horns curving outward
+    g.fillStyle(0xccaa66);
+    g.fillRect(7, 2, 1, 3);
+    g.fillRect(6, 1, 1, 2);
+    g.fillRect(5, 0, 1, 2);
+    g.fillRect(16, 2, 1, 3);
+    g.fillRect(17, 1, 1, 2);
+    g.fillRect(18, 0, 1, 2);
+    // Horn highlights
+    g.fillStyle(0xddbb77);
+    g.fillRect(5, 0, 1, 1);
+    g.fillRect(18, 0, 1, 1);
+    // Bright glowing eyes
+    g.fillStyle(0xff3333);
+    g.fillRect(9, 4, 2, 2);
+    g.fillRect(14, 4, 2, 2);
+    // Eye glow
+    g.fillStyle(0xff0000, 0.4);
+    g.fillRect(8, 3, 3, 3);
+    g.fillRect(14, 3, 3, 3);
+    // Eye pupils
+    g.fillStyle(0xffaa00);
+    g.fillRect(10, 5, 1, 1);
+    g.fillRect(14, 5, 1, 1);
+    // Open mouth with fangs
+    g.fillStyle(0x220000);
+    g.fillRect(9, 7, 6, 2);
+    g.fillStyle(0xeeeeee);
+    g.fillRect(9, 7, 1, 2);
+    g.fillRect(14, 7, 1, 2);
+    g.fillRect(11, 7, 1, 1);
+    g.fillRect(13, 7, 1, 1);
+    // Clawed arms
+    g.fillStyle(0x551122);
+    g.fillRect(3, 10, 3, 5);
+    g.fillRect(18, 10, 3, 5);
+    // Claws
+    g.fillStyle(0xccaa66);
+    g.fillRect(2, 11, 1, 1);
+    g.fillRect(2, 13, 1, 1);
+    g.fillRect(21, 11, 1, 1);
+    g.fillRect(21, 13, 1, 1);
+    // Legs
+    g.fillStyle(0x441020);
+    g.fillRect(7, 18, 3, 5);
+    g.fillRect(14, 18, 3, 5);
+    // Belly highlight
+    g.fillStyle(0x772244);
+    g.fillRect(9, 10, 6, 5);
+    g.fillStyle(0x883355);
+    g.fillRect(10, 11, 4, 3);
+    // Tail hint
+    g.fillStyle(0x441020);
+    g.fillRect(19, 16, 2, 1);
+    g.fillRect(20, 15, 2, 1);
+    g.fillRect(21, 14, 2, 1);
+  });
+
+  // tower-8: Opened chest on stone floor (same icon as dng-8)
+  generateTile(scene, 'tower-8', 0x7a7a88, 0x6e6e7a, undefined, g => {
+    // Shadow
+    g.fillStyle(0x222222, 0.4);
+    g.fillRect(4, 20, 16, 3);
+    // Chest base
+    g.fillStyle(0x665533);
+    g.fillRect(4, 14, 16, 8);
+    g.fillStyle(0x776644);
+    g.fillRect(4, 14, 16, 1);
+    // Iron bands on base
+    g.fillStyle(0x888888);
+    g.fillRect(4, 17, 16, 1);
+    g.fillRect(4, 21, 16, 1);
+    // Open lid tilted back
+    g.fillStyle(0x776644);
+    g.fillRect(4, 6, 16, 8);
+    g.fillStyle(0x887755);
+    g.fillRect(5, 6, 14, 1);
+    g.fillStyle(0x998866);
+    g.fillRect(6, 6, 12, 1);
+    // Hinge line
+    g.fillStyle(0x886633);
+    g.fillRect(4, 13, 16, 1);
+    // Metal bands on lid
+    g.fillStyle(0x888888);
+    g.fillRect(4, 9, 16, 1);
+    // Lid interior shadow
+    g.fillStyle(0x554422);
+    g.fillRect(5, 10, 14, 3);
+    // Empty dark interior
+    g.fillStyle(0x221111);
+    g.fillRect(5, 15, 14, 5);
+    // Scattered coins on floor
+    g.fillStyle(0xddaa33);
+    g.fillRect(2, 20, 1, 1);
+    g.fillRect(3, 21, 1, 1);
+    g.fillRect(7, 22, 1, 1);
+    g.fillRect(18, 20, 1, 1);
+    g.fillRect(20, 21, 1, 1);
+    g.fillRect(21, 22, 1, 1);
+    g.fillStyle(0xffcc44);
+    g.fillRect(1, 21, 1, 1);
+    g.fillRect(5, 22, 1, 1);
+    g.fillRect(10, 22, 1, 1);
+    g.fillRect(19, 22, 1, 1);
+    g.fillRect(22, 21, 1, 1);
+    // Coins inside chest
+    g.fillStyle(0xddaa33);
+    g.fillRect(7, 18, 2, 1);
+    g.fillRect(13, 17, 2, 1);
+    g.fillStyle(0xffcc44);
+    g.fillRect(9, 17, 1, 1);
+    g.fillRect(15, 18, 1, 1);
+  });
+
+  // tower-9: Stairs UP to next floor — ascending stairs (tower goes up)
+  generateTile(scene, 'tower-9', 0x7a7a88, 0x6e6e7a, undefined, g => {
+    // 5 steps ascending (same pattern as dng-6 / tower-6 stairs up)
+    g.fillStyle(0x666666);
+    g.fillRect(2, 19, 20, 4);
+    g.fillStyle(0x777777);
+    g.fillRect(3, 15, 17, 4);
+    g.fillStyle(0x888888);
+    g.fillRect(4, 11, 14, 4);
+    g.fillStyle(0x999999);
+    g.fillRect(5, 7, 11, 4);
+    g.fillStyle(0xaaaaaa);
+    g.fillRect(6, 3, 8, 4);
+    // Step edge highlights
+    g.fillStyle(0xbbbbbb);
+    g.fillRect(2, 19, 20, 1);
+    g.fillRect(3, 15, 17, 1);
+    g.fillRect(4, 11, 14, 1);
+    g.fillRect(5, 7, 11, 1);
+    g.fillRect(6, 3, 8, 1);
+    // Step shadows
+    g.fillStyle(0x555555);
+    g.fillRect(2, 22, 20, 1);
+    g.fillRect(3, 18, 17, 1);
+    g.fillRect(4, 14, 14, 1);
+    g.fillRect(5, 10, 11, 1);
+    // Worn step details
+    g.fillStyle(0x5e5e5e);
+    g.fillRect(8, 20, 3, 1);
+    g.fillRect(10, 16, 2, 1);
+    g.fillRect(7, 12, 2, 1);
+    // Light from above
+    g.fillStyle(0xddddaa, 0.15);
+    g.fillRect(6, 3, 8, 5);
+    g.fillStyle(0xddddaa, 0.08);
+    g.fillRect(4, 8, 12, 4);
+    // Yellow up arrow
+    g.fillStyle(0xffcc00);
+    g.fillTriangle(10, 1, 7, 4, 13, 4);
+  });
+
+  // tower-10: Boss exit portal (same icon as dng-10)
+  generateTile(scene, 'tower-10', 0x7a7a88, 0x6e6e7a, undefined, g => {
+    // Portal arch frame — stone pillars
+    g.fillStyle(0x555588);
+    g.fillRect(3, 2, 3, 20);
+    g.fillRect(18, 2, 3, 20);
+    // Pillar highlights
+    g.fillStyle(0x7777aa);
+    g.fillRect(3, 2, 1, 20);
+    g.fillRect(18, 2, 1, 20);
+    // Arch top
+    g.fillStyle(0x555588);
+    g.fillRect(3, 0, 18, 3);
+    g.fillStyle(0x6666aa);
+    g.fillRect(6, 0, 12, 2);
+    // Keystone
+    g.fillStyle(0x8888cc);
+    g.fillRect(10, 0, 4, 1);
+    // Inner swirl (blue-purple vortex)
+    g.fillStyle(0x2244aa);
+    g.fillRect(6, 3, 12, 19);
+    g.fillStyle(0x3355cc);
+    g.fillRect(7, 4, 10, 17);
+    g.fillStyle(0x4466dd);
+    g.fillRect(8, 5, 8, 15);
+    g.fillStyle(0x5577ee);
+    g.fillRect(9, 6, 6, 13);
+    // Bright center
+    g.fillStyle(0x88aaff, 0.7);
+    g.fillRect(10, 9, 4, 5);
+    g.fillStyle(0xaaccff, 0.8);
+    g.fillRect(11, 10, 2, 3);
+    g.fillStyle(0xccddff);
+    g.fillRect(11, 11, 2, 1);
+    // Sparkle highlights
+    g.fillStyle(0xaaccff);
+    g.fillRect(8, 7, 1, 1);
+    g.fillRect(14, 12, 1, 1);
+    g.fillRect(10, 16, 1, 1);
+    g.fillRect(13, 5, 1, 1);
+    g.fillRect(7, 14, 1, 1);
+    g.fillRect(15, 8, 1, 1);
+    // Swirl marks
+    g.fillStyle(0x6688ee, 0.5);
+    g.fillRect(7, 8, 2, 1);
+    g.fillRect(15, 13, 2, 1);
+    g.fillRect(9, 17, 1, 2);
+    // Base stones
+    g.fillStyle(0x666677);
+    g.fillRect(2, 22, 20, 2);
+  });
+
+  // tower-12: Gate stairs (for gate dungeons — reuse same pattern as dng-12)
+  generateTile(scene, 'tower-12', 0x7a7a88, 0x6e6e7a, undefined, g => {
+    // Stone floor
+    g.fillStyle(0x7a7a88);
+    g.fillRect(0, 0, 24, 24);
+    // Wider staircase
+    g.fillStyle(0x8a8a98);
+    g.fillRect(2, 16, 20, 4);
+    g.fillStyle(0x9a9aaa);
+    g.fillRect(4, 10, 16, 4);
+    g.fillStyle(0xaaaabc);
+    g.fillRect(6, 4, 12, 4);
+    // Step edges
+    g.fillStyle(0x6a6a7a);
+    g.fillRect(2, 16, 20, 1);
+    g.fillRect(4, 10, 16, 1);
+    g.fillRect(6, 4, 12, 1);
+    // Light from above
+    g.fillStyle(0xddddee, 0.3);
+    g.fillRect(8, 0, 8, 4);
+  });
+
+  // tower-14: Save crystal on stone floor (same icon as dng-14)
+  generateTile(scene, 'tower-14', 0x7a7a88, 0x6e6e7a, undefined, g => {
+    // Crystal base
+    g.fillStyle(0x333355);
+    g.fillRect(8, 16, 8, 4);
+    // Crystal body — faceted blue/purple
+    g.fillStyle(0x4466cc);
+    g.fillRect(10, 6, 4, 10);
+    g.fillStyle(0x5588ee);
+    g.fillRect(9, 8, 6, 8);
+    g.fillStyle(0x6699ff);
+    g.fillRect(10, 7, 4, 6);
+    // Crystal top point
+    g.fillStyle(0x77aaff);
+    g.fillTriangle(12, 2, 9, 8, 15, 8);
+    // Highlight facets
+    g.fillStyle(0xaaccff, 0.6);
+    g.fillRect(11, 8, 1, 4);
+    g.fillRect(10, 10, 1, 2);
+    // Glow effect
+    g.fillStyle(0x6688ff, 0.15);
+    g.fillRect(4, 4, 16, 16);
+    g.fillStyle(0x8899ff, 0.1);
+    g.fillRect(2, 2, 20, 20);
+    // Sparkles
+    g.fillStyle(0xccddff, 0.7);
+    g.fillRect(6, 5, 1, 1);
+    g.fillRect(17, 7, 1, 1);
+    g.fillRect(5, 14, 1, 1);
+    g.fillRect(18, 12, 1, 1);
+  });
+
+  // tower-15: Locked door — reinforced wooden door with iron bands
+  generateTile(scene, 'tower-15', 0x7a7a88, 0x6e6e7a, undefined, g => {
+    // Stone wall surround
+    g.fillStyle(0x4a4a5a);
+    g.fillRect(0, 0, 24, 24);
+    // Door frame
+    g.fillStyle(0x555568);
+    g.fillRect(3, 2, 18, 22);
+    // Wooden door
+    g.fillStyle(0x5c3a1e);
+    g.fillRect(4, 3, 16, 21);
+    // Wood grain
+    g.fillStyle(0x4a2e16);
+    g.fillRect(8, 3, 1, 21);
+    g.fillRect(15, 3, 1, 21);
+    // Iron bands (horizontal)
+    g.fillStyle(0x666680);
+    g.fillRect(4, 6, 16, 2);
+    g.fillRect(4, 14, 16, 2);
+    g.fillRect(4, 20, 16, 2);
+    // Iron rivets
+    g.fillStyle(0x8888a0);
+    g.fillRect(5, 7, 1, 1);
+    g.fillRect(18, 7, 1, 1);
+    g.fillRect(5, 15, 1, 1);
+    g.fillRect(18, 15, 1, 1);
+    // Lock
+    g.fillStyle(0x888888);
+    g.fillRect(11, 10, 3, 3);
+    g.fillStyle(0xaaaa44);
+    g.fillRect(12, 11, 1, 1);
+    // Door arch top
+    g.fillStyle(0x555568);
+    g.fillRect(5, 2, 14, 2);
+  });
+
+  // tower-17: Hidden wall — looks exactly like tower-1
+  generateTile(scene, 'tower-17', 0x4a4a5a, 0x3e3e4e, undefined, g => {
+    // Same as tower-1
+    g.fillStyle(0x555568);
+    g.fillRect(0, 7, 24, 1);
+    g.fillRect(0, 15, 24, 1);
+    g.fillRect(0, 23, 24, 1);
+    g.fillRect(12, 0, 1, 7);
+    g.fillRect(6, 8, 1, 7);
+    g.fillRect(18, 8, 1, 7);
+    g.fillRect(12, 16, 1, 7);
+    g.fillStyle(0x3a3a4a);
+    g.fillRect(1, 1, 5, 3);
+    g.fillRect(14, 9, 3, 3);
+    g.fillRect(2, 17, 4, 3);
+    g.fillStyle(0x222233);
+    g.fillRect(11, 2, 2, 4);
+    g.fillStyle(0x1a1a2a);
+    g.fillRect(11, 3, 2, 2);
+    g.fillStyle(0x6688aa, 0.3);
+    g.fillRect(11, 3, 1, 1);
+    g.fillStyle(0x555570);
+    g.fillRect(8, 10, 2, 1);
+    g.fillRect(15, 18, 3, 1);
+    g.fillRect(3, 4, 2, 1);
+  });
+
+  // tower-18: Plaque on stone wall
+  generateTile(scene, 'tower-18', 0x4a4a5a, 0x3e3e4e, undefined, g => {
+    // Stone wall background (same as tower-1 base)
+    g.fillStyle(0x555568);
+    g.fillRect(0, 7, 24, 1);
+    g.fillRect(0, 15, 24, 1);
+    g.fillRect(0, 23, 24, 1);
+    g.fillRect(12, 0, 1, 7);
+    g.fillRect(6, 8, 1, 7);
+    g.fillRect(18, 8, 1, 7);
+    // Stone plaque (lighter inset)
+    g.fillStyle(0x777788);
+    g.fillRect(4, 5, 16, 10);
+    // Plaque border
+    g.fillStyle(0x888899);
+    g.fillRect(4, 5, 16, 1);
+    g.fillRect(4, 14, 16, 1);
+    g.fillRect(4, 5, 1, 10);
+    g.fillRect(19, 5, 1, 10);
+    // Inscription lines (dark)
+    g.fillStyle(0x3a3a4a);
+    g.fillRect(6, 7, 12, 1);
+    g.fillRect(7, 9, 10, 1);
+    g.fillRect(6, 11, 11, 1);
+    g.fillRect(8, 13, 8, 1);
+    // Corner details
+    g.fillStyle(0x9999aa);
+    g.fillRect(5, 6, 1, 1);
+    g.fillRect(18, 6, 1, 1);
+    g.fillRect(5, 13, 1, 1);
+    g.fillRect(18, 13, 1, 1);
+  });
+  } // end dead code block
+
+  // tower-19: Wind barrier — natural stone boulder on stone corridor
+  generateTile(scene, 'tower-19', 0x7a7a88, 0x6e6e7a, undefined, g => {
+    // Stone floor base
+    g.fillStyle(0x6e6e7a);
+    g.fillRect(0, 0, 24, 24);
+    // Boulder body — rounded irregular stone shape
+    g.fillStyle(0x5e5e6a);
+    g.fillRect(2, 4, 20, 16);
+    g.fillRect(4, 2, 16, 20);
+    g.fillRect(3, 3, 18, 18);
+    // Stone grain — lighter patches
+    g.fillStyle(0x6e6e78);
+    g.fillRect(5, 5, 8, 3);
+    g.fillRect(13, 10, 6, 4);
+    g.fillRect(4, 15, 5, 3);
+    // Subtle highlights on top edge
+    g.fillStyle(0x7a7a84);
+    g.fillRect(6, 3, 10, 1);
+    g.fillRect(5, 4, 12, 1);
+    // Cracks and texture detail
+    g.fillStyle(0x4e4e58, 0.8);
+    g.fillRect(8, 7, 1, 4);
+    g.fillRect(9, 10, 3, 1);
+    g.fillRect(15, 5, 1, 3);
+    g.fillRect(6, 14, 4, 1);
+    g.fillRect(14, 15, 1, 3);
+    // Shadow at bottom
+    g.fillStyle(0x444450);
+    g.fillRect(3, 19, 18, 2);
+    g.fillRect(4, 20, 16, 1);
+    // Very subtle blue-grey wind wisps at edges
+    g.fillStyle(0x7799aa, 0.2);
+    g.fillRect(1, 6, 2, 1);
+    g.fillRect(21, 9, 2, 1);
+    g.fillRect(1, 14, 2, 1);
+    g.fillRect(21, 17, 2, 1);
+    // Stone floor visible at edges
+    g.fillStyle(0x7a7a88, 0.3);
+    g.fillRect(0, 22, 24, 2);
+    g.fillRect(0, 0, 24, 1);
+  });
+
+  // tower-24: aliased to dng-24 above
+  if (false as boolean) {
+  generateTile(scene, 'tower-24', 0x7a7a88, 0x6e6e7a, undefined, g => {
+    // Stone floor base
+    g.fillStyle(0x6e6e7a);
+    g.fillRect(0, 8, 24, 8);
+    g.fillStyle(0x8a8a98);
+    g.fillRect(4, 4, 16, 16);
+    // Torch stand
+    g.fillStyle(0x5a3a1a);
+    g.fillRect(11, 10, 2, 10);
+    g.fillStyle(0x4a2e14);
+    g.fillRect(10, 20, 4, 2);
+    // Wide ambient glow
+    g.fillStyle(0xff6600, 0.15);
+    g.fillCircle(12, 8, 14);
+    g.fillStyle(0xff8800, 0.25);
+    g.fillCircle(12, 8, 11);
+    // Bright inner glow
+    g.fillStyle(0xffaa00, 0.45);
+    g.fillCircle(12, 8, 8);
+    g.fillStyle(0xffcc33, 0.5);
+    g.fillCircle(12, 8, 5);
+    // Flame
+    g.fillStyle(0xff4400);
+    g.fillEllipse(12, 6, 6, 9);
+    g.fillStyle(0xff8800);
+    g.fillEllipse(12, 6, 4, 7);
+    g.fillStyle(0xffcc00);
+    g.fillEllipse(12, 7, 3, 5);
+    g.fillStyle(0xffee66);
+    g.fillEllipse(12, 8, 2, 3);
+    // Hot white core
+    g.fillStyle(0xffffcc, 0.8);
+    g.fillRect(11, 8, 2, 2);
+  });
+  } // end tower-24 dead code
+
+  // ═══════════════════════════════════════════════════════════════════
+  //   CRYSTAL CAVERN TILESET — blue-purple crystal cave interior
+  //   Uses 'crystal-' prefix. Walls = crystal-encrusted rock,
+  //   floor = smooth dark blue-grey with shimmer.
+  // ═══════════════════════════════════════════════════════════════════
+
+  // crystal-0: Smooth crystal-blue floor with slight shimmer
+  generateTile(scene, 'crystal-0', 0x334466, 0x2e3d5a, undefined, g => {
+    // Base dark blue-grey floor
+    g.fillStyle(0x334466);
+    g.fillRect(0, 0, 24, 24);
+    // Subtle stone texture
+    g.fillStyle(0x2e3d5a);
+    g.fillRect(2, 3, 4, 3); g.fillRect(14, 8, 5, 3); g.fillRect(8, 16, 4, 3);
+    g.fillRect(18, 2, 3, 2); g.fillRect(1, 12, 3, 2);
+    // Crystal shimmer dots
+    g.fillStyle(0x88bbdd, 0.6);
+    g.fillRect(5, 5, 1, 1); g.fillRect(15, 3, 1, 1);
+    g.fillRect(10, 11, 1, 1); g.fillRect(20, 15, 1, 1);
+    g.fillRect(3, 19, 1, 1); g.fillRect(17, 20, 1, 1);
+    g.fillStyle(0xaaccee, 0.4);
+    g.fillRect(8, 2, 1, 1); g.fillRect(22, 8, 1, 1);
+    g.fillRect(12, 18, 1, 1);
+  });
+
+  // crystal-1: Crystal-encrusted cave wall
+  generateTile(scene, 'crystal-1', 0x223355, 0x1c2c4a, undefined, g => {
+    // Deep blue-purple base
+    g.fillStyle(0x223355);
+    g.fillRect(0, 0, 24, 24);
+    g.fillStyle(0x1c2c4a);
+    g.fillRect(0, 11, 24, 1); g.fillRect(12, 0, 1, 24);
+    // Rock texture
+    g.fillStyle(0x1a2840);
+    g.fillRect(2, 2, 6, 5); g.fillRect(14, 14, 7, 5);
+    // Embedded crystal formations — blue
+    g.fillStyle(0x5588cc);
+    g.fillRect(3, 3, 2, 4); g.fillRect(15, 6, 3, 2);
+    g.fillRect(8, 15, 2, 4); g.fillRect(19, 1, 2, 3);
+    // Embedded crystal formations — purple
+    g.fillStyle(0x7744aa);
+    g.fillRect(6, 8, 2, 3); g.fillRect(17, 15, 2, 3);
+    g.fillRect(1, 18, 2, 3);
+    // Crystal highlights
+    g.fillStyle(0x99ccee, 0.5);
+    g.fillRect(3, 3, 1, 1); g.fillRect(15, 6, 1, 1);
+    g.fillRect(8, 15, 1, 1);
+  });
+
+  // crystal-2: Cracked crystal floor
+  generateTile(scene, 'crystal-2', 0x334466, 0x2e3d5a, undefined, g => {
+    // Same base as crystal-0
+    g.fillStyle(0x334466);
+    g.fillRect(0, 0, 24, 24);
+    g.fillStyle(0x2e3d5a);
+    g.fillRect(2, 3, 4, 3); g.fillRect(14, 8, 5, 3);
+    // Crack lines
+    g.fillStyle(0x556688);
+    g.fillRect(4, 4, 1, 8); g.fillRect(5, 11, 6, 1);
+    g.fillRect(11, 8, 1, 4); g.fillRect(12, 8, 5, 1);
+    g.fillRect(17, 5, 1, 4); g.fillRect(14, 16, 1, 5);
+    g.fillRect(15, 20, 4, 1);
+    // Shimmer (fewer than crystal-0)
+    g.fillStyle(0x88bbdd, 0.4);
+    g.fillRect(8, 2, 1, 1); g.fillRect(20, 14, 1, 1);
+  });
+
+  // crystal-4/8: chest tiles with crystal floor background
+  generateTile(scene, 'crystal-4', 0x334466, 0x2e3d5a, undefined, g => { drawChest(g); });
+  generateTile(scene, 'crystal-8', 0x334466, 0x2e3d5a, undefined, g => { drawOpenedChest(g); });
+  // crystal-* aliases: reuse dng-* for everything else.
+  for (const idx of [3, 5, 6, 7, 9, 10, 12, 14, 15, 16, 17, 18, 24]) {
+    const srcKey = `dng-${idx}`;
+    const destKey = `crystal-${idx}`;
+    if (scene.textures.exists(srcKey)) {
+      const src = scene.textures.get(srcKey);
+      const frame = src.getSourceImage();
+      scene.textures.addImage(destKey, frame as HTMLImageElement);
+    }
+  }
+
+  if (false as boolean) { // dead code — crystal custom tiles replaced by dng-* aliases
+  generateTile(scene, 'crystal-3', 0x334466, 0x2e3d5a, undefined, g => {
+    // Floor base
+    g.fillStyle(0x334466);
+    g.fillRect(0, 0, 24, 24);
+    // Left crystal column
+    g.fillStyle(0x4477bb);
+    g.fillRect(2, 4, 4, 20);
+    g.fillStyle(0x5588cc);
+    g.fillRect(3, 5, 2, 18);
+    // Right crystal column
+    g.fillStyle(0x4477bb);
+    g.fillRect(18, 4, 4, 20);
+    g.fillStyle(0x5588cc);
+    g.fillRect(19, 5, 2, 18);
+    // Crystal arch on top
+    g.fillStyle(0x5588cc);
+    g.fillRect(2, 2, 20, 3);
+    g.fillStyle(0x6699dd);
+    g.fillRect(4, 3, 16, 1);
+    // Archway opening (dark)
+    g.fillStyle(0x1a2233);
+    g.fillRect(6, 5, 12, 19);
+    // Crystal highlights
+    g.fillStyle(0xaaddff, 0.5);
+    g.fillRect(3, 5, 1, 1); g.fillRect(20, 5, 1, 1);
+    g.fillRect(10, 2, 1, 1);
+  });
+
+  // crystal-4: Treasure chest on crystal floor
+  generateTile(scene, 'crystal-4', 0x334466, 0x2e3d5a, undefined, g => {
+    // Crystal floor base
+    g.fillStyle(0x334466);
+    g.fillRect(0, 0, 24, 24);
+    g.fillStyle(0x88bbdd, 0.4);
+    g.fillRect(5, 5, 1, 1); g.fillRect(18, 19, 1, 1);
+    // Chest body (same design as standard)
+    g.fillStyle(0x6b4226);
+    g.fillRect(6, 10, 12, 10);
+    g.fillStyle(0x8b5a2b);
+    g.fillRect(7, 11, 10, 8);
+    // Chest lid
+    g.fillStyle(0x7a4e2a);
+    g.fillRect(6, 8, 12, 3);
+    g.fillStyle(0x8b5a2b);
+    g.fillRect(7, 9, 10, 1);
+    // Metal bands
+    g.fillStyle(0xaa8833);
+    g.fillRect(6, 11, 12, 1); g.fillRect(6, 17, 12, 1);
+    // Lock
+    g.fillStyle(0xddaa44);
+    g.fillRect(11, 13, 2, 3);
+    g.fillStyle(0xeecc66);
+    g.fillRect(11, 13, 2, 1);
+  });
+
+  // crystal-6: Stairs up (exit) — reuses standard dungeon stair design
+  generateTile(scene, 'crystal-6', 0x334466, 0x2e3d5a, undefined, g => {
+    // 5 steps ascending
+    g.fillStyle(0x666666);
+    g.fillRect(2, 19, 20, 4);
+    g.fillStyle(0x777777);
+    g.fillRect(3, 15, 17, 4);
+    g.fillStyle(0x888888);
+    g.fillRect(4, 11, 14, 4);
+    g.fillStyle(0x999999);
+    g.fillRect(5, 7, 11, 4);
+    g.fillStyle(0xaaaaaa);
+    g.fillRect(6, 3, 8, 4);
+    // Step edge highlights (lit from above)
+    g.fillStyle(0xbbbbbb);
+    g.fillRect(2, 19, 20, 1);
+    g.fillRect(3, 15, 17, 1);
+    g.fillRect(4, 11, 14, 1);
+    g.fillRect(5, 7, 11, 1);
+    g.fillRect(6, 3, 8, 1);
+    // Step shadows
+    g.fillStyle(0x555555);
+    g.fillRect(2, 22, 20, 1);
+    g.fillRect(3, 18, 17, 1);
+    g.fillRect(4, 14, 14, 1);
+    g.fillRect(5, 10, 11, 1);
+    // Worn step details
+    g.fillStyle(0x5e5e5e);
+    g.fillRect(8, 20, 3, 1);
+    g.fillRect(10, 16, 2, 1);
+    g.fillRect(7, 12, 2, 1);
+    // Light from above
+    g.fillStyle(0xddddaa, 0.15);
+    g.fillRect(6, 3, 8, 5);
+    g.fillStyle(0xddddaa, 0.08);
+    g.fillRect(4, 8, 12, 4);
+    // Yellow up arrow
+    g.fillStyle(0xffcc00);
+    g.fillTriangle(10, 1, 7, 4, 13, 4);
+  });
+
+  // crystal-7: Boss area — exact copy of dng-7 monster silhouette on crystal floor
+  generateTile(scene, 'crystal-7', 0x334466, 0x2e3d5a, undefined, g => {
+    // Crystal floor background (instead of dungeon grey)
+    g.fillStyle(0x2e3d5a);
+    g.fillRect(0, 11, 24, 1); g.fillRect(8, 0, 1, 11); g.fillRect(17, 0, 1, 11);
+    // Monster body — exact same as dng-7
+    g.fillStyle(0x551122);
+    g.fillRect(6, 7, 12, 11); g.fillRect(5, 9, 14, 8);
+    g.fillStyle(0x661133);
+    g.fillRect(8, 3, 8, 5);
+    g.fillStyle(0x771144);
+    g.fillRect(9, 3, 6, 4);
+    // Large horns
+    g.fillStyle(0xccaa66);
+    g.fillRect(7, 2, 1, 3); g.fillRect(6, 1, 1, 2); g.fillRect(5, 0, 1, 2);
+    g.fillRect(16, 2, 1, 3); g.fillRect(17, 1, 1, 2); g.fillRect(18, 0, 1, 2);
+    g.fillStyle(0xddbb77);
+    g.fillRect(5, 0, 1, 1); g.fillRect(18, 0, 1, 1);
+    // Eyes
+    g.fillStyle(0xff3333);
+    g.fillRect(9, 4, 2, 2); g.fillRect(14, 4, 2, 2);
+    g.fillStyle(0xff0000, 0.4);
+    g.fillRect(8, 3, 3, 3); g.fillRect(14, 3, 3, 3);
+    g.fillStyle(0xffaa00);
+    g.fillRect(10, 5, 1, 1); g.fillRect(14, 5, 1, 1);
+    // Mouth with fangs
+    g.fillStyle(0x220000);
+    g.fillRect(9, 7, 6, 2);
+    g.fillStyle(0xeeeeee);
+    g.fillRect(9, 7, 1, 2); g.fillRect(14, 7, 1, 2);
+    g.fillRect(11, 7, 1, 1); g.fillRect(13, 7, 1, 1);
+    // Arms + claws
+    g.fillStyle(0x551122);
+    g.fillRect(3, 10, 3, 5); g.fillRect(18, 10, 3, 5);
+    g.fillStyle(0xccaa66);
+    g.fillRect(2, 11, 1, 1); g.fillRect(2, 13, 1, 1);
+    g.fillRect(21, 11, 1, 1); g.fillRect(21, 13, 1, 1);
+    // Legs
+    g.fillStyle(0x441020);
+    g.fillRect(7, 18, 3, 5); g.fillRect(14, 18, 3, 5);
+    // Belly
+    g.fillStyle(0x772244);
+    g.fillRect(9, 10, 6, 5);
+    g.fillStyle(0x883355);
+    g.fillRect(10, 11, 4, 3);
+    // Tail
+    g.fillStyle(0x441020);
+    g.fillRect(19, 16, 2, 1); g.fillRect(20, 15, 2, 1); g.fillRect(21, 14, 2, 1);
+  });
+
+  // crystal-8: Opened chest on crystal floor
+  generateTile(scene, 'crystal-8', 0x334466, 0x2e3d5a, undefined, g => {
+    // Crystal floor base
+    g.fillStyle(0x334466);
+    g.fillRect(0, 0, 24, 24);
+    // Chest body (opened)
+    g.fillStyle(0x6b4226);
+    g.fillRect(6, 12, 12, 8);
+    g.fillStyle(0x8b5a2b);
+    g.fillRect(7, 13, 10, 6);
+    // Open lid (tilted back)
+    g.fillStyle(0x7a4e2a);
+    g.fillRect(6, 6, 12, 3);
+    g.fillStyle(0x5a3a1a);
+    g.fillRect(6, 9, 12, 3);
+    // Interior (dark)
+    g.fillStyle(0x2a1a0a);
+    g.fillRect(7, 13, 10, 4);
+    // Metal bands
+    g.fillStyle(0xaa8833);
+    g.fillRect(6, 14, 12, 1);
+  });
+
+  // crystal-9: Descending stairs — reuses standard dungeon stair design
+  generateTile(scene, 'crystal-9', 0x334466, 0x2e3d5a, undefined, g => {
+    // Steps descending (lighter at top, darker at bottom)
+    g.fillStyle(0x888888);
+    g.fillRect(2, 1, 5, 4);
+    g.fillStyle(0x777777);
+    g.fillRect(2, 5, 9, 4);
+    g.fillStyle(0x666666);
+    g.fillRect(2, 9, 13, 4);
+    g.fillStyle(0x555555);
+    g.fillRect(2, 13, 17, 4);
+    g.fillStyle(0x444444);
+    g.fillRect(2, 17, 20, 4);
+    // Step edge highlights
+    g.fillStyle(0x999999);
+    g.fillRect(2, 1, 5, 1);
+    g.fillRect(2, 5, 9, 1);
+    g.fillRect(2, 9, 13, 1);
+    g.fillRect(2, 13, 17, 1);
+    g.fillRect(2, 17, 20, 1);
+    // Step shadows (deeper)
+    g.fillStyle(0x3a3a3a);
+    g.fillRect(2, 4, 5, 1);
+    g.fillRect(2, 8, 9, 1);
+    g.fillRect(2, 12, 13, 1);
+    g.fillRect(2, 16, 17, 1);
+    g.fillRect(2, 20, 20, 1);
+    // Worn step marks
+    g.fillStyle(0x5e5e5e);
+    g.fillRect(4, 2, 2, 1);
+    g.fillRect(7, 6, 2, 1);
+    g.fillRect(10, 10, 2, 1);
+    // Darkness below
+    g.fillStyle(0x222222, 0.6);
+    g.fillRect(2, 21, 20, 3);
+    g.fillStyle(0x111111, 0.4);
+    g.fillRect(4, 22, 16, 2);
+    // Arrow hint
+    g.fillStyle(0xffcc00);
+    g.fillTriangle(19, 22, 16, 19, 22, 19);
+  });
+
+  // crystal-10: Exit portal — same stone arch as dng-10 on crystal floor
+  generateTile(scene, 'crystal-10', 0x334466, 0x2e3d5a, undefined, g => {
+    // Crystal floor base
+    g.fillStyle(0x334466);
+    g.fillRect(0, 0, 24, 24);
+    // Portal arch frame — stone pillars (same as dng-10)
+    g.fillStyle(0x555588);
+    g.fillRect(3, 2, 3, 20); g.fillRect(18, 2, 3, 20);
+    g.fillStyle(0x7777aa);
+    g.fillRect(3, 2, 1, 20); g.fillRect(18, 2, 1, 20);
+    // Arch top
+    g.fillStyle(0x555588);
+    g.fillRect(3, 0, 18, 3);
+    g.fillStyle(0x6666aa);
+    g.fillRect(6, 0, 12, 2);
+    g.fillStyle(0x8888cc);
+    g.fillRect(10, 0, 4, 1);
+    // Inner swirl
+    g.fillStyle(0x2244aa);
+    g.fillRect(6, 3, 12, 19);
+    g.fillStyle(0x3355cc);
+    g.fillRect(7, 4, 10, 17);
+    g.fillStyle(0x4466dd);
+    g.fillRect(8, 5, 8, 15);
+    // Center bright
+    g.fillStyle(0x6688ff);
+    g.fillRect(9, 8, 6, 10);
+    g.fillStyle(0x99aaff, 0.6);
+    g.fillRect(10, 10, 4, 6);
+  });
+
+  // crystal-12: Gate exit stairs — same as dng-12 on crystal floor
+  generateTile(scene, 'crystal-12', 0x334466, 0x2e3d5a, undefined, g => {
+    // Cave walls on sides
+    g.fillStyle(0x555544);
+    g.fillRect(0, 0, 4, 24); g.fillRect(20, 0, 4, 24);
+    g.fillStyle(0x444433);
+    g.fillRect(1, 4, 2, 3); g.fillRect(0, 12, 2, 3);
+    g.fillRect(21, 7, 2, 3); g.fillRect(20, 16, 2, 3);
+    // Warm light from above
+    g.fillStyle(0xffcc66, 0.1);
+    g.fillRect(4, 0, 16, 12);
+    g.fillStyle(0xffcc66, 0.05);
+    g.fillRect(4, 12, 16, 6);
+    // Stone steps ascending (4 steps)
+    g.fillStyle(0x777766);
+    g.fillRect(4, 18, 16, 5);
+    g.fillStyle(0x888877);
+    g.fillRect(5, 13, 14, 5);
+    g.fillStyle(0x999988);
+    g.fillRect(6, 8, 12, 5);
+    g.fillStyle(0xaaaa99);
+    g.fillRect(7, 3, 10, 5);
+    // Step edge highlights
+    g.fillStyle(0xbbbbaa);
+    g.fillRect(4, 18, 16, 1); g.fillRect(5, 13, 14, 1);
+    g.fillRect(6, 8, 12, 1); g.fillRect(7, 3, 10, 1);
+    // Step shadows
+    g.fillStyle(0x666655);
+    g.fillRect(4, 22, 16, 1); g.fillRect(5, 17, 14, 1);
+    g.fillRect(6, 12, 12, 1); g.fillRect(7, 7, 10, 1);
+    // Bright opening at top
+    g.fillStyle(0xeeddaa, 0.2);
+    g.fillRect(8, 0, 8, 4);
+    g.fillStyle(0xffeecc, 0.15);
+    g.fillRect(9, 0, 6, 3);
+    // Yellow up arrow
+    g.fillStyle(0xffcc00);
+    g.fillTriangle(12, 0, 9, 3, 15, 3);
+  });
+
+  // crystal-14: Save crystal — brighter, nestled in crystal formations
+  generateTile(scene, 'crystal-14', 0x334466, 0x2e3d5a, undefined, g => {
+    // Floor base
+    g.fillStyle(0x334466);
+    g.fillRect(0, 0, 24, 24);
+    // Crystal formation base
+    g.fillStyle(0x4477aa);
+    g.fillRect(6, 14, 12, 8);
+    g.fillStyle(0x5588bb);
+    g.fillRect(8, 12, 8, 4);
+    // Save crystal (bright blue-white, taller)
+    g.fillStyle(0x66bbff);
+    g.fillRect(9, 4, 6, 14);
+    g.fillStyle(0x88ddff);
+    g.fillRect(10, 3, 4, 14);
+    // Crystal point top
+    g.fillStyle(0xaaeeff);
+    g.fillRect(11, 2, 2, 3);
+    // Bright glow
+    g.fillStyle(0xcceeFF, 0.4);
+    g.fillCircle(12, 8, 8);
+    g.fillStyle(0xffffff, 0.3);
+    g.fillCircle(12, 8, 4);
+    // Sparkle highlights
+    g.fillStyle(0xffffff, 0.6);
+    g.fillRect(10, 5, 1, 1); g.fillRect(13, 7, 1, 1);
+  });
+
+  // crystal-15: Crystal-encrusted locked door (for compatibility)
+  generateTile(scene, 'crystal-15', 0x334466, 0x2e3d5a, undefined, g => {
+    // Floor base
+    g.fillStyle(0x334466);
+    g.fillRect(0, 0, 24, 24);
+    // Crystal door frame
+    g.fillStyle(0x4477aa);
+    g.fillRect(2, 0, 4, 24); g.fillRect(18, 0, 4, 24);
+    g.fillStyle(0x5588cc);
+    g.fillRect(3, 0, 2, 24); g.fillRect(19, 0, 2, 24);
+    // Door surface (ice blue)
+    g.fillStyle(0x3a5577);
+    g.fillRect(6, 2, 12, 20);
+    g.fillStyle(0x445e7a);
+    g.fillRect(7, 3, 10, 18);
+    // Crystal lattice pattern
+    g.fillStyle(0x5588cc, 0.5);
+    g.fillRect(8, 6, 8, 1); g.fillRect(8, 12, 8, 1); g.fillRect(8, 18, 8, 1);
+    g.fillRect(12, 3, 1, 18);
+    // Center crystal lock
+    g.fillStyle(0x88bbee);
+    g.fillRect(10, 10, 4, 4);
+    g.fillStyle(0xaaddff);
+    g.fillRect(11, 11, 2, 2);
+  });
+
+  // crystal-17: Hidden wall — identical to crystal-1
+  generateTile(scene, 'crystal-17', 0x223355, 0x1c2c4a, undefined, g => {
+    // Same as crystal-1
+    g.fillStyle(0x223355);
+    g.fillRect(0, 0, 24, 24);
+    g.fillStyle(0x1c2c4a);
+    g.fillRect(0, 11, 24, 1); g.fillRect(12, 0, 1, 24);
+    g.fillStyle(0x1a2840);
+    g.fillRect(2, 2, 6, 5); g.fillRect(14, 14, 7, 5);
+    g.fillStyle(0x5588cc);
+    g.fillRect(3, 3, 2, 4); g.fillRect(15, 6, 3, 2);
+    g.fillRect(8, 15, 2, 4); g.fillRect(19, 1, 2, 3);
+    g.fillStyle(0x7744aa);
+    g.fillRect(6, 8, 2, 3); g.fillRect(17, 15, 2, 3);
+    g.fillRect(1, 18, 2, 3);
+    g.fillStyle(0x99ccee, 0.5);
+    g.fillRect(3, 3, 1, 1); g.fillRect(15, 6, 1, 1);
+    g.fillRect(8, 15, 1, 1);
+  });
+
+  // crystal-18: Crystal inscription tablet — translucent blue stone with glowing runes
+  generateTile(scene, 'crystal-18', 0x223355, 0x1c2c4a, undefined, g => {
+    // Wall background (same as crystal-1 base)
+    g.fillStyle(0x223355);
+    g.fillRect(0, 0, 24, 24);
+    g.fillStyle(0x1c2c4a);
+    g.fillRect(0, 11, 24, 1); g.fillRect(12, 0, 1, 24);
+    // Crystal tablet
+    g.fillStyle(0x3a5577);
+    g.fillRect(4, 4, 16, 16);
+    g.fillStyle(0x445e7a, 0.8);
+    g.fillRect(5, 5, 14, 14);
+    // Glowing rune lines
+    g.fillStyle(0x88ccff, 0.7);
+    g.fillRect(7, 7, 8, 1); g.fillRect(7, 10, 6, 1);
+    g.fillRect(7, 13, 9, 1); g.fillRect(7, 16, 5, 1);
+    // Rune glow
+    g.fillStyle(0x66aadd, 0.3);
+    g.fillCircle(12, 12, 6);
+    // Crystal frame highlights
+    g.fillStyle(0x5588cc);
+    g.fillRect(4, 4, 16, 1); g.fillRect(4, 19, 16, 1);
+    g.fillRect(4, 4, 1, 16); g.fillRect(19, 4, 1, 16);
+  });
+  } // end crystal dead code
+
+  // crystal-20: Crystal wall barrier — ice-blue crystal wall
+  generateTile(scene, 'crystal-20', 0x2a4466, 0x224060, undefined, g => {
+    // Crystal wall base
+    g.fillStyle(0x2a4466);
+    g.fillRect(0, 0, 24, 24);
+    // Large crystal formations
+    g.fillStyle(0x4488cc);
+    g.fillRect(2, 0, 4, 24); g.fillRect(10, 0, 5, 24); g.fillRect(18, 0, 4, 24);
+    g.fillStyle(0x5599dd);
+    g.fillRect(3, 0, 2, 24); g.fillRect(11, 0, 3, 24); g.fillRect(19, 0, 2, 24);
+    // Crystal highlights
+    g.fillStyle(0x88ccee, 0.6);
+    g.fillRect(3, 4, 1, 3); g.fillRect(12, 8, 1, 3); g.fillRect(19, 14, 1, 3);
+    // Bright sparkle points
+    g.fillStyle(0xcceeFF, 0.7);
+    g.fillRect(4, 5, 1, 1); g.fillRect(12, 9, 1, 1); g.fillRect(20, 15, 1, 1);
+    // Gaps between crystals (dark)
+    g.fillStyle(0x1a2840);
+    g.fillRect(6, 0, 1, 24); g.fillRect(15, 0, 1, 24);
+    g.fillRect(8, 3, 2, 4); g.fillRect(16, 10, 2, 4);
+  });
+
+  // crystal-23: Crystal pillar — fluorescent resonance pillar on crystal floor
+  generateTile(scene, 'crystal-23', 0x334466, 0x2e3d5a, undefined, g => {
+    // Floor base (matching crystal-0)
+    g.fillStyle(0x334466);
+    g.fillRect(0, 0, 24, 24);
+    g.fillStyle(0x2e3d5a);
+    g.fillRect(2, 3, 4, 3); g.fillRect(14, 8, 5, 3); g.fillRect(8, 16, 4, 3);
+    // Crystal shimmer dots (matching crystal-0 floor)
+    g.fillStyle(0x88bbdd, 0.6);
+    g.fillRect(1, 19, 1, 1); g.fillRect(20, 20, 1, 1); g.fillRect(3, 22, 1, 1);
+    g.fillStyle(0xaaccee, 0.4);
+    g.fillRect(22, 17, 1, 1); g.fillRect(0, 15, 1, 1);
+    // Wide ambient glow (white-blue)
+    g.fillStyle(0xccddff, 0.15);
+    g.fillCircle(12, 10, 12);
+    g.fillStyle(0xccddff, 0.25);
+    g.fillCircle(12, 10, 8);
+    // Pillar base on floor
+    g.fillStyle(0x8866bb);
+    g.fillRect(7, 18, 10, 4);
+    // Crystal pillar body — bright neon pink/purple
+    g.fillStyle(0xdd88ff);
+    g.fillRect(9, 4, 6, 16);
+    g.fillStyle(0xee99ff);
+    g.fillRect(10, 3, 4, 16);
+    // Crystal top point
+    g.fillStyle(0xffaaff);
+    g.fillRect(11, 1, 2, 4);
+    // White highlight on top facet
+    g.fillStyle(0xffffff, 0.9);
+    g.fillRect(11, 1, 2, 1);
+    g.fillStyle(0xffffff, 0.6);
+    g.fillRect(11, 2, 1, 1);
+    // Inner glow — fluorescent
+    g.fillStyle(0xffccff, 0.4);
+    g.fillRect(10, 5, 4, 10);
+    // Sparkle highlights
+    g.fillStyle(0xffffff, 0.7);
+    g.fillRect(11, 4, 1, 1); g.fillRect(13, 8, 1, 1);
+    g.fillStyle(0xffddff, 0.6);
+    g.fillRect(10, 7, 1, 1); g.fillRect(12, 12, 1, 1);
+  });
+
+  // crystal-24: aliased to dng-24 above
+  if (false as boolean) {
+  generateTile(scene, 'crystal-24', 0x334466, 0x2e3d5a, undefined, g => {
+    // Floor base
+    g.fillStyle(0x334466);
+    g.fillRect(0, 0, 24, 24);
+    // Crystal lamp base
+    g.fillStyle(0x3a5577);
+    g.fillRect(9, 16, 6, 6);
+    // Crystal lamp body
+    g.fillStyle(0x5599dd);
+    g.fillRect(10, 8, 4, 10);
+    g.fillStyle(0x66aaee);
+    g.fillRect(11, 6, 2, 10);
+    // Wide ambient glow
+    g.fillStyle(0x4488cc, 0.15);
+    g.fillCircle(12, 10, 12);
+    g.fillStyle(0x66aadd, 0.25);
+    g.fillCircle(12, 10, 8);
+    // Bright crystal glow
+    g.fillStyle(0x88ccee, 0.45);
+    g.fillCircle(12, 8, 5);
+    g.fillStyle(0xaaddff, 0.5);
+    g.fillCircle(12, 8, 3);
+    // Bright core
+    g.fillStyle(0xcceeFF, 0.7);
+    g.fillRect(11, 7, 2, 2);
+  });
+  } // end crystal-24 dead code
+
+  // ═══════════════════════════════════════════════════════════════════
+  //   ICE CAVERN TILESET — frozen lake dungeon interior
+  //   Uses 'ice-' prefix. Walls = snow-covered ice rock,
+  //   floor = cold blue-grey stone with frost.
+  // ═══════════════════════════════════════════════════════════════════
+
+  // ice-0: Frost-edged stone floor
+  generateTile(scene, 'ice-0', 0x556677, 0x4d5e6e, undefined, g => {
+    g.fillStyle(0x556677);
+    g.fillRect(0, 0, 12, 12);
+    g.fillStyle(0x4d5e6e);
+    g.fillRect(12, 0, 12, 12);
+    g.fillStyle(0x506070);
+    g.fillRect(0, 12, 12, 12);
+    g.fillStyle(0x586878);
+    g.fillRect(12, 12, 12, 12);
+    // Frost specks
+    g.fillStyle(0x8899aa, 0.3);
+    g.fillRect(3, 2, 1, 1);
+    g.fillRect(18, 7, 1, 1);
+    g.fillRect(7, 17, 1, 1);
+    g.fillRect(20, 20, 1, 1);
+    // Subtle tile gaps
+    g.fillStyle(0x445566, 0.4);
+    g.fillRect(0, 11, 24, 1);
+    g.fillRect(11, 0, 1, 24);
+  });
+
+  // ice-1: Snow-covered ice wall
+  generateTile(scene, 'ice-1', 0xc8d8e8, 0xb8c8d8, undefined, g => {
+    // Ice wall base
+    g.fillStyle(0x8899aa);
+    g.fillRect(0, 0, 24, 24);
+    g.fillStyle(0x7788a0);
+    g.fillRect(0, 12, 24, 12);
+    // Snow cap on top
+    g.fillStyle(0xd8e4ee);
+    g.fillRect(0, 0, 24, 6);
+    g.fillStyle(0xe8f0f6);
+    g.fillRect(2, 0, 20, 4);
+    g.fillStyle(0xf0f4f8);
+    g.fillRect(4, 0, 16, 2);
+    // Snow drip
+    g.fillStyle(0xd0dce6);
+    g.fillRect(6, 6, 2, 2);
+    g.fillRect(14, 5, 3, 2);
+    // Ice crystal detail
+    g.fillStyle(0x99aacc, 0.6);
+    g.fillRect(3, 10, 4, 3);
+    g.fillRect(16, 14, 5, 3);
+    // Dark fissures
+    g.fillStyle(0x667788, 0.5);
+    g.fillRect(10, 8, 1, 6);
+    g.fillRect(5, 16, 6, 1);
+    g.fillRect(18, 10, 1, 4);
+  });
+
+  // ice-4/8: chest tiles with ice floor background
+  generateTile(scene, 'ice-4', 0x556677, 0x4d5e6e, undefined, g => { drawChest(g); });
+  generateTile(scene, 'ice-8', 0x556677, 0x4d5e6e, undefined, g => { drawOpenedChest(g); });
+  // ice-* aliases: reuse dng-* for everything else.
+  for (const idx of [2, 3, 6, 7, 9, 10, 12, 14, 15, 16, 17, 18, 24]) {
+    const srcKey = `dng-${idx}`;
+    const destKey = `ice-${idx}`;
+    if (scene.textures.exists(srcKey)) {
+      const src = scene.textures.get(srcKey);
+      const frame = src.getSourceImage();
+      scene.textures.addImage(destKey, frame as HTMLImageElement);
+    }
+  }
+
+  // (ice-3 through ice-24 aliased from dng-* above)
+
+  // ice-25: Glossy ice sliding surface — brighter and more distinct than floor
+  generateTile(scene, 'ice-25', 0x88bbdd, 0x99ccee, undefined, g => {
+    // Base icy blue
+    g.fillStyle(0x7aaccf);
+    g.fillRect(0, 0, 12, 12);
+    g.fillStyle(0x88bbdd);
+    g.fillRect(12, 0, 12, 12);
+    g.fillStyle(0x80b5d5);
+    g.fillRect(0, 12, 12, 12);
+    g.fillStyle(0x99ccee);
+    g.fillRect(12, 12, 12, 12);
+    // Frost patterns
+    g.fillStyle(0xaaddff, 0.4);
+    g.fillRect(2, 3, 6, 1);
+    g.fillRect(14, 7, 5, 1);
+    g.fillRect(6, 15, 7, 1);
+    g.fillRect(16, 19, 4, 1);
+    // Glossy highlights
+    g.fillStyle(0xcceeff, 0.5);
+    g.fillRect(3, 4, 3, 1);
+    g.fillRect(15, 8, 2, 1);
+    g.fillRect(8, 16, 3, 1);
+    g.fillStyle(0xddf0ff, 0.6);
+    g.fillRect(5, 2, 1, 1);
+    g.fillRect(17, 6, 1, 1);
+    g.fillRect(10, 14, 1, 1);
+    g.fillRect(20, 20, 1, 1);
+    // Crack lines
+    g.fillStyle(0x6699bb, 0.3);
+    g.fillRect(8, 5, 1, 6);
+    g.fillRect(16, 12, 1, 5);
+  });
+
+  // ice-28: Ice block — solid frozen obstacle on ice floors
+  generateTile(scene, 'ice-28', 0x88aacc, 0x7799bb, undefined, g => {
+    // Floor beneath
+    g.fillStyle(0x7aaccf);
+    g.fillRect(0, 0, 24, 24);
+    // Ice block body
+    g.fillStyle(0x7799bb);
+    g.fillRect(3, 4, 18, 16);
+    g.fillRect(4, 3, 16, 18);
+    // Lighter face
+    g.fillStyle(0x88aacc);
+    g.fillRect(5, 4, 14, 10);
+    // Top highlight
+    g.fillStyle(0x99bbdd);
+    g.fillRect(6, 4, 12, 2);
+    // Crystal facets
+    g.fillStyle(0xaaccdd, 0.5);
+    g.fillRect(6, 6, 4, 3);
+    g.fillRect(13, 8, 5, 3);
+    // Dark bottom shadow
+    g.fillStyle(0x5577aa);
+    g.fillRect(4, 18, 16, 2);
+    g.fillRect(5, 19, 14, 1);
+    // Internal cracks
+    g.fillStyle(0x6688aa, 0.4);
+    g.fillRect(10, 6, 1, 8);
+    g.fillRect(7, 12, 6, 1);
+  });
+
+  // ══════════════════════════════════════════════════════
+  //   SHADOW THEME — Shadow Cave (dark purple/blue cave)
+  // ══════════════════════════════════════════════════════
+
+  // shadow-0: Cave floor — clearly lighter purple-gray so corridors pop
+  generateTile(scene, 'shadow-0', 0x706088, 0x685880, undefined, g => {
+    // Stone block grid pattern (slightly darker lines)
+    g.fillStyle(0x5e5075);
+    g.fillRect(0, 11, 24, 1);
+    g.fillRect(8, 0, 1, 11);
+    g.fillRect(17, 0, 1, 11);
+    g.fillRect(4, 12, 1, 12);
+    g.fillRect(13, 12, 1, 12);
+    // Lighter highlight specks
+    g.fillStyle(0x806e98);
+    g.fillRect(3, 3, 2, 2);
+    g.fillRect(12, 6, 2, 2);
+    g.fillRect(6, 16, 2, 2);
+    g.fillRect(18, 19, 2, 2);
+  });
+
+  // shadow-1: Very dark cave wall — near-black, strong contrast with floor
+  generateTile(scene, 'shadow-1', 0x1a1228, 0x120c20, undefined, g => {
+    // Deep dark purple-black wall bricks
+    g.fillStyle(0x201630);
+    g.fillRect(0, 7, 24, 1);
+    g.fillRect(0, 15, 24, 1);
+    g.fillRect(0, 23, 24, 1);
+    g.fillRect(12, 0, 1, 7);
+    g.fillRect(6, 8, 1, 7);
+    g.fillRect(18, 8, 1, 7);
+    g.fillRect(12, 16, 1, 7);
+    // Faint purple cracks
+    g.fillStyle(0x281e3a);
+    g.fillRect(2, 3, 3, 2);
+    g.fillRect(16, 10, 2, 3);
+    g.fillRect(8, 18, 3, 2);
+  });
+
+  // shadow-4/8: chest tiles with shadow floor background
+  generateTile(scene, 'shadow-4', 0x706088, 0x685880, undefined, g => { drawChest(g); });
+  generateTile(scene, 'shadow-8', 0x706088, 0x685880, undefined, g => { drawOpenedChest(g); });
+
+  // shadow-24: Torch pickup on shadow floor
+  generateTile(scene, 'shadow-24', 0x706088, 0x685880, undefined, g => {
+    // Purple flame torch
+    g.fillStyle(0x553322);
+    g.fillRect(11, 10, 2, 12);
+    // Flame
+    g.fillStyle(0x6644aa);
+    g.fillRect(10, 4, 4, 6);
+    g.fillRect(11, 2, 2, 3);
+    // Inner glow
+    g.fillStyle(0x8866cc);
+    g.fillRect(11, 5, 2, 3);
+  });
+
+  // shadow-* aliases: reuse dng-* for all other tiles
+  for (const idx of [2, 3, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 23, 25, 26, 27, 28]) {
+    const srcKey = `dng-${idx}`;
+    const destKey = `shadow-${idx}`;
+    if (scene.textures.exists(srcKey)) {
+      const src = scene.textures.get(srcKey);
+      const frame = src.getSourceImage();
+      scene.textures.addImage(destKey, frame as HTMLImageElement);
+    }
+  }
+
+  // ══════════════════════════════════════════════════════
+  //   TOMB THEME — Desert Tomb (sandstone, ancient ruins)
+  // ══════════════════════════════════════════════════════
+
+  // tomb-0: Ancient sandstone floor — warm tan with subtle carved grid
+  generateTile(scene, 'tomb-0', 0xc8a060, 0xb89050, undefined, g => {
+    // Base sandstone color
+    g.fillStyle(0xc8a060);
+    g.fillRect(0, 0, 24, 24);
+    // Lighter center panels (carved blocks)
+    g.fillStyle(0xd4ac6e);
+    g.fillRect(1, 1, 10, 10);
+    g.fillRect(13, 1, 10, 10);
+    g.fillRect(1, 13, 10, 10);
+    g.fillRect(13, 13, 10, 10);
+    // Darker grout lines
+    g.fillStyle(0x9a7840);
+    g.fillRect(0, 11, 24, 2);
+    g.fillRect(11, 0, 2, 24);
+    // Ancient glyph hints (small dark marks)
+    g.fillStyle(0x8a6830, 0.6);
+    g.fillRect(4, 4, 2, 1);
+    g.fillRect(4, 6, 1, 2);
+    g.fillRect(16, 16, 2, 1);
+    g.fillRect(17, 18, 1, 2);
+  });
+
+  // tomb-1: Ancient tomb wall — dark sandstone blocks with carved texture
+  generateTile(scene, 'tomb-1', 0x7a5828, 0x6a4818, undefined, g => {
+    // Base dark sandstone
+    g.fillStyle(0x7a5828);
+    g.fillRect(0, 0, 24, 24);
+    // Stone block rows
+    g.fillStyle(0x5a3810);
+    g.fillRect(0, 7, 24, 1);
+    g.fillRect(0, 15, 24, 1);
+    g.fillRect(0, 23, 24, 1);
+    // Offset mortar joints per row
+    g.fillRect(11, 0, 1, 7);
+    g.fillRect(5, 8, 1, 7);
+    g.fillRect(17, 8, 1, 7);
+    g.fillRect(9, 16, 1, 7);
+    g.fillRect(19, 16, 1, 7);
+    // Subtle surface variation
+    g.fillStyle(0x8a6838, 0.4);
+    g.fillRect(1, 1, 9, 5);
+    g.fillRect(13, 9, 10, 5);
+    g.fillRect(1, 17, 7, 5);
+    // Ancient carved marks
+    g.fillStyle(0x4a2808);
+    g.fillRect(3, 3, 1, 2);
+    g.fillRect(4, 3, 2, 1);
+    g.fillRect(14, 11, 2, 1);
+    g.fillRect(14, 12, 1, 2);
+  });
+
+  // tomb-4/8: treasure chest on tomb floor
+  generateTile(scene, 'tomb-4', 0xc8a060, 0xb89050, undefined, g => { drawChest(g); });
+  generateTile(scene, 'tomb-8', 0xc8a060, 0xb89050, undefined, g => { drawOpenedChest(g); });
+
+  // tomb-24: Torch pickup on tomb floor
+  generateTile(scene, 'tomb-24', 0xc8a060, 0xb89050, undefined, g => {
+    // Stone torch holder
+    g.fillStyle(0x7a5828);
+    g.fillRect(11, 10, 2, 12);
+    // Flame — warm amber
+    g.fillStyle(0xdd8822);
+    g.fillRect(10, 4, 4, 6);
+    g.fillRect(11, 2, 2, 3);
+    // Inner flame
+    g.fillStyle(0xffcc44);
+    g.fillRect(11, 5, 2, 3);
+  });
+
+  // tomb-* aliases: reuse dng-* for all other tiles
+  for (const idx of [2, 3, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 23, 25, 26, 27, 28]) {
+    const srcKey = `dng-${idx}`;
+    const destKey = `tomb-${idx}`;
+    if (scene.textures.exists(srcKey)) {
+      const src = scene.textures.get(srcKey);
+      const frame = src.getSourceImage();
+      scene.textures.addImage(destKey, frame as HTMLImageElement);
+    }
+  }
+
+  // ── Overworld tile 18: Desert sand terrain ──
+  generateTile(scene, 'ow-18', 0xe8c870, 0xd8b860, undefined, g => {
+    // Base sandy tone — four slightly different quadrants for variation
+    g.fillStyle(0xe8c870);
+    g.fillRect(0, 0, 12, 12);
+    g.fillStyle(0xddc068);
+    g.fillRect(12, 0, 12, 12);
+    g.fillStyle(0xe4c46c);
+    g.fillRect(0, 12, 12, 12);
+    g.fillStyle(0xeacc74);
+    g.fillRect(12, 12, 12, 12);
+    // Fine grain ripple marks
+    g.fillStyle(0xd4b458, 0.5);
+    g.fillRect(2, 4, 6, 1);
+    g.fillRect(5, 7, 8, 1);
+    g.fillRect(1, 10, 5, 1);
+    g.fillRect(14, 3, 7, 1);
+    g.fillRect(16, 6, 5, 1);
+    g.fillRect(13, 9, 8, 1);
+    g.fillRect(3, 15, 6, 1);
+    g.fillRect(15, 17, 5, 1);
+    g.fillRect(7, 19, 7, 1);
+    // Small pebbles / darker specks
+    g.fillStyle(0xb89040, 0.4);
+    g.fillRect(8, 2, 1, 1);
+    g.fillRect(18, 5, 1, 1);
+    g.fillRect(3, 14, 1, 1);
+    g.fillRect(20, 14, 1, 1);
+    g.fillRect(10, 20, 1, 1);
+  });
+
+  // ── Overworld tile 19: Pyramid dungeon entrance ──
+  generateTile(scene, 'ow-19', 0xe8c870, 0xd8b860, undefined, g => {
+    // Sandy base ground
+    g.fillStyle(0xe8c870);
+    g.fillRect(0, 0, 24, 24);
+    g.fillStyle(0xddb850);
+    g.fillRect(0, 18, 24, 6);
+    // Pyramid body — sand/stone colored triangle
+    g.fillStyle(0xd4a040);
+    // Wide base row
+    g.fillRect(2, 16, 20, 4);
+    // Mid rows (narrowing)
+    g.fillRect(4, 12, 16, 4);
+    g.fillRect(6, 8, 12, 4);
+    g.fillRect(8, 4, 8, 4);
+    g.fillRect(10, 1, 4, 3);
+    // Pyramid shading (right face darker)
+    g.fillStyle(0xb88030, 0.5);
+    g.fillRect(12, 1, 2, 3);
+    g.fillRect(14, 4, 4, 4);
+    g.fillRect(18, 8, 2, 4);
+    g.fillRect(16, 12, 4, 4);
+    g.fillRect(18, 16, 4, 4);
+    // Dark entrance opening at base
+    g.fillStyle(0x221100);
+    g.fillRect(10, 15, 4, 5);
+    // Entrance lintel
+    g.fillStyle(0x8a6020);
+    g.fillRect(9, 14, 6, 1);
+    // Highlight (left face lighter)
+    g.fillStyle(0xecd070, 0.4);
+    g.fillRect(2, 16, 2, 4);
+    g.fillRect(4, 12, 2, 4);
+    g.fillRect(6, 8, 2, 4);
+    g.fillRect(8, 4, 2, 4);
+    g.fillRect(10, 1, 2, 3);
+  });
+
+  // ow-20: Desert signpost — stone/sandstone post with carved wood board on sand ground
+  generateTile(scene, 'ow-20', 0xe8c870, 0xd8b860, undefined, g => {
+    // Sand base (same as ow-18)
+    g.fillStyle(0xe0bb5c);
+    g.fillRect(0, 0, 24, 24);
+    // Sand ripple marks
+    g.fillStyle(0xd4a840);
+    g.fillRect(1, 5, 6, 1);
+    g.fillRect(14, 10, 8, 1);
+    g.fillRect(3, 17, 10, 1);
+    // Sandstone post (warm grey-tan, rougher texture than wooden)
+    g.fillStyle(0xb89060);
+    g.fillRect(11, 8, 3, 16);
+    // Post shadow/highlight
+    g.fillStyle(0x9a7248);
+    g.fillRect(11, 8, 1, 16);
+    g.fillStyle(0xc8a070);
+    g.fillRect(13, 8, 1, 16);
+    // Chiselled post texture (horizontal crack lines)
+    g.fillStyle(0xa07850);
+    g.fillRect(11, 11, 3, 1);
+    g.fillRect(11, 16, 3, 1);
+    // Sign board (weathered cedar — same shape as ow-11 but more worn)
+    g.fillStyle(0x8b6914);
+    g.fillRect(3, 5, 19, 7);
+    g.fillStyle(0x6b5010);
+    g.fillRect(3, 5, 19, 1);
+    g.fillRect(3, 11, 19, 1);
+    g.fillRect(3, 5, 1, 7);
+    g.fillRect(21, 5, 1, 7);
+    // Faded wood grain
+    g.fillStyle(0x9e7a1c);
+    g.fillRect(5, 7, 14, 1);
+    g.fillRect(6, 9, 12, 1);
+    // Arrow detail on board
+    g.fillStyle(0x3d2a1a);
+    g.fillRect(7, 8, 8, 1);
+    g.fillRect(13, 7, 2, 1);
+    g.fillRect(13, 9, 2, 1);
+    // Post cap (sandstone block)
+    g.fillStyle(0x9a7248);
+    g.fillRect(10, 3, 5, 3);
+    g.fillStyle(0xb89060);
+    g.fillRect(11, 4, 3, 1);
+    // Tiny pebbles at base for desert feel
+    g.fillStyle(0xc09858);
+    g.fillRect(9, 22, 2, 1);
+    g.fillRect(14, 21, 1, 1);
   });
 }
 
@@ -9210,4 +12950,632 @@ function generateUIAssets(scene: Phaser.Scene): void {
   ssh.fillRect(15, 19, 1, 3);
   gsh.generateTexture('shopkeeper', TL * SPRITE_SCALE, TL * SPRITE_SCALE);
   gsh.destroy();
+
+  // ── Professor Sage (npc-sage) — elderly hunched scholar, wide robes, big gold spectacles ──
+  const gow = scene.add.graphics().setVisible(false);
+  const sow = new ScaledGraphics(gow, SPRITE_SCALE);
+  // White/grey messy academic hair — swept back, voluminous, wider than generic NPC
+  sow.fillStyle(0xeeeeee);
+  sow.fillRect(7, 0, 10, 3); // top poof
+  sow.fillStyle(0xdddddd);
+  sow.fillRect(6, 0, 2, 4); // left swept
+  sow.fillRect(16, 0, 2, 4); // right swept
+  sow.fillStyle(0xffffff);
+  sow.fillRect(8, 0, 8, 1); // bright highlight top
+  sow.fillStyle(0xcccccc);
+  sow.fillRect(5, 2, 1, 6); // wispy hair L
+  sow.fillRect(18, 2, 1, 6); // wispy hair R
+  sow.fillStyle(0xdddddd);
+  sow.fillRect(6, 1, 1, 5); // sideburn L
+  sow.fillRect(17, 1, 1, 5); // sideburn R
+  // Face — warm elderly skin, slightly offset right (hunched posture)
+  sow.fillStyle(0xe0c090);
+  sow.fillRect(7, 3, 10, 6);
+  // ── Round gold spectacles — THE defining feature, big & bright ──
+  sow.fillStyle(0xffcc22); // bright gold frames
+  sow.fillRect(8, 4, 4, 4);  // left lens frame
+  sow.fillRect(13, 4, 4, 4); // right lens frame
+  sow.fillStyle(0xcceeFF); // blue-tinted lens glass
+  sow.fillRect(9, 5, 2, 2);  // left lens inner
+  sow.fillRect(14, 5, 2, 2); // right lens inner
+  sow.fillStyle(0xffcc22); // bridge
+  sow.fillRect(12, 5, 1, 2);
+  sow.fillStyle(0xffffff); // lens glint left
+  sow.fillRect(9, 5, 1, 1);
+  sow.fillStyle(0xffffff); // lens glint right
+  sow.fillRect(14, 5, 1, 1);
+  // Small kind eyes behind lenses
+  sow.fillStyle(0x332211);
+  sow.fillRect(10, 6, 1, 1); // left eye
+  sow.fillRect(15, 6, 1, 1); // right eye
+  // Bushy white eyebrows
+  sow.fillStyle(0xdddddd);
+  sow.fillRect(8, 4, 3, 1); // left brow
+  sow.fillRect(14, 4, 3, 1); // right brow
+  // Small nose
+  sow.fillStyle(0xd4a070);
+  sow.fillRect(12, 7, 1, 1);
+  // Gentle smile
+  sow.fillStyle(0xc89870);
+  sow.fillRect(11, 8, 3, 1);
+  // ── Wide flowing academic robes — dark blue/purple, flared out ──
+  sow.fillStyle(0x1a1050);
+  sow.fillRect(4, 9, 16, 9); // wide body (4–19, much wider than generic NPC 7–16)
+  sow.fillStyle(0x2a1870);
+  sow.fillRect(4, 9, 16, 1); // high collar
+  sow.fillStyle(0x332080);
+  sow.fillRect(11, 10, 2, 8); // center seam
+  // Slightly hunched shoulders — left shoulder higher
+  sow.fillStyle(0x1a1050);
+  sow.fillRect(3, 10, 2, 2); // raised left shoulder
+  sow.fillRect(19, 11, 2, 2); // lower right shoulder
+  // Gold embroidery on robes
+  sow.fillStyle(0xddaa33);
+  sow.fillRect(4, 9, 1, 9);  // left gold trim
+  sow.fillRect(19, 9, 1, 9); // right gold trim
+  sow.fillRect(7, 12, 1, 1); // left star ornament
+  sow.fillRect(16, 14, 1, 1); // right star ornament
+  // Wide sleeves
+  sow.fillStyle(0x1a1050);
+  sow.fillRect(1, 11, 3, 5);  // left sleeve (wider, further out)
+  sow.fillRect(20, 12, 3, 5); // right sleeve (lower, hunched)
+  sow.fillStyle(0x2a1870);
+  sow.fillRect(1, 14, 3, 2); // left sleeve cuff
+  sow.fillRect(20, 15, 3, 2); // right sleeve cuff
+  // Hands — elderly
+  sow.fillStyle(0xe0c090);
+  sow.fillRect(1, 16, 2, 1); // left hand
+  sow.fillRect(21, 17, 2, 1); // right hand (lower)
+  // Book held in left hand — brown leather, clearly visible
+  sow.fillStyle(0x774411);
+  sow.fillRect(0, 13, 3, 5); // book cover
+  sow.fillStyle(0xeeddaa);
+  sow.fillRect(1, 14, 1, 3); // book pages
+  sow.fillStyle(0x553308);
+  sow.fillRect(0, 13, 1, 5); // book spine
+  // Robe hem — flared A-line, widest at bottom
+  sow.fillStyle(0x150d44);
+  sow.fillRect(3, 18, 18, 3); // very wide hem
+  sow.fillStyle(0xddaa33);
+  sow.fillRect(3, 18, 18, 1); // gold hem trim
+  // Small shuffling shoes peeking out
+  sow.fillStyle(0x443322);
+  sow.fillRect(8, 21, 3, 2);
+  sow.fillRect(13, 21, 3, 2);
+  gow.generateTexture('npc-sage', TL * SPRITE_SCALE, TL * SPRITE_SCALE);
+  gow.destroy();
+
+  // ── Village Elder (npc-elder) — old man with long white beard, wooden staff, brown robes ──
+  const gel = scene.add.graphics().setVisible(false);
+  const sel = new ScaledGraphics(gel, SPRITE_SCALE);
+  // Bald head with wispy white hair on sides
+  sel.fillStyle(0xeeddcc); // pale skin
+  sel.fillRect(8, 3, 8, 7); // head
+  sel.fillStyle(0xdddddd); // white hair
+  sel.fillRect(7, 3, 2, 4); // left side hair
+  sel.fillRect(15, 3, 2, 4); // right side hair
+  sel.fillRect(8, 2, 8, 1); // thin top wisps
+  // Bushy white eyebrows
+  sel.fillStyle(0xcccccc);
+  sel.fillRect(9, 5, 2, 1);
+  sel.fillRect(13, 5, 2, 1);
+  // Eyes — small black dots
+  sel.fillStyle(0x000000);
+  sel.fillRect(10, 6, 1, 1);
+  sel.fillRect(13, 6, 1, 1);
+  // Long white beard
+  sel.fillStyle(0xdddddd);
+  sel.fillRect(9, 9, 6, 2); // upper beard
+  sel.fillRect(10, 11, 4, 2); // mid beard
+  sel.fillRect(11, 13, 2, 1); // beard tip
+  // Brown robes — wide and flowing
+  sel.fillStyle(0x6b4c2a); // dark brown robe
+  sel.fillRect(5, 10, 14, 8); // main robe body
+  sel.fillStyle(0x8b6c3a); // lighter brown trim
+  sel.fillRect(5, 10, 1, 8); // left edge trim
+  sel.fillRect(18, 10, 1, 8); // right edge trim
+  sel.fillRect(11, 10, 2, 8); // center fold line
+  // Belt / sash
+  sel.fillStyle(0x997744);
+  sel.fillRect(6, 13, 12, 1);
+  // Wooden staff in right hand
+  sel.fillStyle(0x8b6914); // wood brown
+  sel.fillRect(19, 5, 1, 14); // staff shaft
+  sel.fillStyle(0xaa8822); // lighter knob
+  sel.fillRect(19, 4, 1, 1); // staff top
+  // Hands (pale, holding staff / resting)
+  sel.fillStyle(0xeeddcc);
+  sel.fillRect(5, 14, 1, 1); // left hand
+  sel.fillRect(18, 12, 1, 1); // right hand near staff
+  // Sandals
+  sel.fillStyle(0x664422);
+  sel.fillRect(7, 18, 3, 1);
+  sel.fillRect(14, 18, 3, 1);
+  gel.generateTexture('npc-elder', TL * SPRITE_SCALE, TL * SPRITE_SCALE);
+  gel.destroy();
+
+  // ── Kiki the Fox (npc-kiki) — young girl with fox-like red hair ──
+  const gki = scene.add.graphics().setVisible(false);
+  const ski = new ScaledGraphics(gki, SPRITE_SCALE);
+  // Reddish-orange hair with pointed tips (fox ears)
+  ski.fillStyle(0xdd6622);
+  ski.fillRect(8, 1, 8, 4);
+  ski.fillStyle(0xcc5511);
+  ski.fillRect(8, 1, 8, 1);
+  ski.fillStyle(0xdd6622);
+  ski.fillRect(7, 2, 1, 6); // hair L
+  ski.fillRect(16, 2, 1, 6); // hair R
+  // Fox-ear hair tips (pointed tufts)
+  ski.fillStyle(0xee7733);
+  ski.fillRect(6, 0, 2, 2); // left ear tuft
+  ski.fillRect(16, 0, 2, 2); // right ear tuft
+  ski.fillStyle(0xffcc99);
+  ski.fillRect(7, 1, 1, 1); // inner ear L
+  ski.fillRect(16, 1, 1, 1); // inner ear R
+  // Face — youthful, slightly smaller
+  ski.fillStyle(0xf0d0a8);
+  ski.fillRect(8, 3, 8, 5);
+  // Big bright eyes (green)
+  ski.fillStyle(0x22aa44);
+  ski.fillRect(10, 4, 1, 2);
+  ski.fillRect(13, 4, 1, 2);
+  ski.fillStyle(0x000000);
+  ski.fillRect(10, 4, 1, 1); // pupil L
+  ski.fillRect(13, 4, 1, 1); // pupil R
+  // Cheerful mouth
+  ski.fillStyle(0xe8a080);
+  ski.fillRect(11, 7, 2, 1);
+  // Green tunic/cloak
+  ski.fillStyle(0x338844);
+  ski.fillRect(7, 8, 10, 5);
+  ski.fillStyle(0x44aa55);
+  ski.fillRect(7, 8, 10, 1); // collar
+  // Cloak clasp
+  ski.fillStyle(0xddaa33);
+  ski.fillRect(11, 8, 2, 1);
+  // Arms
+  ski.fillStyle(0x338844);
+  ski.fillRect(5, 9, 2, 3);
+  ski.fillRect(17, 9, 2, 3);
+  ski.fillStyle(0xf0d0a8);
+  ski.fillRect(5, 12, 2, 1);
+  ski.fillRect(17, 12, 2, 1);
+  // Brown belt with pouch
+  ski.fillStyle(0x664422);
+  ski.fillRect(7, 13, 10, 1);
+  ski.fillStyle(0x775533);
+  ski.fillRect(14, 12, 3, 2); // side pouch
+  // Green shorts
+  ski.fillStyle(0x2a6633);
+  ski.fillRect(8, 14, 4, 3);
+  ski.fillRect(12, 14, 4, 3);
+  // Boots — adventurer-style
+  ski.fillStyle(0x885533);
+  ski.fillRect(8, 17, 4, 4);
+  ski.fillRect(12, 17, 4, 4);
+  ski.fillStyle(0x774422);
+  ski.fillRect(8, 17, 4, 1); // boot top
+  ski.fillRect(12, 17, 4, 1);
+  // Boot soles
+  ski.fillStyle(0x553311);
+  ski.fillRect(7, 21, 5, 2);
+  ski.fillRect(12, 21, 5, 2);
+  gki.generateTexture('npc-kiki', TL * SPRITE_SCALE, TL * SPRITE_SCALE);
+  gki.destroy();
+
+  // ── Captain Drake (npc-drake) — grizzled sailor captain ──
+  const gdr = scene.add.graphics().setVisible(false);
+  const sdr = new ScaledGraphics(gdr, SPRITE_SCALE);
+  // Captain hat — dark blue with gold brim
+  sdr.fillStyle(0x223366);
+  sdr.fillRect(6, 0, 12, 3);
+  sdr.fillStyle(0x1a2855);
+  sdr.fillRect(7, 0, 10, 2);
+  sdr.fillStyle(0xddaa33);
+  sdr.fillRect(6, 2, 12, 1); // gold brim
+  sdr.fillStyle(0xddaa33);
+  sdr.fillRect(10, 0, 4, 1); // hat insignia
+  // Hair sides — dark grey/salt-pepper
+  sdr.fillStyle(0x555555);
+  sdr.fillRect(7, 3, 1, 3);
+  sdr.fillRect(16, 3, 1, 3);
+  // Weathered face — tanned
+  sdr.fillStyle(0xd4a878);
+  sdr.fillRect(8, 3, 8, 6);
+  // Stubble/beard shadow
+  sdr.fillStyle(0xbb9060);
+  sdr.fillRect(8, 7, 8, 2);
+  // Eyes — sharp, determined
+  sdr.fillStyle(0x000000);
+  sdr.fillRect(10, 5, 1, 1);
+  sdr.fillRect(13, 5, 1, 1);
+  // Eyebrows — thick
+  sdr.fillStyle(0x444444);
+  sdr.fillRect(9, 4, 2, 1);
+  sdr.fillRect(13, 4, 2, 1);
+  // Scar on cheek
+  sdr.fillStyle(0xcc8866);
+  sdr.fillRect(15, 6, 1, 2);
+  // Blue captain's coat — broad shoulders
+  sdr.fillStyle(0x1a3366);
+  sdr.fillRect(5, 9, 14, 7);
+  sdr.fillStyle(0x224488);
+  sdr.fillRect(5, 9, 14, 1); // collar
+  // Gold buttons
+  sdr.fillStyle(0xddaa33);
+  sdr.fillRect(11, 10, 1, 1);
+  sdr.fillRect(11, 12, 1, 1);
+  sdr.fillRect(11, 14, 1, 1);
+  // Coat lapels
+  sdr.fillStyle(0x224488);
+  sdr.fillRect(9, 10, 2, 5);
+  sdr.fillRect(12, 10, 2, 5);
+  // Broad arms
+  sdr.fillStyle(0x1a3366);
+  sdr.fillRect(3, 10, 2, 5);
+  sdr.fillRect(19, 10, 2, 5);
+  // Hands
+  sdr.fillStyle(0xd4a878);
+  sdr.fillRect(3, 15, 2, 1);
+  sdr.fillRect(19, 15, 2, 1);
+  // Belt with anchor buckle
+  sdr.fillStyle(0x443322);
+  sdr.fillRect(5, 16, 14, 1);
+  sdr.fillStyle(0xaaaaaa);
+  sdr.fillRect(10, 16, 4, 1); // anchor buckle
+  // Dark trousers
+  sdr.fillStyle(0x333344);
+  sdr.fillRect(7, 17, 5, 3);
+  sdr.fillRect(12, 17, 5, 3);
+  // Boots — sea boots
+  sdr.fillStyle(0x443322);
+  sdr.fillRect(7, 20, 5, 3);
+  sdr.fillRect(12, 20, 5, 3);
+  gdr.generateTexture('npc-drake', TL * SPRITE_SCALE, TL * SPRITE_SCALE);
+  gdr.destroy();
+
+  // ── Blacksmith Gordo (npc-gordo) — stocky muscular blacksmith ──
+  const ggo = scene.add.graphics().setVisible(false);
+  const sgo = new ScaledGraphics(ggo, SPRITE_SCALE);
+  // Bandana — red
+  sgo.fillStyle(0xcc3333);
+  sgo.fillRect(7, 0, 10, 3);
+  sgo.fillStyle(0xaa2222);
+  sgo.fillRect(7, 2, 10, 1); // bandana edge
+  // Dark hair peeking out
+  sgo.fillStyle(0x332211);
+  sgo.fillRect(7, 2, 1, 3);
+  sgo.fillRect(16, 2, 1, 3);
+  // Wide face — ruddy complexion
+  sgo.fillStyle(0xddaa88);
+  sgo.fillRect(7, 3, 10, 6);
+  // Thick eyebrows
+  sgo.fillStyle(0x332211);
+  sgo.fillRect(9, 4, 3, 1);
+  sgo.fillRect(13, 4, 3, 1);
+  // Eyes — small, focused
+  sgo.fillStyle(0x000000);
+  sgo.fillRect(10, 5, 1, 1);
+  sgo.fillRect(14, 5, 1, 1);
+  // Big nose
+  sgo.fillStyle(0xcc9977);
+  sgo.fillRect(11, 6, 2, 2);
+  // Mouth
+  sgo.fillStyle(0xbb8866);
+  sgo.fillRect(10, 8, 4, 1);
+  // Leather apron over bare chest — wide/stocky build
+  sgo.fillStyle(0xddaa77); // bare skin (muscular arms visible)
+  sgo.fillRect(4, 9, 16, 7);
+  sgo.fillStyle(0x775533); // leather apron
+  sgo.fillRect(7, 9, 10, 8);
+  sgo.fillStyle(0x664422);
+  sgo.fillRect(7, 9, 10, 1); // apron strap
+  sgo.fillStyle(0x886644);
+  sgo.fillRect(11, 10, 2, 7); // center seam
+  // Apron straps
+  sgo.fillStyle(0x664422);
+  sgo.fillRect(9, 9, 1, 1); // strap L
+  sgo.fillRect(14, 9, 1, 1); // strap R
+  // Bare muscular arms (skin tone)
+  sgo.fillStyle(0xddaa77);
+  sgo.fillRect(2, 10, 3, 5);
+  sgo.fillRect(19, 10, 3, 5);
+  // Arm muscle highlights
+  sgo.fillStyle(0xeebb88);
+  sgo.fillRect(3, 11, 1, 2);
+  sgo.fillRect(20, 11, 1, 2);
+  // Hands — big
+  sgo.fillStyle(0xddaa77);
+  sgo.fillRect(2, 15, 3, 1);
+  sgo.fillRect(19, 15, 3, 1);
+  // Hammer in right hand
+  sgo.fillStyle(0x888888);
+  sgo.fillRect(20, 12, 3, 2); // hammer head
+  sgo.fillStyle(0x665544);
+  sgo.fillRect(21, 14, 1, 3); // hammer handle
+  // Belt
+  sgo.fillStyle(0x554422);
+  sgo.fillRect(6, 17, 12, 1);
+  sgo.fillStyle(0xccaa33);
+  sgo.fillRect(11, 17, 2, 1);
+  // Brown trousers — wide/stocky
+  sgo.fillStyle(0x665544);
+  sgo.fillRect(7, 18, 5, 3);
+  sgo.fillRect(12, 18, 5, 3);
+  // Heavy boots
+  sgo.fillStyle(0x443322);
+  sgo.fillRect(7, 21, 5, 2);
+  sgo.fillRect(12, 21, 5, 2);
+  ggo.generateTexture('npc-gordo', TL * SPRITE_SCALE, TL * SPRITE_SCALE);
+  ggo.destroy();
+
+  // ── Luna the Star Reader (npc-luna) — mystic woman with star accessories ──
+  const glu = scene.add.graphics().setVisible(false);
+  const slu = new ScaledGraphics(glu, SPRITE_SCALE);
+  // Long dark hair with star/moon ornaments
+  slu.fillStyle(0x221133);
+  slu.fillRect(7, 0, 10, 5);
+  slu.fillStyle(0x1a0d2e);
+  slu.fillRect(7, 0, 10, 1);
+  slu.fillStyle(0x221133);
+  slu.fillRect(6, 1, 1, 10); // hair L flowing
+  slu.fillRect(17, 1, 1, 10); // hair R flowing
+  slu.fillRect(5, 7, 1, 5); // extra flowing L
+  slu.fillRect(18, 7, 1, 5); // extra flowing R
+  // Moon ornament in hair
+  slu.fillStyle(0xffffcc);
+  slu.fillRect(14, 1, 2, 2); // crescent moon
+  slu.fillStyle(0x221133);
+  slu.fillRect(15, 1, 1, 1); // crescent cutout
+  // Star ornament in hair
+  slu.fillStyle(0xffdd44);
+  slu.fillRect(8, 0, 1, 1); // small star
+  // Face — pale, serene
+  slu.fillStyle(0xf0ddc8);
+  slu.fillRect(7, 3, 10, 5);
+  // Calm eyes — deep blue
+  slu.fillStyle(0x3344aa);
+  slu.fillRect(9, 4, 2, 2);
+  slu.fillRect(13, 4, 2, 2);
+  slu.fillStyle(0x000000);
+  slu.fillRect(10, 4, 1, 1); // pupil L
+  slu.fillRect(14, 4, 1, 1); // pupil R
+  // Serene mouth
+  slu.fillStyle(0xddaabb);
+  slu.fillRect(11, 7, 2, 1);
+  // Flowing robes — deep blue/purple with star pattern
+  slu.fillStyle(0x1a1a55);
+  slu.fillRect(6, 8, 12, 9);
+  slu.fillStyle(0x2a2a77);
+  slu.fillRect(6, 8, 12, 1); // collar
+  // Star pattern on robes
+  slu.fillStyle(0xffdd44);
+  slu.fillRect(8, 11, 1, 1);
+  slu.fillRect(15, 13, 1, 1);
+  slu.fillRect(10, 15, 1, 1);
+  slu.fillRect(14, 10, 1, 1);
+  slu.fillStyle(0xaabbff);
+  slu.fillRect(7, 14, 1, 1);
+  slu.fillRect(16, 11, 1, 1);
+  slu.fillRect(12, 12, 1, 1);
+  // Arms in flowing sleeves
+  slu.fillStyle(0x1a1a55);
+  slu.fillRect(4, 9, 2, 5);
+  slu.fillRect(18, 9, 2, 5);
+  slu.fillStyle(0x2a2a77);
+  slu.fillRect(3, 12, 2, 3); // wide sleeve ends L
+  slu.fillRect(19, 12, 2, 3); // wide sleeve ends R
+  // Hands
+  slu.fillStyle(0xf0ddc8);
+  slu.fillRect(4, 14, 1, 1);
+  slu.fillRect(19, 14, 1, 1);
+  // Crystal ball in left hand
+  slu.fillStyle(0x88aaff);
+  slu.fillRect(1, 12, 3, 3);
+  slu.fillStyle(0xaaccff);
+  slu.fillRect(2, 13, 1, 1); // glow center
+  // Robe hem — flowing A-line
+  slu.fillStyle(0x151544);
+  slu.fillRect(5, 17, 14, 3);
+  slu.fillStyle(0x2a2a77);
+  slu.fillRect(5, 19, 14, 1); // hem highlight
+  // Shoes
+  slu.fillStyle(0x221133);
+  slu.fillRect(8, 20, 3, 3);
+  slu.fillRect(13, 20, 3, 3);
+  glu.generateTexture('npc-luna', TL * SPRITE_SCALE, TL * SPRITE_SCALE);
+  glu.destroy();
+
+  // ── Veteran/Knight NPC (npc-knight) — armored warrior ──
+  const gkn = scene.add.graphics().setVisible(false);
+  const skn = new ScaledGraphics(gkn, SPRITE_SCALE);
+  // Helm — steel with visor
+  skn.fillStyle(0x888888);
+  skn.fillRect(7, 0, 10, 4);
+  skn.fillStyle(0x999999);
+  skn.fillRect(8, 0, 8, 2);
+  skn.fillStyle(0x777777);
+  skn.fillRect(7, 3, 10, 1); // visor slit
+  skn.fillStyle(0x000000);
+  skn.fillRect(9, 3, 6, 1); // visor opening
+  // Face visible through visor
+  skn.fillStyle(0xe0c090);
+  skn.fillRect(9, 4, 6, 4);
+  // Eyes
+  skn.fillStyle(0x000000);
+  skn.fillRect(10, 5, 1, 1);
+  skn.fillRect(13, 5, 1, 1);
+  // Mouth
+  skn.fillStyle(0xd4a070);
+  skn.fillRect(11, 7, 2, 1);
+  // Plate armor — steel body
+  skn.fillStyle(0x888888);
+  skn.fillRect(6, 8, 12, 8);
+  skn.fillStyle(0x999999);
+  skn.fillRect(6, 8, 12, 1); // gorget
+  skn.fillStyle(0xaaaaaa);
+  skn.fillRect(10, 9, 4, 4); // chest plate highlight
+  // Cross emblem on chest
+  skn.fillStyle(0xcc3333);
+  skn.fillRect(11, 10, 2, 3);
+  skn.fillRect(10, 11, 4, 1);
+  // Armored shoulders
+  skn.fillStyle(0x777777);
+  skn.fillRect(4, 9, 2, 3); // pauldron L
+  skn.fillRect(18, 9, 2, 3); // pauldron R
+  skn.fillStyle(0x999999);
+  skn.fillRect(4, 9, 2, 1);
+  skn.fillRect(18, 9, 2, 1);
+  // Arms
+  skn.fillStyle(0x888888);
+  skn.fillRect(4, 12, 2, 4);
+  skn.fillRect(18, 12, 2, 4);
+  // Gauntlets
+  skn.fillStyle(0x777777);
+  skn.fillRect(3, 15, 3, 1);
+  skn.fillRect(18, 15, 3, 1);
+  // Belt
+  skn.fillStyle(0x664422);
+  skn.fillRect(6, 16, 12, 1);
+  skn.fillStyle(0xccaa33);
+  skn.fillRect(11, 16, 2, 1);
+  // Leg armor
+  skn.fillStyle(0x777777);
+  skn.fillRect(7, 17, 5, 4);
+  skn.fillRect(12, 17, 5, 4);
+  // Armored boots
+  skn.fillStyle(0x666666);
+  skn.fillRect(7, 21, 5, 2);
+  skn.fillRect(12, 21, 5, 2);
+  gkn.generateTexture('npc-knight', TL * SPRITE_SCALE, TL * SPRITE_SCALE);
+  gkn.destroy();
+
+  // ── Female Guard NPC (npc-guard-f) — light armor, spear, ponytail ──
+  const ggf = scene.add.graphics().setVisible(false);
+  const sgf = new ScaledGraphics(ggf, SPRITE_SCALE);
+  // Hair — brown ponytail
+  sgf.fillStyle(0x6a4422);
+  sgf.fillRect(8, 0, 8, 3);
+  sgf.fillRect(7, 1, 2, 6); // left side hair
+  sgf.fillRect(15, 1, 2, 4);
+  sgf.fillRect(16, 4, 2, 5); // ponytail flowing right
+  sgf.fillStyle(0x7a5533);
+  sgf.fillRect(9, 0, 6, 2);
+  // Face
+  sgf.fillStyle(0xe8c898);
+  sgf.fillRect(9, 3, 6, 5);
+  // Eyes
+  sgf.fillStyle(0x334466);
+  sgf.fillRect(10, 4, 1, 1);
+  sgf.fillRect(13, 4, 1, 1);
+  // Mouth
+  sgf.fillStyle(0xd4a080);
+  sgf.fillRect(11, 6, 2, 1);
+  // Leather armor body — dark brown with metal studs
+  sgf.fillStyle(0x5a4430);
+  sgf.fillRect(7, 8, 10, 8);
+  // Metal chest plate (lighter)
+  sgf.fillStyle(0x888888);
+  sgf.fillRect(9, 9, 6, 5);
+  sgf.fillStyle(0x999999);
+  sgf.fillRect(10, 9, 4, 1);
+  // Shield emblem — small crest
+  sgf.fillStyle(0x3366aa);
+  sgf.fillRect(10, 11, 4, 2);
+  sgf.fillStyle(0xccaa33);
+  sgf.fillRect(11, 11, 2, 1);
+  // Shoulder guards
+  sgf.fillStyle(0x777777);
+  sgf.fillRect(5, 9, 2, 2);
+  sgf.fillRect(17, 9, 2, 2);
+  // Arms — leather
+  sgf.fillStyle(0x5a4430);
+  sgf.fillRect(5, 11, 2, 5);
+  sgf.fillRect(17, 11, 2, 5);
+  // Gloves
+  sgf.fillStyle(0x6a5540);
+  sgf.fillRect(4, 15, 2, 1);
+  sgf.fillRect(18, 15, 2, 1);
+  // Spear in right hand
+  sgf.fillStyle(0x8a7a5a);
+  sgf.fillRect(19, 4, 1, 14); // shaft
+  sgf.fillStyle(0xaaaaaa);
+  sgf.fillRect(19, 2, 1, 3); // spearhead
+  sgf.fillStyle(0xcccccc);
+  sgf.fillRect(19, 2, 1, 1);
+  // Belt
+  sgf.fillStyle(0x664422);
+  sgf.fillRect(7, 16, 10, 1);
+  sgf.fillStyle(0xccaa33);
+  sgf.fillRect(11, 16, 2, 1);
+  // Legs — dark pants
+  sgf.fillStyle(0x4a3a28);
+  sgf.fillRect(8, 17, 4, 4);
+  sgf.fillRect(12, 17, 4, 4);
+  // Boots
+  sgf.fillStyle(0x554430);
+  sgf.fillRect(8, 21, 4, 2);
+  sgf.fillRect(12, 21, 4, 2);
+  ggf.generateTexture('npc-guard-f', TL * SPRITE_SCALE, TL * SPRITE_SCALE);
+  ggf.destroy();
+
+  // ── Archaeologist NPC (npc-archaeologist) — explorer with hat ──
+  const gar = scene.add.graphics().setVisible(false);
+  const sar = new ScaledGraphics(gar, SPRITE_SCALE);
+  // Wide-brim explorer hat
+  sar.fillStyle(0x997744);
+  sar.fillRect(5, 0, 14, 3);
+  sar.fillStyle(0xaa8855);
+  sar.fillRect(7, 0, 10, 2);
+  sar.fillStyle(0x886633);
+  sar.fillRect(5, 2, 14, 1); // brim shadow
+  // Hair
+  sar.fillStyle(0x884433);
+  sar.fillRect(7, 3, 1, 4);
+  sar.fillRect(16, 3, 1, 4);
+  // Face
+  sar.fillStyle(0xe8c898);
+  sar.fillRect(8, 3, 8, 5);
+  // Eyes
+  sar.fillStyle(0x000000);
+  sar.fillRect(10, 4, 1, 2);
+  sar.fillRect(13, 4, 1, 2);
+  // Rosy cheeks
+  sar.fillStyle(0xeebb99);
+  sar.fillRect(9, 6, 1, 1);
+  sar.fillRect(14, 6, 1, 1);
+  // Mouth
+  sar.fillStyle(0xd4a070);
+  sar.fillRect(11, 7, 2, 1);
+  // Khaki jacket
+  sar.fillStyle(0xccbb88);
+  sar.fillRect(7, 8, 10, 7);
+  sar.fillStyle(0xddcc99);
+  sar.fillRect(7, 8, 10, 1); // collar
+  // Pockets
+  sar.fillStyle(0xbbaa77);
+  sar.fillRect(8, 11, 3, 2);
+  sar.fillRect(13, 11, 3, 2);
+  // Arms
+  sar.fillStyle(0xccbb88);
+  sar.fillRect(5, 9, 2, 4);
+  sar.fillRect(17, 9, 2, 4);
+  sar.fillStyle(0xe8c898);
+  sar.fillRect(5, 13, 2, 1);
+  sar.fillRect(17, 13, 2, 1);
+  // Belt with tools
+  sar.fillStyle(0x664422);
+  sar.fillRect(7, 15, 10, 1);
+  sar.fillStyle(0xccaa33);
+  sar.fillRect(14, 15, 2, 1); // tool pouch
+  // Brown trousers
+  sar.fillStyle(0x887755);
+  sar.fillRect(8, 16, 4, 4);
+  sar.fillRect(12, 16, 4, 4);
+  // Boots
+  sar.fillStyle(0x665544);
+  sar.fillRect(8, 20, 4, 3);
+  sar.fillRect(12, 20, 4, 3);
+  gar.generateTexture('npc-archaeologist', TL * SPRITE_SCALE, TL * SPRITE_SCALE);
+  gar.destroy();
 }

@@ -79,10 +79,10 @@ export const enStrings: Record<string, string> = {
   'ability.rageActivate': '{monster} is enraged! Its attacks grow stronger!',
 
   // Quiz
-  'quiz.correct': 'Correct!',
-  'quiz.incorrect': 'Wrong...',
-  'quiz.answerToAttack': 'Answer to attack!',
-  'quiz.answerToDefend': 'Answer to dodge!',
+  'quiz.correct': 'Correct! Knowledge restored!',
+  'quiz.incorrect': 'Wrong... The knowledge fades...',
+  'quiz.answerToAttack': 'A fragment of lost knowledge appears! Answer to attack!',
+  'quiz.answerToDefend': 'A fragment of lost knowledge appears! Answer to dodge!',
 
   // Menu
   'menu.status': 'Status',
@@ -101,6 +101,17 @@ export const enStrings: Record<string, string> = {
   'menu.next': 'Next',
   'menu.gold': 'Gold',
   'menu.accuracy': 'Accuracy',
+  'menu.quests': 'Quests',
+  'menu.activeQuests': 'Active Quests',
+  'menu.completedQuests': 'Completed',
+  'menu.noQuests': 'No active quests',
+  'quest.newQuest': 'New Quest: {title}',
+  'quest.complete': 'Quest Complete: {title}',
+  'quest.rewardSummary': 'Rewards: {rewards}',
+  'quest.objectivesComplete': 'Quest objectives complete!',
+  'quest.accept': 'Accept',
+  'quest.decline': 'Not now',
+  'quest.offerTitle': 'Quest Available',
   'equip.slot.weapon': 'Weapon',
   'equip.slot.armor': 'Armor',
   'equip.slot.shield': 'Shield',
@@ -133,14 +144,17 @@ export const enStrings: Record<string, string> = {
   'shop.bought': 'Bought {item}!',
   'shop.sold': 'Sold {item}!',
   'shop.cantAfford': 'Not enough Gold!',
+  'shop.alreadyOwned': 'You already have this equipment!',
   'shop.inventoryFull': 'Inventory is full!',
   'shop.cantSell': 'This item cannot be sold!',
   'shop.done': 'Done',
 
-  // ── Intro Dialog (3 messages) ────────────────────────────────────
+  // ── Intro Dialog (5 messages) ────────────────────────────────────
   'intro.elder1': 'Welcome, young hero. I am the Elder of Greenhollow Village. Dark times are upon us...',
-  'intro.elder2': 'The Demon King Malachar shattered the Crystal of Math Knowledge into 5 shards and scattered them! Darkness spreads across Eldravia. You must reclaim the shards!',
-  'intro.elder3': 'Head east to the Misty Grotto first. Defeat the guardian there to open the way north to the Crystal Cave. Buy supplies at the shop before you leave!',
+  'intro.elder2': 'The Demon King Malachar has stolen the world\'s knowledge! Books are blank, scholars have forgotten their teachings. Darkness spreads across Eldravia.',
+  'intro.elder3': 'But YOU carry the Crystal of Wisdom — it lets you still learn! Answer questions to restore lost knowledge and grow stronger!',
+  'intro.elder4': 'You must travel across 4 lands and defeat Malachar\'s guardians. Each battle restores a fragment of lost knowledge to the world!',
+  'intro.elder5': 'Head east to the Darkfang Grotto first. Buy supplies at the shop before you leave. The fate of all knowledge rests with you!',
 
   // ── NPCs / Story ──────────────────────────────────────────────────
   'story.intro1': 'Long ago, the land of Eldravia was protected by the Crystal of Math Knowledge.',
@@ -148,7 +162,7 @@ export const enStrings: Record<string, string> = {
   'story.intro3': 'Now, a young hero must set out to reclaim the crystal shards and restore the light!',
 
   // Greenhollow (Act 1)
-  'npc.elder.greeting': 'Be safe, hero. Head east toward the Misty Grotto. Defeat its guardian to prove your worth and open the path to the Crystal Cave!',
+  'npc.elder.greeting': 'Be safe, hero. Head east toward the Darkfang Grotto. Defeat its guardian to prove your worth and open the path to the Crystal Cave!',
   'npc.villager1': 'Monsters appeared everywhere! Be careful out there!',
   'npc.villager2': 'Buy herbs at the shop before you go!',
 
@@ -159,19 +173,42 @@ export const enStrings: Record<string, string> = {
   // Port Sapphire (Act 1)
   'npc.sailor': 'I hear a dragon lives in the caves to the north, sealed behind a dark barrier. Scary stuff!',
   'npc.fisherman': 'I lost my best rod in the old cellar south of the village. Something big moved in down there... a giant crab, maybe?',
-  'npc.wisewoman': 'The Misty Grotto lies to the east. Defeat the Giant Toad there to unseal the Crystal Cave to the north — that\'s where the first crystal shard awaits!',
+  'npc.wisewoman': 'The Darkfang Grotto lies to the west. Defeat the Giant Toad there to unseal the Crystal Cave to the east — that\'s where the first crystal shard awaits!',
 
-  // Ironkeep (Act 2)
-  'npc.soldier': 'Far to the east lies the Frozen Lake. An Ice Wyrm guards the legendary Frostbrand sword there. That weapon will serve you well on the road ahead!',
-  'npc.blacksmith': 'A dark barrier seals the Shadow Cave to the north. Head west to the Storm Nest — a Storm Harpy there guards a crystal shard that can break the seal!',
+  // Ironkeep (Act 2 — south zone)
+  'npc.soldier': 'Fierce winds howl through the mountain pass to the north. No one can get through! Maybe if someone stopped whatever is causing those storms...',
+  'npc.blacksmith': 'The Iron Mine is southwest of town. And that Storm Nest to the east? The harpy there controls the winds blocking the mountain pass.',
+
+  // Frostwatch (Act 2 — north zone, mountain village)
+  'npc.frostElder': 'The frozen lake lies just east of here. Be careful — the ice can be treacherous. The haunted forest to the southeast is thick and dark.',
+  'npc.frostElder.name': 'Frost Elder',
+  'npc.frostGuard': 'The frozen lake to the west is treacherous. Watch your step on the ice — once you start sliding, you can\'t stop!',
+  'npc.frostGuard.name': 'Guard',
+  'npc.mountaineer': 'Enter the haunted forest from the west side and find your way through. Ravenhollow awaits on the other side, and beyond it, the Shadow Cave.',
+  'npc.mountaineer.name': 'Mountaineer',
+  'npc.frostVillager': 'The Haunted Forest lies to the north. They say a spectral stag roams there at night...',
+  'npc.frostVillager.name': 'Villager',
+
+  // Ravenhollow (Act 2 — haunted village, east of haunted forest)
+  'npc.hauntedElder': 'Welcome to Ravenhollow... We live in the shadow of the haunted forest. The Shadow Cave lies just north — only the brave dare enter.',
+  'npc.hauntedElder.name': 'Elder Thorne',
+  'npc.hauntedGuard': 'Dark creatures roam the forest at night. Stay close to the village if you value your safety.',
+  'npc.hauntedGuard.name': 'Guard',
+  'npc.hauntedVillager': 'The haunted forest stretches to the west — twisted trees and fell creatures. But coming out this side means you made it through!',
+  'npc.hauntedVillager.name': 'Villager',
 
   // Oasis Haven (Act 3)
   'npc.oasisElder': 'The Desert Tomb to the east holds an ancient guardian. Defeat it, and the way to the volcanic region will open!',
-  'npc.refugee': 'The Bandit Lord\'s hideout is hidden far to the west of here. No roads lead to it... but he carries a powerful weapon if you can find him!',
+  'npc.refugee': 'The Bandit Lord\'s hideout is rumored to be hidden far to the east, beyond the canyon walls. No roads lead there...',
 
   // Ruins Camp (Act 3/4)
-  'npc.archaeologist': 'The lava fields are dangerous. Be very careful!',
-  'npc.explorer': 'The Volcanic Forge is west. The Flame Titan guards the way to the demon realm!',
+  'npc.archaeologist.greeting': 'These ruins are full of secrets... I\'ve been excavating here for months. The Scorched Ruins to the north seem promising.',
+  'npc.archaeologist.questOffer': 'I need someone brave enough to explore the Scorched Ruins with me. Strange energy readings are coming from deep inside — it could be an ancient relic! Will you investigate?',
+  'npc.archaeologist.questReminder': 'The ancient relic awaits in the Scorched Ruins... please hurry back!',
+  'npc.archaeologist.questComplete': 'Incredible! This is beyond anything I\'ve ever found. Take this as thanks — you\'ve made history today.',
+  'npc.archaeologist.postQuest': 'The relic you found has rewritten everything we knew about this civilization. You have my eternal gratitude.',
+  'npc.explorer': 'Follow the highland corridor west all the way to reach the Volcanic Forge. The Flame Titan guards passage to the demon realm!',
+  'npc.mercenary': 'There\'s a Bandit Lord somewhere far to the east — deep in the desert, no road leads there. People searched everywhere in that cave but couldn\'t find him. Must be a hidden room. The place is riddled with traps too... watch every step.',
 
   // Ember\'s Rest (Act 4)
   'npc.forgemaster': 'The magma tunnels beneath us lead to the Volcanic Forge. But first, you must defeat the guardian of the Desert Tomb!',
@@ -191,6 +228,37 @@ export const enStrings: Record<string, string> = {
   'npc.templeScholar': 'This ancient temple holds a sword of legend — Excalibur. Its guardian will not yield easily.',
   'npc.shadowWatcher': 'The void between worlds holds the Aegis of Dawn. Be wary of its celestial guardian.',
 
+  // ── NPC Display Names (for dialogue speaker labels) ──────────────────
+  'npc.sage.name': 'Professor Sage',
+  'npc.kiki.name': 'Kiki',
+  'npc.drake.name': 'Captain Drake',
+  'npc.gordo.name': 'Gordo',
+  'npc.luna.name': 'Luna',
+  'npc.elder.name': 'Elder',
+  'npc.villager.name': 'Villager',
+  'npc.miller.name': 'Miller',
+  'npc.herbalist.name': 'Herbalist',
+  'npc.sailor.name': 'Sailor',
+  'npc.fisherman.name': 'Fisherman',
+  'npc.wisewoman.name': 'Wise Woman',
+  'npc.soldier.name': 'Soldier',
+  'npc.blacksmith.name': 'Blacksmith',
+  'npc.refugee.name': 'Refugee',
+  'npc.archaeologist.name': 'Archaeologist',
+  'npc.explorer.name': 'Explorer',
+  'npc.mercenary.name': 'Mercenary',
+  'npc.forgemaster.name': 'Forgemaster',
+  'npc.lavaMiner.name': 'Lava Miner',
+  'npc.veteran.name': 'Veteran',
+  'npc.priestess.name': 'Priestess',
+  'npc.grizzledKnight.name': 'Knight',
+  'npc.prophetess.name': 'Prophetess',
+  'npc.healer.name': 'Healer',
+  'npc.shopkeeper.name': 'Shopkeeper',
+  'npc.skyKeeper.name': 'Sky Keeper',
+  'npc.frostSage.name': 'Frost Sage',
+  'npc.templeScholar.name': 'Temple Scholar',
+
   'npc.shopkeeper': 'Welcome to my shop! Take a look around.',
   'npc.healer': 'Welcome to the clinic! I can heal your wounds.',
   'npc.healer.fullHp': 'You look perfectly healthy! No healing needed.',
@@ -208,16 +276,19 @@ export const enStrings: Record<string, string> = {
   'treasure.empty': 'The chest is empty.',
   'treasure.item': 'Got {item}!',
   'treasure.gold': 'Got {gold} G!',
+  'treasure.mimic': 'The chest was a Mimic!',
+  'treasure.mimicReward': 'The defeated Mimic dropped its hoard!',
+  'treasure.foundItem': 'You found {item}!',
 
   // ── Dungeon story ─────────────────────────────────────────────────
-  // Misty Grotto
-  'dungeon.mistyGrotto.enter': 'Thick fog fills the grotto entrance... Something lurks within.',
-  'dungeon.mistyGrotto.boss': 'The Giant Toad leaps out from the mist!',
-  'dungeon.mistyGrotto.boss.dialog1': 'The fog grows thicker... The ground trembles with heavy footsteps.',
-  'dungeon.mistyGrotto.boss.dialog2': 'A massive shadow looms in the mist!',
+  // Darkfang Grotto
+  'dungeon.mistyGrotto.enter': 'Pitch darkness swallows the grotto entrance... Something lurks in the shadows.',
+  'dungeon.mistyGrotto.boss': 'The Giant Toad leaps out from the darkness!',
+  'dungeon.mistyGrotto.boss.dialog1': 'The shadows grow deeper... The ground trembles with heavy footsteps.',
+  'dungeon.mistyGrotto.boss.dialog2': 'A massive shadow shifts in the darkness!',
   'dungeon.mistyGrotto.boss.dialog3': 'The Giant Toad leaps out with a thunderous croak! Prepare for battle!',
-  'dungeon.mistyGrotto.boss.defeat': 'The Giant Toad shrinks back into the mist... The fog begins to clear.',
-  'dungeon.mistyGrotto.victory': 'The fog lifts as the Giant Toad falls! The path ahead is clear.',
+  'dungeon.mistyGrotto.boss.defeat': 'The Giant Toad shrinks back into the shadows... Light returns to the grotto.',
+  'dungeon.mistyGrotto.victory': 'Light floods the grotto as the Giant Toad falls! The path ahead is clear.',
 
   // Sunken Cellar
   'dungeon.sunkenCellar.enter': 'Seawater drips from the crumbling walls... The air smells of salt and rot.',
@@ -235,7 +306,7 @@ export const enStrings: Record<string, string> = {
   'dungeon.crystalCave.boss.dialog3': 'The Sea Serpent rises from the deep! Prepare for battle!',
   'dungeon.crystalCave.boss.defeat': 'The Sea Serpent dissolves into sparkling light... The water grows calm.',
   'dungeon.crystalCave.victory': 'You found a Crystal Shard! Its warm light fills you with strength.',
-  'dungeon.crystalCave.locked': 'A mysterious force blocks the cave entrance... Perhaps a crystal shard from the Misty Grotto would open the way.',
+  'dungeon.crystalCave.locked': 'A mysterious force blocks the cave entrance... Perhaps a crystal shard from the Darkfang Grotto would open the way.',
 
   // Storm Nest (prerequisite for Shadow Cave)
   'dungeon.stormNest.enter': 'Thunder rumbles above... the air crackles with static as you climb into the nest.',
@@ -269,7 +340,7 @@ export const enStrings: Record<string, string> = {
   'dungeon.desertTomb.boss.dialog2': 'A colossal figure of stone and sand assembles itself from the ruins!',
   'dungeon.desertTomb.boss.dialog3': 'The Sand Golem raises its fists with a thunderous roar! Prepare for battle!',
   'dungeon.desertTomb.boss.defeat': 'The Sand Golem crumbles into dust... The ancient tomb grows still.',
-  'dungeon.desertTomb.victory': 'A Crystal Shard emerges from the rubble! The seal on the volcanic passage shatters — the way south is now open.',
+  'dungeon.desertTomb.victory': 'A Crystal Shard emerges from the rubble! The seal on the volcanic passage shatters — the way west is now open.',
 
   // Bandit Hideout
   'dungeon.banditHideout.enter': 'The stench of stolen goods fills the cave... Torch light flickers ahead.',
@@ -278,6 +349,10 @@ export const enStrings: Record<string, string> = {
   'dungeon.banditHideout.boss.dialog3': 'The Bandit Lord snarls, "You dare challenge me in MY hideout?!" Prepare for battle!',
   'dungeon.banditHideout.boss.defeat': 'The Bandit Lord drops his weapon... "I yield... Take whatever you want..."',
   'dungeon.banditHideout.victory': 'The Bandit Lord dropped the Bandit\'s Dagger!',
+  'dungeon.banditHideout.spikeTrap': 'Pressure trap! Spikes shoot from the ground!',
+  'dungeon.banditHideout.tripwire': 'SNAP — a tripwire! Poison gas floods the corridor!',
+  'dungeon.banditHideout.tripwireCut': 'You carefully cut the tripwire. The trap is disarmed.',
+  'dungeon.banditHideout.poisoned': 'The poison burns through your veins...',
 
   // Magma Tunnels
   'dungeon.magmaTunnels.enter': 'The heat is unbearable... Rivers of lava flow through narrow channels.',
@@ -338,6 +413,8 @@ export const enStrings: Record<string, string> = {
   'monster.skeleton': 'Skeleton',
   'monster.wraith': 'Wraith',
   'monster.fireElemental': 'Fire Elemental',
+  'monster.mimic': 'Mimic',
+  'monster.shadowWisp': 'Shadow Wisp',
   'monster.lavaGolem': 'Lava Golem',
   'monster.lich': 'Lich',
   'monster.chimera': 'Chimera',
@@ -371,6 +448,17 @@ export const enStrings: Record<string, string> = {
   'monster.darkKnight': 'Dark Knight',
   'monster.stormSentinel': 'Storm Sentinel',
   'monster.frostMonarch': 'Frost Monarch',
+  // V4 new dungeon bosses
+  'monster.mosswarden': 'Mosswarden',
+  'monster.coralTitan': 'Coral Titan',
+  'monster.oreColossus': 'Ore Colossus',
+  'monster.phantomStag': 'Phantom Stag',
+  'monster.sandSerpentQueen': 'Sand Serpent Queen',
+  'monster.ashenGuardian': 'Ashen Guardian',
+  'monster.magmaBeetleKing': 'Magma Beetle King',
+  'monster.crystalHydra': 'Crystal Hydra',
+  'monster.warGeneralMalachar': 'War General Malachar',
+  'monster.nullDevourer': 'Null Devourer',
 
   // ── Items ─────────────────────────────────────────────────────────
   'item.herb': 'Herb',
@@ -385,6 +473,10 @@ export const enStrings: Record<string, string> = {
   'item.escapeRope.desc': 'Escape from a dungeon.',
   'item.smokeBomb': 'Smoke Bomb',
   'item.smokeBomb.desc': 'Flee from battle.',
+  'item.escapeCrystal': 'Escape Crystal',
+  'item.escapeCrystal.desc': 'Teleports you to the dungeon entrance. Shatters after use.',
+  'item.escapeCrystal.used': 'The Escape Crystal glows brightly... and shatters!',
+  'item.escapeCrystal.notInDungeon': 'The crystal is dim. It only works inside dungeons.',
   'item.used': 'Used {name}!',
   'item.healed': 'HP restored by {value}!',
   'item.cantUseHere': "Can't use that here.",
@@ -495,6 +587,8 @@ export const enStrings: Record<string, string> = {
   'dungeon.stormreachSpire.boss.dialog3': 'Storm Sentinel: Then feel the fury of the tempest!',
   'dungeon.stormreachSpire.boss.defeat': 'The Storm Sentinel fades into calm winds...',
   'dungeon.stormreachSpire.victory': 'The Stormreach Spire falls silent. You claimed the Gale Shield!',
+  'dungeon.stormreachSpire.windGust': 'A powerful gust of wind sweeps through!',
+  'dungeon.stormreachSpire.plaque': 'The wind bows to no one... time your steps wisely.',
 
   // Frostfall Cavern
   'dungeon.frostfallCavern.enter': 'The Frostfall Cavern glitters with ice crystals!',
@@ -511,6 +605,12 @@ export const enStrings: Record<string, string> = {
   'dungeon.sunkenTempleDungeon.boss.dialog3': 'Sword Wraith: Prove your worth in combat!',
   'dungeon.sunkenTempleDungeon.boss.defeat': 'The Sword Wraith bows and fades away...',
   'dungeon.sunkenTempleDungeon.victory': 'The temple seals open. Excalibur shines before you!',
+  'dungeon.sunkenTempleDungeon.plaque': 'Only the light of the ancient relic can pierce the wraith\'s veil...',
+  'dungeon.sunkenTempleDungeon.hunterSpawn': 'A dark presence stirs in the temple...',
+  'dungeon.sunkenTempleDungeon.hunterChase': 'The Sword Wraith has spotted you!',
+  'dungeon.sunkenTempleDungeon.amuletFound': 'The Holy Amulet glows with ancient power...',
+  'dungeon.sunkenTempleDungeon.damageReflect': 'The wraith\'s veil reflects your attack!',
+  'dungeon.sunkenTempleDungeon.exitUnsealed': 'The seal on the exit crumbles...',
 
   // Twilight Dungeon
   'dungeon.twilightDungeon.enter': 'The boundary between worlds blurs as you step into twilight!',
@@ -519,6 +619,183 @@ export const enStrings: Record<string, string> = {
   'dungeon.twilightDungeon.boss.dialog3': 'Celestial Guardian: Face the judgment of the stars!',
   'dungeon.twilightDungeon.boss.defeat': 'The Celestial Guardian smiles and ascends into light...',
   'dungeon.twilightDungeon.victory': 'Dawn breaks through the twilight. The Aegis of Dawn is yours!',
+  'dungeon.twilightDungeon.portal': 'You stepped through a shadow portal...',
+  'dungeon.twilightDungeon.plaque': 'The shadows hide doorways... step carefully, for not all paths lead forward.',
+
+  // ── Recurring NPC Dialogue ──────────────────────────────────────────
+
+  // Professor Sage (Greenhollow) — wise, grandfatherly, slightly absent-minded
+  'npc.sage.greeting': 'Well hello there, young one! I am Professor Sage, scholar of the ancient arts. The Demon King\'s curse has stolen the world\'s knowledge, but I sense great potential in you.',
+  'npc.sage.questOffer': 'Oh dear, I\'m in quite a bind! One of my most important research books has gone missing — a leather-bound tome with gold lettering. I believe the creatures in the Whispering Woods Cave took it when they raided my study last week. Without that book, I can\'t continue my research into breaking the Demon King\'s curse. Would you venture into the cave and bring it back to me? You\'ll know it when you see it!',
+  'npc.sage.questComplete': 'My book! Oh, splendid! I was afraid I\'d never see it again. You have the heart of a true scholar, my friend. Here, take this — you\'ve earned it!',
+  'npc.sage.questReminder': 'Have you found my book in the Whispering Woods Cave yet? I can\'t continue my research without it!',
+  'npc.sage.postQuest': 'Hmm, now where was I... Ah yes! The Crystal Cave to the east connects to distant lands. Do be careful — and pack a warm cloak!',
+
+  // Kiki (Millbrook / Haven\'s Edge) — energetic, competitive, playful
+  'npc.kiki.greeting': 'Hey hey! The name\'s Kiki! I\'m an adventurer too — well, I\'m TRYING to be. This whole Demon King thing is really messing up my training!',
+  'npc.kiki.questOffer': 'So you think you\'re tough, huh? Well I\'ve been trying to clear out the crabs in the basement for DAYS and they just keep coming back! There\'s at least 5 of the stubborn things down there, and they\'re ruining everyone\'s food stores. Tell you what — if you can take out all 5 of those crabs, I\'ll admit you\'re the real deal AND throw in a reward. Deal?',
+  'npc.kiki.questComplete': 'No way, you actually did it?! Okay okay, you win THIS time. Here, a deal\'s a deal — take these!',
+  'npc.kiki.questReminder': 'Those 5 crabs in the cellar aren\'t going to defeat themselves! Get down there already!',
+  'npc.kiki.postQuest': 'Don\'t get cocky! I\'m training hard. Next time I\'ll be the one doing the rescuing!',
+
+  // Captain Drake (Port Sapphire) — gruff, practical, sailor talk
+  'npc.drake.greeting': 'Ahoy! Name\'s Captain Drake. I\'ve sailed every sea on this continent. If you need passage anywhere, I\'m your man — once my ship\'s back in shape, that is.',
+  'npc.drake.questOffer': 'Here\'s the thing — a storm wrecked my ship last week and half my cargo sank into the Coastal Reef. I\'d go myself, but the reef\'s crawling with sea monsters now. I need someone brave enough to dive down there and salvage what\'s left of my supplies. That cargo is my whole livelihood, friend. Bring it back and I\'ll pay you handsomely for the trouble.',
+  'npc.drake.questComplete': 'Well I\'ll be! You actually pulled it off! The cargo\'s safe, and so is my livelihood. Here — captain\'s honor, you\'ve earned every coin.',
+  'npc.drake.questReminder': 'I need that cargo from the Coastal Reef. Don\'t forget! My livelihood depends on it.',
+  'npc.drake.postQuest': 'Word of advice, landlubber — if you sail east, keep one eye on the horizon. Bandits own those trade routes now.',
+
+  // Blacksmith Gordo (Ironkeep) — enthusiastic, proud of his craft
+  'npc.gordo.greeting': 'Welcome to my forge! I\'m Gordo, the finest blacksmith in all four lands. If you need weapons or armor, you\'ve come to the right place!',
+  'npc.gordo.questOffer': 'I\'ve got a problem, friend. I\'m running low on materials and the Iron Mine\'s been overrun with beasts — too dangerous for my apprentices to go in. If you could brave the mines and bring me back 3 chunks of Iron Ore, I\'ll forge you a Steel Sword — the finest blade in all of Ironkeep! Good ore makes a good blade, and a good blade keeps you alive. What do you say?',
+  'npc.gordo.questComplete': 'Now THAT\'S quality ore! Watch this — *clang clang clang* — there! A Steel Sword, forged just for you. My finest work yet!',
+  'npc.gordo.questReminder': 'Still need 3 Iron Ore! Head south to the Iron Mine dungeon — the beasts inside drop ore when defeated. Good ore makes a good blade, remember?',
+  'npc.gordo.postQuest': 'Swing that blade with pride! And if the mountains give you trouble, come back — Gordo\'s forge never sleeps!',
+
+  // Luna (Oasis Haven) — mysterious, poetic, speaks in metaphors
+  'npc.luna.greeting': 'I\'ve been expecting you... I am Luna, reader of the stars. The heavens have shown me many things about you and the journey ahead.',
+  'npc.luna.questOffer': 'The stars have been silent lately... and I finally understand why. An ancient star map was shattered long ago, and one of its fragments lies hidden deep within the Oasis Depths. Without that piece, I cannot read the celestial paths — and the prophecy that could guide us against the Demon King remains incomplete. The depths are treacherous, but I sense you have the strength to reach it. Will you descend into the Oasis Depths and retrieve the star map fragment for me?',
+  'npc.luna.questComplete': 'You found it... I can feel the stars singing again. The heavens are grateful, and so am I. Take this gift — the cosmos provides.',
+  'npc.luna.questReminder': 'The star map fragment awaits in the Oasis Depths... the stars will guide you if you listen.',
+  'npc.luna.postQuest': 'The night sky tells of a hero who walks between shadow and starlight. I believe that hero... is you.',
+
+  // ── Quest Key Items ──────────────────────────────────────────────
+  'item.ironOre': 'Iron Ore',
+  'item.ironOre.desc': 'Rough iron ore from the mountain mines.',
+  'item.stolenBook': 'Stolen Book',
+  'item.stolenBook.desc': 'A book of ancient knowledge stolen by cave creatures.',
+  'item.starMapFragment': 'Star Map Fragment',
+  'item.starMapFragment.desc': 'A piece of an ancient celestial map.',
+  'item.flameCloak': 'Flame Cloak',
+  'item.flameCloak.desc': 'A cloak forged from volcanic fire. Protects against extreme heat.',
+  'item.lightCrystal': 'Light Crystal',
+  'item.lightCrystal.desc': 'A crystal that shines with pure light from the depths.',
+  'equip.ancientAmulet': 'Ancient Amulet',
+  'equip.ancientAmulet.desc': 'An amulet from a forgotten age. DEF +10.',
+
+  // ── Quest Titles & Descriptions ──────────────────────────────────
+
+  // Act 1
+  'quest.owlsLesson.title': 'The Mosswarden Threat',
+  'quest.owlsLesson.desc': 'A dangerous creature called the Mosswarden lurks deep in Whispering Woods Cave. Defeat it to restore safety to the forest.',
+  'quest.owlsLesson.obj1': 'Defeat the Mosswarden in Whispering Woods Cave',
+  'quest.owlsLesson.obj2': 'Report back to Professor Sage',
+
+  'quest.stolenBook.title': 'The Stolen Book',
+  'quest.stolenBook.desc': 'A book was stolen by cave creatures. Clear the cave and return it.',
+  'quest.stolenBook.obj1': 'Explore Whispering Woods Cave',
+  'quest.stolenBook.obj2': 'Return the book to Professor Sage',
+
+  'quest.drakeCargo.title': 'Drake\'s Lost Cargo',
+  'quest.drakeCargo.desc': 'Captain Drake\'s cargo was lost in the Coastal Reef.',
+  'quest.drakeCargo.obj1': 'Talk to Captain Drake',
+  'quest.drakeCargo.obj2': 'Clear the Coastal Reef',
+  'quest.drakeCargo.obj3': 'Report to Captain Drake',
+
+  'quest.kikisChallenge.title': 'Kiki\'s Challenge',
+  'quest.kikisChallenge.desc': 'Kiki challenges you to defeat monsters in the Sunken Cellar.',
+  'quest.kikisChallenge.obj1': 'Talk to Kiki',
+  'quest.kikisChallenge.obj2': 'Defeat 5 crabs',
+
+  'quest.crystalCaveGate.title': 'The Crystal Passage',
+  'quest.crystalCaveGate.desc': 'Professor Sage says the Crystal Cave leads to the next land. Clear it!',
+  'quest.crystalCaveGate.obj1': 'Talk to Professor Sage',
+  'quest.crystalCaveGate.obj2': 'Defeat the Sea Serpent',
+
+  // Act 2
+  'quest.gordosOre.title': 'Gordo\'s Ore Request',
+  'quest.gordosOre.desc': 'Blacksmith Gordo needs Iron Ore to forge a special sword.',
+  'quest.gordosOre.obj1': 'Talk to Gordo',
+  'quest.gordosOre.obj2': 'Collect 3 Iron Ore',
+  'quest.gordosOre.obj3': 'Return to Gordo',
+
+  'quest.stormPass.title': 'The Mountain Pass',
+  'quest.stormPass.desc': 'A Storm Harpy blocks the mountain pass. Defeat it!',
+  'quest.stormPass.obj1': 'Defeat the Storm Harpy',
+
+  'quest.kikisRescue.title': 'Kiki\'s Shadow',
+  'quest.kikisRescue.desc': 'Kiki went into the Haunted Forest alone. Find her!',
+  'quest.kikisRescue.obj1': 'Explore the Haunted Forest',
+  'quest.kikisRescue.obj2': 'Talk to Kiki',
+
+  'quest.frozenSupplies.title': 'Frozen Supply Route',
+  'quest.frozenSupplies.desc': 'An Ice Wyrm blocks the supply route at Frozen Lake.',
+  'quest.frozenSupplies.obj1': 'Talk to the soldier',
+  'quest.frozenSupplies.obj2': 'Defeat the Ice Wyrm',
+
+  'quest.shadowGate.title': 'Into the Shadow',
+  'quest.shadowGate.desc': 'The Shadow Cave leads to the next land. Defeat the dragon within!',
+  'quest.shadowGate.obj1': 'Defeat the Red Dragon',
+
+  // Act 3
+  'quest.lunasMap.title': 'Luna\'s Star Map',
+  'quest.lunasMap.desc': 'Luna needs a star map fragment hidden in the Oasis Depths.',
+  'quest.lunasMap.obj1': 'Talk to Luna',
+  'quest.lunasMap.obj2': 'Explore the Oasis Depths',
+  'quest.lunasMap.obj3': 'Return to Luna',
+
+  'quest.desertGate.title': 'The Desert Tomb',
+  'quest.desertGate.desc': 'The Desert Tomb holds an ancient guardian blocking the way.',
+  'quest.desertGate.obj1': 'Defeat the Sand Golem',
+
+  'quest.drakesCargo2.title': 'Drake\'s Stolen Supplies',
+  'quest.drakesCargo2.desc': 'Drake\'s supplies were stolen by bandits. Clear their hideout!',
+  'quest.drakesCargo2.obj1': 'Talk to Captain Drake',
+  'quest.drakesCargo2.obj2': 'Defeat the Bandit Lord',
+  'quest.drakesCargo2.obj3': 'Report to Captain Drake',
+
+  'quest.ancientRelic.title': 'The Ancient Relic',
+  'quest.ancientRelic.desc': 'An archaeologist needs help exploring the Scorched Ruins.',
+  'quest.ancientRelic.obj1': 'Talk to the Archaeologist',
+  'quest.ancientRelic.obj2': 'Explore the Scorched Ruins',
+  'quest.ancientRelic.obj3': 'Return to the Archaeologist',
+
+  // Act 4
+  'quest.flameCloak.title': 'The Forgemaster\'s Flame Cloak',
+  'quest.flameCloak.desc': 'The Forgemaster needs materials from the Ember Mines.',
+  'quest.flameCloak.obj1': 'Talk to the Forgemaster',
+  'quest.flameCloak.obj2': 'Explore the Ember Mines',
+  'quest.flameCloak.obj3': 'Return to the Forgemaster',
+
+  'quest.magmaPath.title': 'The Magma Path',
+  'quest.magmaPath.desc': 'A Lava Wyrm lurks in the Magma Tunnels. Defeat it!',
+  'quest.magmaPath.obj1': 'Defeat the Lava Wyrm',
+
+  'quest.lunasProphecy.title': 'Luna\'s Prophecy',
+  'quest.lunasProphecy.desc': 'Luna needs light crystals from the Obsidian Cavern.',
+  'quest.lunasProphecy.obj1': 'Talk to Luna',
+  'quest.lunasProphecy.obj2': 'Explore the Obsidian Cavern',
+  'quest.lunasProphecy.obj3': 'Return to Luna',
+
+  'quest.volcanicGate.title': 'The Volcanic Forge',
+  'quest.volcanicGate.desc': 'Clear the Volcanic Forge to reach the demon realm.',
+  'quest.volcanicGate.obj1': 'Defeat the Flame Titan',
+
+  // Act 5
+  'quest.demonBarracksQuest.title': 'Thin the Ranks',
+  'quest.demonBarracksQuest.desc': 'Thin the demon ranks at the Demon Barracks.',
+  'quest.demonBarracksQuest.obj1': 'Defeat 10 demons',
+
+  'quest.kikisResolve.title': 'Kiki\'s Resolve',
+  'quest.kikisResolve.desc': 'Kiki faces her fears in the Void Rift. Help her!',
+  'quest.kikisResolve.obj1': 'Talk to Kiki',
+  'quest.kikisResolve.obj2': 'Explore the Void Rift',
+  'quest.kikisResolve.obj3': 'Talk to Kiki',
+
+  'quest.portalRelics.title': 'The Four Relics',
+  'quest.portalRelics.desc': 'Collect relics from 4 portal dungeons to break the Demon King\'s barrier.',
+  'quest.portalRelics.obj1': 'Defeat the Storm Sentinel',
+  'quest.portalRelics.obj2': 'Defeat the Frost Monarch',
+  'quest.portalRelics.obj3': 'Defeat the Sword Wraith',
+  'quest.portalRelics.obj4': 'Defeat the Celestial Guardian',
+
+  'quest.finalBattle.title': 'The Final Battle',
+  'quest.finalBattle.desc': 'Defeat the Demon King and save Eldravia!',
+  'quest.finalBattle.obj1': 'Defeat the Demon King',
+
+  // Quest gating
+  'quest.dungeonBlocked': 'The path ahead is blocked... You should speak with someone in town first.',
+  'quest.dungeonBlocked.whisperingWoodsCave': 'The woods are too dangerous to enter alone. Speak with Professor Sage in Millbrook first.',
 
   // Key item obtainment
   'item.crystalShard': 'Crystal Shard',
@@ -526,6 +803,8 @@ export const enStrings: Record<string, string> = {
   'item.crystalShard.obtained': 'You obtained a Crystal Shard! It pulses with ancient power.',
   'item.crystalOfKnowledge': 'Crystal of Math Knowledge',
   'item.crystalOfKnowledge.desc': 'The legendary crystal, restored from 5 shards. Its power illuminates the mind.',
+  'item.holyAmulet': 'Holy Amulet',
+  'item.holyAmulet.desc': 'An ancient relic that pierces the veil of shadows.',
   'crystal.combined': 'The 5 Crystal Shards combine into the Crystal of Math Knowledge!',
 
   // Legendary item obtainment
@@ -540,18 +819,202 @@ export const enStrings: Record<string, string> = {
   'dungeon.gatePassageOpen': 'The way ahead is now clear! You can travel freely through the cave.',
   'dungeon.gateBlocked': 'Dark power seals this passage... You must find another way through.',
 
+  // Warp crystal system
+  'dungeon.crystalSave': 'Progress saved! HP fully restored!',
+  'dungeon.crystalSaveEntrance': 'Your adventure has been saved! HP fully restored!',
+  'dungeon.warpTitle': 'Warp Crystal',
+  'dungeon.warpFloor': 'Warp to Floor {floor}',
+  'dungeon.warpBossFloor': 'Warp to Boss Floor',
+  'dungeon.warpCancel': 'Cancel',
+  'dungeon.warpToEntrance': 'Warp to entrance',
+
+  // Locked doors and keys
+  'dungeon.doorLocked': 'The door is locked. You need a key.',
+  'dungeon.doorUnlocked': 'The door opened!',
+  'dungeon.doorUseKey': 'Use a key to open this door?',
+  'dungeon.doorNeedKey': 'The door is locked. You need a key.',
+  'dungeon.keyFound': 'Found a Dungeon Key!',
+  'item.dungeonKey': 'Dungeon Key',
+  'item.dungeonKey.desc': 'Opens a locked door in this dungeon.',
+  'dungeon.hiddenWall': 'A hidden passage!',
+
+  // Wind barrier (Storm Nest)
+  'item.windbreakerStone': 'Windbreaker Stone',
+  'item.windbreakerStone.desc': 'A heavy stone that calms fierce winds.',
+  'dungeon.windCalmed': 'The winds calm... The path is clear.',
+  'dungeon.windPushBack': 'Strong winds block the path! You need a Windbreaker Stone to calm the storm.',
+  'dungeon.nestLevel': 'Nest Level {level}',
+  'dungeon.windStoneFound': 'Found a Windbreaker Stone!',
+  'dungeon.stormNest.floorTransition': 'You climb higher up the cliff... The wind howls louder.',
+
+  // Crystal pillar puzzle (Crystal Cave)
+  'dungeon.crystalPlaqueHint': 'Activate the crystals: {sequence}',
+  'dungeon.crystalPlaqueSingle': 'Touch the {color} crystal to open the path.',
+  'dungeon.crystalPlaqueCryptic': 'The crystals remember... touch them in the order they desire.',
+  'dungeon.crystalPlaqueSolved': 'The crystals have been harmonized.',
+  'dungeon.crystalPillarActivated': 'The {color} crystal glows bright!',
+  'dungeon.crystalPillarWrong': 'The crystal stays dark... The sequence resets.',
+  'dungeon.crystalResonanceSuccess': 'All crystals resonate! The crystal wall shatters!',
+  'dungeon.crystalWallBlocked': 'A wall of crystal blocks the way. Activate the pillars in the correct order.',
+  'crystal.color.red': 'Red',
+  'crystal.color.blue': 'Blue',
+  'crystal.color.green': 'Green',
+  'crystal.color.gold': 'Yellow',
+  'crystal.color.purple': 'Purple',
+
+  // Entrance plaques
+  'dungeon.plaqueDefault': 'An ancient stone plaque... The writing has faded.',
+  'dungeon.mistyGrotto.plaque': 'Darkness reigns here. Seek torches to light your path — they will push back the shadows.',
+  'dungeon.crystalCave.plaque': 'Crystal pillars guard these depths. Touch them in the right order to open the way.',
+  'dungeon.sunkenCellar.plaque': 'The deep echoes with skittering claws... tread carefully.',
+  'dungeon.stormNest.plaque': 'Fierce winds guard the higher cliffs... find a way to calm the storms.',
+  'dungeon.frozenLake.plaque': 'The ice carries all who step upon it... choose your direction wisely.',
+  'dungeon.shadowCave.plaque': 'Beware the breathing dark... move when the light allows.',
+  'dungeon.shadowCave.patrolCaught': 'A shadow creature lunges from the darkness!',
+  'dungeon.desertTomb.plaque': 'The sand swallows the unwary... seek the stone islands.',
+  'dungeon.banditHideout.plaque': 'Honor among thieves is rare... watch your back.',
+  'dungeon.magmaTunnels.plaque': 'The lava flows in rhythm... patience reveals the path.',
+  'dungeon.volcanicForge.plaque': 'Fire tempers the worthy... turn back if your resolve wavers.',
+  'dungeon.demonCastle.plaque': 'In this twisted place, left becomes right... Trust nothing.',
+  'dungeon.ironMine.plaque': 'The earth groans under the weight of iron... dig deep.',
+  'dungeon.coastalReef.plaque': 'The tide waits for no one... hurry before the waters rise.',
+  'dungeon.whisperingWoodsCave.plaque': 'Listen to the whispers... they speak of hidden passages.',
+  'dungeon.whisperingWoodsCave.enter': 'Strange whispers echo from deep within the cave...',
+  'dungeon.whisperingWoodsCave.boss': 'The Mosswarden rises from the tangled roots!',
+  'dungeon.whisperingWoodsCave.boss.dialog1': 'Moss and vines twist together... the walls seem to breathe.',
+  'dungeon.whisperingWoodsCave.boss.dialog2': 'A towering figure of bark and mushrooms blocks your path!',
+  'dungeon.whisperingWoodsCave.boss.dialog3': 'The Mosswarden roars, shaking spores from its crown! Prepare for battle!',
+  'dungeon.whisperingWoodsCave.boss.defeat': 'The Mosswarden crumbles back into the earth... the forest sighs.',
+  'dungeon.whisperingWoodsCave.victory': 'The cave falls silent. The guardian has been defeated!',
+  'dungeon.coastalReef.boss.dialog1': 'The tide surges inward... coral formations shift and groan.',
+  'dungeon.coastalReef.boss.dialog2': 'A massive shape of living coral rises from the shallows!',
+  'dungeon.coastalReef.boss.dialog3': 'The Coral Titan slams its stone fists together! Prepare for battle!',
+  'dungeon.ironMine.boss.dialog1': 'The mine shafts tremble... loose ore clatters down the walls.',
+  'dungeon.ironMine.boss.dialog2': 'Chunks of iron and stone assemble into a colossal form!',
+  'dungeon.ironMine.boss.dialog3': 'The Ore Colossus raises its iron fist with a deafening clang! Prepare for battle!',
+  'dungeon.hauntedForest.boss.dialog1': 'A cold mist rolls between the dead trees... ghostly hoofbeats echo.',
+  'dungeon.hauntedForest.boss.dialog2': 'A spectral stag materializes, antlers glowing with pale light!',
+  'dungeon.hauntedForest.boss.dialog3': 'The Phantom Stag charges through the mist! Prepare for battle!',
+  'dungeon.oasisDepths.boss.dialog1': 'The water turns gold... scales glitter beneath the surface.',
+  'dungeon.oasisDepths.boss.dialog2': 'A jeweled serpent erupts from the oasis, crown gleaming!',
+  'dungeon.oasisDepths.boss.dialog3': 'The Sand Serpent Queen coils around you with a hiss! Prepare for battle!',
+  'dungeon.scorchedRuins.boss.dialog1': 'Ash swirls into patterns... an ancient presence awakens.',
+  'dungeon.scorchedRuins.boss.dialog2': 'A warrior clad in smoldering armor steps from the flames!',
+  'dungeon.scorchedRuins.boss.dialog3': 'The Ashen Guardian draws its blazing blade! Prepare for battle!',
+  'dungeon.emberMines.boss.dialog1': 'The ground cracks open... molten light spills from below.',
+  'dungeon.emberMines.boss.dialog2': 'A gigantic beetle bursts from the lava, mandibles glowing red!',
+  'dungeon.emberMines.boss.dialog3': 'The Magma Beetle King screeches with volcanic fury! Prepare for battle!',
+  'dungeon.obsidianCavern.boss.dialog1': 'The obsidian walls reflect a kaleidoscope of light...',
+  'dungeon.obsidianCavern.boss.dialog2': 'Three crystalline heads rise from the darkness, each eye aglow!',
+  'dungeon.obsidianCavern.boss.dialog3': 'The Crystal Hydra unleashes a triple roar! Prepare for battle!',
+  'dungeon.demonBarracks.boss.dialog1': 'The barracks fall silent... a commanding presence fills the air.',
+  'dungeon.demonBarracks.boss.dialog2': 'A towering demon general steps forward, flaming mace in hand!',
+  'dungeon.demonBarracks.boss.dialog3': 'War General Malachar snarls, "You face the might of the demon army!" Prepare for battle!',
+  'dungeon.voidRift.boss.dialog1': 'Reality bends and warps... the air itself seems to scream.',
+  'dungeon.voidRift.boss.dialog2': 'A formless void entity coalesces, consuming the light around it!',
+  'dungeon.voidRift.boss.dialog3': 'The Null Devourer opens its maw of nothingness! Prepare for battle!',
+  'dungeon.oasisDepths.plaque': 'Still waters run deep... the oasis hides more than it shows.',
+  'dungeon.scorchedRuins.plaque': 'What fire destroyed, time has forgotten.',
+  'dungeon.emberMines.plaque': 'The deeper you go, the hotter it burns.',
+  'dungeon.obsidianCavern.plaque': 'Black glass reflects no light... navigate by feel.',
+  'dungeon.hauntedForest.plaque': 'Where life still grows, the path is true... all others lead you back to the dark.',
+  'dungeon.hauntedForest.floorTransition': 'The forest shifts... you emerge deeper within.',
+  'dungeon.hauntedForest.lost': 'The forest twisted around you... you are back where you started.',
+  'dungeon.hauntedForest.floorBack': 'You retrace your steps to the previous clearing...',
+  'dungeon.demonBarracks.plaque': 'The demon army sleeps lightly... move with purpose.',
+  'dungeon.voidRift.plaque': 'The void consumes all... hold fast to your will.',
+
+  // Boss defeat & victory messages for newer dungeons
+  'dungeon.coastalReef.boss.defeat': 'The Coral Titan crumbles into sand and shell... the reef grows still.',
+  'dungeon.coastalReef.victory': 'The reef is peaceful once more. The tide recedes, revealing a hidden passage!',
+  'dungeon.ironMine.boss.defeat': 'The Ore Colossus shatters into rubble... the mine shafts stop trembling.',
+  'dungeon.ironMine.victory': 'The mines are safe again! Precious ore glints in the lantern light.',
+  'dungeon.hauntedForest.boss.defeat': 'The Phantom Stag dissolves into pale mist... the forest falls silent.',
+  'dungeon.hauntedForest.victory': 'The curse lifts from the forest. Moonlight filters through the branches once more.',
+  'dungeon.oasisDepths.boss.defeat': 'The Sand Serpent Queen uncoils and sinks beneath the golden water... the oasis calms.',
+  'dungeon.oasisDepths.victory': 'The oasis shines with renewed clarity. A hidden treasure surfaces from the depths!',
+  'dungeon.scorchedRuins.boss.defeat': 'The Ashen Guardian kneels and crumbles into embers... the ruins cool at last.',
+  'dungeon.scorchedRuins.victory': 'The ancient flames die down. A relic of the old world glows among the ashes!',
+  'dungeon.emberMines.boss.defeat': 'The Magma Beetle King lets out a final screech and sinks back into the lava...',
+  'dungeon.emberMines.victory': 'The mines cool enough to explore safely. Rare minerals sparkle in the walls!',
+  'dungeon.obsidianCavern.boss.defeat': 'The Crystal Hydra\'s three heads shatter into a thousand glittering shards...',
+  'dungeon.obsidianCavern.victory': 'Light returns to the obsidian cavern. A prismatic crystal pulses with energy!',
+  'dungeon.demonBarracks.boss.defeat': 'War General Malachar falls to one knee... "Impossible... the army... will remember this..."',
+  'dungeon.demonBarracks.victory': 'The barracks fall silent. The demon army\'s grip on this region weakens!',
+  'dungeon.voidRift.boss.defeat': 'The Null Devourer implodes into a singularity of light... reality stabilizes.',
+  'dungeon.voidRift.victory': 'The rift seals shut. The boundary between worlds holds firm once more!',
+
+  // ── Progressive NPC Dialogue ─────────────────────────────────────────
+  // Villager1 (child) — progression variants
+  'npc.villager1.act2': 'I heard someone cleared the Crystal Cave! Was that you?!',
+  'npc.villager1.act3': 'The desert is safer now thanks to you!',
+  'npc.villager1.act5done': 'Peace has returned! You\'re the greatest hero ever!',
+
+  // Villager2 (shopkeeper hint) — progression variants
+  'npc.villager2.act2': 'The monsters seem weaker since you got that crystal shard!',
+  'npc.villager2.act3': 'I heard the mountains and desert are safe now. Amazing!',
+  'npc.villager2.act5done': 'The shops are full again! Knowledge has returned to the world!',
+
+  // Elder — progression variants
+  'npc.elder.greeting.act2': 'Well done clearing the Crystal Cave! Head east to the Iron Mountains next.',
+  'npc.elder.greeting.act3': 'The desert guardian has fallen! The volcanic region awaits you now.',
+  'npc.elder.greeting.act5done': 'You saved us all, hero! Eldravia will never forget your courage!',
+
+  // Miller — progression variants
+  'npc.miller.act2': 'The fields are a bit safer now! Keep up the good work, hero!',
+  'npc.miller.act5done': 'The mill runs better than ever! Thank you for saving our world!',
+
+  // Sailor — progression variants
+  'npc.sailor.act2': 'You cleared the Crystal Cave? Incredible! The seas feel calmer too.',
+  'npc.sailor.act5done': 'Smooth sailing everywhere! The Demon King is gone for good!',
+
+  // ── Boss Pre-Battle Taunts ─────────────────────────────────────────
+  'boss.taunt.giantToad': 'CROOOAK! This grotto is mine!',
+  'boss.taunt.serpent': 'You dare enter my crystal domain?',
+  'boss.taunt.dragon': 'Foolish child! My flames will consume your knowledge!',
+  'boss.taunt.stormHarpy': 'The mountain winds obey ME!',
+  'boss.taunt.sandGolem': 'The desert protects its secrets...',
+  'boss.taunt.banditLord': 'Your gold AND your knowledge — I\'ll take both!',
+  'boss.taunt.lavaWyrm': 'The magma burns away all memory!',
+  'boss.taunt.flameTitan': 'I am the Forge\'s eternal guardian!',
+  'boss.taunt.demonKing': 'All knowledge belongs to ME! The world will forget everything!',
+  'boss.taunt.giantCrab': 'SNAP SNAP! No one passes through MY cellar!',
+  'boss.taunt.iceWyrm': 'The frost will freeze your thoughts solid!',
+  'boss.taunt.stormSentinel': 'The skies themselves reject you, intruder!',
+  'boss.taunt.frostMonarch': 'Kneel before the eternal winter!',
+  'boss.taunt.swordWraith': 'This blade has claimed a thousand souls... yours is next!',
+  'boss.taunt.celestialGuardian': 'The twilight between worlds is MINE to guard!',
+  'boss.taunt.mosswarden': 'The forest rejects you, intruder! Return to the soil!',
+  'boss.taunt.coralTitan': 'The reef stands eternal! You shall not pass!',
+  'boss.taunt.oreColossus': 'I am the mountain\'s wrath made iron!',
+  'boss.taunt.phantomStag': 'You hear hooves... but see nothing. Too late.',
+  'boss.taunt.sandSerpentQueen': 'Bow before the Queen of the Golden Sands!',
+  'boss.taunt.ashenGuardian': 'These ruins are my eternal vigil. Turn back or burn!',
+  'boss.taunt.magmaBeetleKing': 'The earth splits open for the King of Embers!',
+  'boss.taunt.crystalHydra': 'Three heads, three deaths! Choose which comes first!',
+  'boss.taunt.warGeneralMalachar': 'I\'ve commanded legions. You are but one!',
+  'boss.taunt.nullDevourer': 'I am the end of all things. Even memory.',
+
+  // ── Victory Scene Narrative ─────────────────────────────────────────
+  'victory.narrative1': 'Knowledge has been restored to the world!',
+  'victory.narrative2': 'Thanks to your wisdom and courage, the four lands are at peace.',
+  'victory.owl': 'Professor Sage: "I knew you could do it!"',
+  'victory.kiki': 'Kiki: "You\'re the smartest hero ever!"',
+  'victory.gordo': 'Gordo: "I\'ll forge you a crown of victory!"',
+
   // ── Map Names ───────────────────────────────────────────────────────
   'map.overworld': 'Eldravia',
   'map.greenhollow': 'Greenhollow Village',
   'map.millbrook': 'Millbrook',
   'map.portSapphire': 'Port Sapphire',
   'map.ironkeep': 'Ironkeep Fortress',
+  'map.frostwatch': 'Frostwatch Village',
   'map.oasisHaven': 'Oasis Haven',
   'map.ruinsCamp': 'Ruins Camp',
   'map.embersRest': 'Ember\'s Rest',
   'map.lastBastion': 'Last Bastion',
   'map.havensEdge': 'Haven\'s Edge',
-  'map.mistyGrotto': 'Misty Grotto',
+  'map.mistyGrotto': 'Darkfang Grotto',
   'map.sunkenCellar': 'Sunken Cellar',
   'map.crystalCave': 'Crystal Cave',
   'map.stormNest': 'Storm Nest',
@@ -562,6 +1025,17 @@ export const enStrings: Record<string, string> = {
   'map.magmaTunnels': 'Magma Tunnels',
   'map.volcanicForge': 'Volcanic Forge',
   'map.demonCastle': 'Demon Castle',
+  'map.whisperingWoodsCave': 'Whispering Woods Cave',
+  'map.coastalReef': 'Coastal Reef',
+  'map.ironMine': 'Iron Mine',
+  'map.hauntedForest': 'Haunted Forest',
+  'map.hauntedVillage': 'Ravenhollow',
+  'map.oasisDepths': 'Oasis Depths',
+  'map.scorchedRuins': 'Scorched Ruins',
+  'map.emberMines': 'Ember Mines',
+  'map.obsidianCavern': 'Obsidian Cavern',
+  'map.demonBarracks': 'Demon Barracks',
+  'map.voidRift': 'Void Rift',
   // Portal lands
   'map.stormreachIsles': 'Stormreach Isles',
   'map.stormreachVillage': 'Stormreach Village',
@@ -575,4 +1049,29 @@ export const enStrings: Record<string, string> = {
   'map.twilightRealm': 'Twilight Realm',
   'map.twilightVillage': 'Twilight Village',
   'map.twilightDungeon': 'Twilight Sanctum',
+
+  // ── Intersection Signs (combined multi-line) ─────────────────────
+  // LM1 — arrows based on actual path directions from sign position
+  'sign.greenhollow.fork': '→ Millbrook\n← Sunken Cellar',
+  'sign.whisperingWoodsFork': '↑ Whispering Woods Cave\n→ Millbrook',
+  'sign.portSapphireFork': '← Greenhollow\n→ Crystal Cave\n↑ Darkfang Grotto\n↓ Coastal Reef',
+  'sign.crystalCaveFork': '→ Crystal Cave\n← Port Sapphire',
+  // LM2 — south zone
+  'sign.ironkeepFork': '← Iron Mine\n→ Storm Nest\n↑ Mountain Pass',
+  // LM2 — north zone (Frostwatch hub)
+  'sign.frostwatchFork': '← Frozen Lake\n→ Haunted Forest',
+  'sign.ravenhollow': '↑ Shadow Cave\n← Haunted Forest',
+  'sign.shadowCaveFork': '→ Shadow Cave\n← Ravenhollow',
+  // LM3
+  'sign.oasisHavenFork': '← Oasis Haven\n↓ Bandit Hideout\n↑ Scorched Ruins',
+  'sign.volcanicForgeFork': '← Volcanic Forge\n→ Ember Mines\n↑ Obsidian Cavern',
+  // LM4
+  'sign.lastBastionFork': '↑ Haven\'s Edge\n← Volcanic Forge',
+  'sign.havensEdgeFork': '↑ Demon Barracks\n→ Void Rift',
+
+  // ── Mechanic Messages ─────────────────────────────────────────────
+  'mechanic.torchPickup': 'Found a torch! The darkness recedes a little...',
+
+  // ── Generic NPC Fallbacks ─────────────────────────────────────────
+  'npc.postQuestGeneric': 'Thank you for your help, adventurer. Safe travels!',
 };

@@ -314,8 +314,7 @@ export class BattleScene extends Phaser.Scene {
       else if (this.phase === 'playerQuiz' || this.phase === 'enemyQuiz') this.confirmQuizAnswer();
       else if (this.phase === 'message') this.advanceMessage();
       else if (this.phase === 'itemSelect') {
-        if (this.itemMenuItems.length === 0) { this.clearItemMenu(); this.drawMenu(); }
-        else this.confirmItemSelection();
+        this.confirmItemSelection();
       }
     };
 
@@ -363,16 +362,24 @@ export class BattleScene extends Phaser.Scene {
 
     const maxVisible = 4;
     const visibleCount = Math.min(consumables.length, maxVisible);
-    const boxHeight = Math.max(Math.round(60 * S), visibleCount * Math.round(24 * S) + Math.round(24 * S));
+    // +1 row for the cancel option
+    const boxHeight = Math.max(Math.round(60 * S), (visibleCount + 1) * Math.round(24 * S) + Math.round(24 * S));
     const boxY = GAME_HEIGHT - boxHeight - Math.round(20 * S);
     this.add.rectangle(GAME_WIDTH / 2, boxY + boxHeight / 2, GAME_WIDTH - Math.round(32 * S), boxHeight, 0x0c0c1e, 0.95)
       .setStrokeStyle(Math.round(2 * S), 0x4444aa)
       .setData('isMenu', true);
 
     if (consumables.length === 0) {
-      this.add.text(GAME_WIDTH / 2, boxY + boxHeight / 2, t('menu.noItems'), {
+      this.add.text(GAME_WIDTH / 2, boxY + Math.round(16 * S), t('menu.noItems'), {
         fontSize: `${Math.round(12 * S)}px`, color: COLORS.TEXT_GRAY, fontFamily: FONT_FAMILY,
       }).setOrigin(0.5).setData('isMenu', true);
+      // Still add cancel button so the player can go back
+      const cancelTxt = this.add.text(Math.round(32 * S), boxY + Math.round(36 * S), t('settings.back'), {
+        fontSize: `${Math.round(16 * S)}px`,
+        color: COLORS.TEXT_YELLOW,
+        fontFamily: FONT_FAMILY,
+      }).setData('itemId', '__cancel__').setData('isMenu', true);
+      this.itemMenuItems.push(cancelTxt);
       return;
     }
 
@@ -385,6 +392,15 @@ export class BattleScene extends Phaser.Scene {
       }).setData('itemId', slot.itemId).setData('isMenu', true);
       this.itemMenuItems.push(txt);
     });
+
+    // Cancel option at the bottom
+    const cancelY = boxY + Math.round(12 * S) + Math.min(consumables.length, maxVisible) * Math.round(24 * S);
+    const cancelTxt = this.add.text(Math.round(32 * S), cancelY, t('settings.back'), {
+      fontSize: `${Math.round(16 * S)}px`,
+      color: consumables.length === 0 ? COLORS.TEXT_YELLOW : COLORS.TEXT_WHITE,
+      fontFamily: FONT_FAMILY,
+    }).setData('itemId', '__cancel__').setData('isMenu', true);
+    this.itemMenuItems.push(cancelTxt);
   }
 
   private clearItemMenu(): void {
@@ -402,6 +418,11 @@ export class BattleScene extends Phaser.Scene {
   private confirmItemSelection(): void {
     const itemId = this.itemMenuItems[this.itemMenuIndex]?.getData('itemId');
     if (!itemId) return;
+    if (itemId === '__cancel__') {
+      this.clearItemMenu();
+      this.drawMenu();
+      return;
+    }
     this.clearItemMenu();
     audioManager.playSfx('heal');
     const result = this.engine.selectAction('item', itemId);
@@ -662,6 +683,15 @@ export class BattleScene extends Phaser.Scene {
     if (result.state === 'victory') {
       this.showVictory(result);
     } else if (result.state === 'defeat') {
+      // If defeated by a boss, set warp crystal flag so entrance crystal offers boss floor warp
+      if (this.monster.aiPattern === 'boss') {
+        const mapId = gameState.player.state.position.mapId;
+        const warpBossFlag = `warp.${mapId}.boss`;
+        if (!gameState.player.state.storyFlags[warpBossFlag]) {
+          gameState.player.state.storyFlags[warpBossFlag] = true;
+          gameState.autoSave();
+        }
+      }
       audioManager.playSfx('defeat');
       this.showBattleMessage(result.message, () => {
         this.scene.stop();
@@ -726,6 +756,11 @@ export class BattleScene extends Phaser.Scene {
       gameState.player.state.storyFlags[`boss.${this.monster.id}.defeated`] = true;
     }
 
+    // Update quest progress for monster defeat
+    const readyQuests = gameState.questManager.updateProgress(
+      gameState.player.state, 'defeat', this.monster.id, 1,
+    );
+
     audioManager.playSfx('victory_fanfare');
 
     // Monster death animation
@@ -744,6 +779,20 @@ export class BattleScene extends Phaser.Scene {
       msg += '\n' + t('battle.levelUp', { name: gameState.player.state.name, level: result.levelUp.newLevel });
       // Delayed level up SFX after victory fanfare
       this.time.delayedCall(600, () => { if (this.sceneActive) audioManager.playSfx('level_up'); });
+    }
+    // Update quest progress for item drops
+    if (result.drops) {
+      for (const itemId of result.drops) {
+        const dropReady = gameState.questManager.updateProgress(
+          gameState.player.state, 'collect', itemId, 1,
+        );
+        for (const qid of dropReady) {
+          if (!readyQuests.includes(qid)) readyQuests.push(qid);
+        }
+      }
+    }
+    if (readyQuests.length > 0) {
+      msg += '\n' + t('quest.objectivesComplete');
     }
 
     // Check if this was the demon king
@@ -769,21 +818,34 @@ export class BattleScene extends Phaser.Scene {
     this.phase = 'message';
     this.clearMenu();
 
-    const y = GAME_HEIGHT - Math.round(72 * S);
     this.messageBox?.destroy();
     this.messageText?.destroy();
 
-    this.messageBox = this.add.rectangle(GAME_WIDTH / 2, y + Math.round(24 * S), GAME_WIDTH - Math.round(16 * S), Math.round(64 * S), 0x0c0c1e, 0.95)
-      .setStrokeStyle(Math.round(2 * S), 0x4444aa).setDepth(40);
-    this.messageText = this.add.text(Math.round(24 * S), y, text, {
-      fontSize: `${Math.round(12 * S)}px`, color: COLORS.TEXT_WHITE, fontFamily: FONT_FAMILY,
-      wordWrap: { width: GAME_WIDTH - Math.round(48 * S) },
+    const boxW = GAME_WIDTH - Math.round(16 * S);
+    const padX = Math.round(12 * S);
+    const padY = Math.round(8 * S);
+    const wrapWidth = boxW - padX * 2;
+
+    // Create text first to measure height for dynamic box sizing
+    this.messageText = this.add.text(0, 0, text, {
+      fontSize: `${Math.round(11 * S)}px`, color: COLORS.TEXT_WHITE, fontFamily: FONT_FAMILY,
+      wordWrap: { width: wrapWidth },
     }).setDepth(41);
+
+    const textH = this.messageText.height;
+    const boxH = Math.max(Math.round(48 * S), textH + padY * 2);
+    const boxCenterY = GAME_HEIGHT - Math.round(8 * S) - boxH / 2;
+
+    this.messageBox = this.add.rectangle(GAME_WIDTH / 2, boxCenterY, boxW, boxH, 0x0c0c1e, 0.95)
+      .setStrokeStyle(Math.round(2 * S), 0x4444aa).setDepth(40);
+
+    // Position text inside the box
+    this.messageText.setPosition(GAME_WIDTH / 2 - boxW / 2 + padX, boxCenterY - boxH / 2 + padY);
 
     this._messageCallback = callback;
 
     // Auto-advance after a brief delay (longer for multi-line messages)
-    const lines = text.split('\n').length;
+    const lines = Math.max(text.split('\n').length, Math.ceil(textH / (Math.round(11 * S) * 1.2)));
     const delay = Math.min(1200 + lines * 600, 3000);
     this._autoAdvanceTimer?.remove();
     this._autoAdvanceTimer = this.time.delayedCall(delay, () => {

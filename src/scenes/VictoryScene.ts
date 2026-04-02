@@ -40,21 +40,52 @@ export class VictoryScene extends Phaser.Scene {
       });
     }
 
-    this.add.text(GAME_WIDTH / 2, Math.round(60 * S), t('victory.title'), {
+    // Title
+    this.add.text(GAME_WIDTH / 2, Math.round(40 * S), t('victory.title'), {
       fontSize: `${Math.round(22 * S)}px`, color: COLORS.TEXT_YELLOW, fontFamily: FONT_FAMILY, fontStyle: 'bold',
     }).setOrigin(0.5);
 
-    this.add.text(GAME_WIDTH / 2, Math.round(100 * S), t('victory.message'), {
+    // Narrative message — knowledge restored
+    this.add.text(GAME_WIDTH / 2, Math.round(70 * S), t('victory.narrative1'), {
       fontSize: `${Math.round(12 * S)}px`, color: COLORS.TEXT_WHITE, fontFamily: FONT_FAMILY,
       wordWrap: { width: GAME_WIDTH - Math.round(64 * S) },
       align: 'center',
     }).setOrigin(0.5);
 
-    this.add.text(GAME_WIDTH / 2, Math.round(130 * S), t('victory.subtitle'), {
-      fontSize: `${Math.round(11 * S)}px`, color: '#88ccff', fontFamily: FONT_FAMILY,
+    this.add.text(GAME_WIDTH / 2, Math.round(90 * S), t('victory.narrative2'), {
+      fontSize: `${Math.round(10 * S)}px`, color: '#88ccff', fontFamily: FONT_FAMILY,
       wordWrap: { width: GAME_WIDTH - Math.round(64 * S) },
       align: 'center',
     }).setOrigin(0.5);
+
+    // Original victory message
+    this.add.text(GAME_WIDTH / 2, Math.round(115 * S), t('victory.message'), {
+      fontSize: `${Math.round(11 * S)}px`, color: COLORS.TEXT_WHITE, fontFamily: FONT_FAMILY,
+      wordWrap: { width: GAME_WIDTH - Math.round(64 * S) },
+      align: 'center',
+    }).setOrigin(0.5);
+
+    this.add.text(GAME_WIDTH / 2, Math.round(138 * S), t('victory.subtitle'), {
+      fontSize: `${Math.round(10 * S)}px`, color: '#88ccff', fontFamily: FONT_FAMILY,
+      wordWrap: { width: GAME_WIDTH - Math.round(64 * S) },
+      align: 'center',
+    }).setOrigin(0.5);
+
+    // NPC congratulatory messages
+    const npcMessages = [
+      { key: 'victory.owl', color: '#ffdd88' },
+      { key: 'victory.kiki', color: '#88ddff' },
+      { key: 'victory.gordo', color: '#ff9988' },
+    ];
+    let npcY = Math.round(165 * S);
+    for (const msg of npcMessages) {
+      this.add.text(GAME_WIDTH / 2, npcY, t(msg.key), {
+        fontSize: `${Math.round(9 * S)}px`, color: msg.color, fontFamily: FONT_FAMILY,
+        wordWrap: { width: GAME_WIDTH - Math.round(64 * S) },
+        align: 'center',
+      }).setOrigin(0.5);
+      npcY += Math.round(18 * S);
+    }
 
     // Clear time
     const totalSeconds = Math.floor(gameState.playtime + (Date.now() - gameState.startTime) / 1000);
@@ -64,20 +95,20 @@ export class VictoryScene extends Phaser.Scene {
     const timeStr = hours > 0
       ? `${hours}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
       : `${mins}:${String(secs).padStart(2, '0')}`;
-    this.add.text(GAME_WIDTH / 2, Math.round(165 * S), t('victory.time', { time: timeStr }), {
+    this.add.text(GAME_WIDTH / 2, Math.round(228 * S), t('victory.time', { time: timeStr }), {
       fontSize: `${Math.round(12 * S)}px`, color: COLORS.TEXT_YELLOW, fontFamily: FONT_FAMILY,
     }).setOrigin(0.5);
 
     // Difficulty display
     const grade = gameState.player.state.quizDifficulty;
-    this.add.text(GAME_WIDTH / 2, Math.round(190 * S), t('victory.difficulty', { grade: t(`grade.${grade}`) }), {
+    this.add.text(GAME_WIDTH / 2, Math.round(250 * S), t('victory.difficulty', { grade: t(`grade.${grade}`) }), {
       fontSize: `${Math.round(12 * S)}px`, color: COLORS.TEXT_WHITE, fontFamily: FONT_FAMILY,
     }).setOrigin(0.5);
 
     // Quiz stats
     const stats = gameState.quizManager.getStats();
     const pct = stats.totalAsked > 0 ? Math.round(stats.totalCorrect / stats.totalAsked * 100) : 0;
-    this.add.text(GAME_WIDTH / 2, Math.round(215 * S), t('victory.stats', {
+    this.add.text(GAME_WIDTH / 2, Math.round(272 * S), t('victory.stats', {
       correct: stats.totalCorrect,
       total: stats.totalAsked,
       pct,
@@ -87,15 +118,15 @@ export class VictoryScene extends Phaser.Scene {
 
     // Hero
     if (this.textures.exists('hero-walk')) {
-      this.add.image(GAME_WIDTH / 2, Math.round(290 * S), 'hero-walk', 0).setScale(3);
+      this.add.image(GAME_WIDTH / 2, Math.round(330 * S), 'hero-walk', 0).setScale(3);
     }
 
-    this.add.text(GAME_WIDTH / 2, Math.round(355 * S), t('victory.thanks'), {
+    this.add.text(GAME_WIDTH / 2, Math.round(385 * S), t('victory.thanks'), {
       fontSize: `${Math.round(14 * S)}px`, color: COLORS.TEXT_YELLOW, fontFamily: FONT_FAMILY,
     }).setOrigin(0.5);
 
     // NG+ / Title Screen menu
-    const menuY = Math.round(395 * S);
+    const menuY = Math.round(420 * S);
     const ngPlusText = this.add.text(GAME_WIDTH / 2, menuY, t('victory.ngplus'), {
       fontSize: `${Math.round(12 * S)}px`, color: COLORS.TEXT_YELLOW, fontFamily: FONT_FAMILY,
     }).setOrigin(0.5);

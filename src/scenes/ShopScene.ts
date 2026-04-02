@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { GAME_WIDTH, GAME_HEIGHT, ZOOM, COLORS, FONT_FAMILY, UI_SCALE } from '../utils/constants';
 import { t } from '../i18n/i18n';
 import { gameState } from '../GameState';
-import { items } from '../data/items';
+import { items, getItemDef } from '../data/items';
 import { shops } from '../data/shops';
 import { audioManager } from '../systems/audio/AudioManager';
 
@@ -127,14 +127,14 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private drawSellList(): void {
-    const inv = gameState.player.state.inventory.filter(s => !items[s.itemId]?.unsellable);
+    const inv = gameState.player.state.inventory.filter(s => { const d = getItemDef(s.itemId); return d && !d.unsellable && d.type !== 'key'; });
     if (inv.length === 0) {
       this.add.text(GAME_WIDTH / 2, Math.round(120 * S), t('shop.noItemsToSell'), {
         fontSize: `${Math.round(12 * S)}px`, color: COLORS.TEXT_GRAY, fontFamily: FONT_FAMILY,
       }).setOrigin(0.5);
     } else {
       inv.forEach((slot, i) => {
-        const item = items[slot.itemId];
+        const item = getItemDef(slot.itemId);
         if (!item) return;
         this.add.text(Math.round(32 * S), Math.round(64 * S) + i * Math.round(28 * S), `${t(item.nameKey)} x${slot.quantity}  ${item.sellPrice}G`, {
           fontSize: `${Math.round(10 * S)}px`,
@@ -188,7 +188,7 @@ export class ShopScene extends Phaser.Scene {
       return shop ? shop.items.length : 0; // last index = "Done"
     }
     // sell
-    const inv = gameState.player.state.inventory.filter(s => !items[s.itemId]?.unsellable);
+    const inv = gameState.player.state.inventory.filter(s => { const d = getItemDef(s.itemId); return d && !d.unsellable && d.type !== 'key'; });
     return inv.length; // last index = "Done"
   }
 
@@ -217,6 +217,17 @@ export class ShopScene extends Phaser.Scene {
     const item = items[itemId];
     if (!item) return;
 
+    // Block buying equipment the player already owns
+    const equipTypes = ['weapon', 'armor', 'shield', 'accessory'];
+    if (equipTypes.includes(item.type)) {
+      const alreadyOwned = gameState.player.state.inventory.some(s => s.itemId === itemId && s.quantity > 0);
+      if (alreadyOwned) {
+        this.message = t('shop.alreadyOwned');
+        this.drawShop();
+        return;
+      }
+    }
+
     if (gameState.player.state.gold < item.buyPrice) {
       this.message = t('shop.cantAfford');
     } else if (!gameState.player.addItem(itemId, 1)) {
@@ -230,13 +241,13 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private sellItem(): void {
-    const inv = gameState.player.state.inventory.filter(s => !items[s.itemId]?.unsellable);
+    const inv = gameState.player.state.inventory.filter(s => { const d = getItemDef(s.itemId); return d && !d.unsellable && d.type !== 'key'; });
     if (this.listIndex >= inv.length) return;
     const slot = inv[this.listIndex];
-    const item = items[slot.itemId];
+    const item = getItemDef(slot.itemId);
     if (!item) return;
 
-    if (item.unsellable) {
+    if (item.unsellable || item.type === 'key') {
       this.message = t('shop.cantSell');
       audioManager.playSfx('menu_cancel');
       this.drawShop();

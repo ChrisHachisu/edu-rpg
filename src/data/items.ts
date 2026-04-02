@@ -1,5 +1,58 @@
 import { ItemDefinition } from '../utils/types';
 
+/**
+ * Resolve an item definition by ID, including dynamically-generated dungeon keys.
+ * Dungeon keys use the pattern `dungeonKey_<mapId>` and are created at runtime
+ * when the player opens a key chest. They share the base dungeonKey template
+ * but carry the dungeon's mapId for display and matching purposes.
+ */
+export function getItemDef(itemId: string): ItemDefinition | undefined {
+  if (items[itemId]) return items[itemId];
+  // Dynamic dungeon key: dungeonKey_<mapId>
+  if (itemId.startsWith('dungeonKey_')) {
+    const mapId = itemId.slice('dungeonKey_'.length);
+    return {
+      id: itemId,
+      nameKey: `item.dungeonKey.${mapId}`,   // resolved at display time with fallback
+      descriptionKey: 'item.dungeonKey.desc',
+      type: 'key',
+      buyPrice: 0,
+      sellPrice: 0,
+      dungeonMapId: mapId,
+    };
+  }
+  // Dynamic colored crystal shards: redCrystalShard_<mapId>, blueCrystalShard_<mapId>, greenCrystalShard_<mapId>
+  for (const color of ['red', 'blue', 'green'] as const) {
+    const prefix = `${color}CrystalShard_`;
+    if (itemId.startsWith(prefix)) {
+      const mapId = itemId.slice(prefix.length);
+      return {
+        id: itemId,
+        nameKey: `item.${color}CrystalShard`,
+        descriptionKey: `item.${color}CrystalShard.desc`,
+        type: 'key',
+        buyPrice: 0,
+        sellPrice: 0,
+        dungeonMapId: mapId,
+      };
+    }
+  }
+  // Dynamic windbreaker stone: windbreakerStone_<mapId>
+  if (itemId.startsWith('windbreakerStone_')) {
+    const mapId = itemId.slice('windbreakerStone_'.length);
+    return {
+      id: itemId,
+      nameKey: 'item.windbreakerStone',
+      descriptionKey: 'item.windbreakerStone.desc',
+      type: 'key',
+      buyPrice: 0,
+      sellPrice: 0,
+      dungeonMapId: mapId,
+    };
+  }
+  return undefined;
+}
+
 export const items: Record<string, ItemDefinition> = {
   // Consumables
   herb: {
@@ -46,6 +99,15 @@ export const items: Record<string, ItemDefinition> = {
     effect: { type: 'escape', value: 1 },
     buyPrice: 20,
     sellPrice: 10,
+  },
+  escapeCrystal: {
+    id: 'escapeCrystal',
+    nameKey: 'item.escapeCrystal',
+    descriptionKey: 'item.escapeCrystal.desc',
+    type: 'consumable',
+    effect: { type: 'dungeonEscape', value: 1 },
+    buyPrice: 150,
+    sellPrice: 75,
   },
 
   // ── Weapons (8 tiers) — ~40% nerf ───────────────────────────────────
@@ -407,6 +469,111 @@ export const items: Record<string, ItemDefinition> = {
     sellPrice: 200,
   },
 
+  // ── Dungeon Keys ──────────────────────────────────────────────────
+  dungeonKey: {
+    id: 'dungeonKey',
+    nameKey: 'item.dungeonKey',
+    descriptionKey: 'item.dungeonKey.desc',
+    type: 'key',
+    buyPrice: 0,
+    sellPrice: 0,
+  },
+
+  // ── Crystal Shards (Crystal Cave colored barrier keys) ───────────
+  redCrystalShard: {
+    id: 'redCrystalShard',
+    nameKey: 'item.redCrystalShard',
+    descriptionKey: 'item.redCrystalShard.desc',
+    type: 'key',
+    buyPrice: 0,
+    sellPrice: 0,
+  },
+  blueCrystalShard: {
+    id: 'blueCrystalShard',
+    nameKey: 'item.blueCrystalShard',
+    descriptionKey: 'item.blueCrystalShard.desc',
+    type: 'key',
+    buyPrice: 0,
+    sellPrice: 0,
+  },
+  greenCrystalShard: {
+    id: 'greenCrystalShard',
+    nameKey: 'item.greenCrystalShard',
+    descriptionKey: 'item.greenCrystalShard.desc',
+    type: 'key',
+    buyPrice: 0,
+    sellPrice: 0,
+  },
+
+  // ── Windbreaker Stone (Storm Nest wind barrier key) ──────────────
+  windbreakerStone: {
+    id: 'windbreakerStone',
+    nameKey: 'item.windbreakerStone',
+    descriptionKey: 'item.windbreakerStone.desc',
+    type: 'key',
+    buyPrice: 0,
+    sellPrice: 0,
+  },
+
+  // ── Quest Key Items ────────────────────────────────────────────────
+  ironOre: {
+    id: 'ironOre',
+    nameKey: 'item.ironOre',
+    descriptionKey: 'item.ironOre.desc',
+    type: 'key',
+    buyPrice: 0,
+    sellPrice: 0,
+    unsellable: true,
+  },
+  stolenBook: {
+    id: 'stolenBook',
+    nameKey: 'item.stolenBook',
+    descriptionKey: 'item.stolenBook.desc',
+    type: 'key',
+    buyPrice: 0,
+    sellPrice: 0,
+    unsellable: true,
+  },
+  starMapFragment: {
+    id: 'starMapFragment',
+    nameKey: 'item.starMapFragment',
+    descriptionKey: 'item.starMapFragment.desc',
+    type: 'key',
+    buyPrice: 0,
+    sellPrice: 0,
+    unsellable: true,
+  },
+  flameCloak: {
+    id: 'flameCloak',
+    nameKey: 'item.flameCloak',
+    descriptionKey: 'item.flameCloak.desc',
+    type: 'key',
+    buyPrice: 0,
+    sellPrice: 0,
+    unsellable: true,
+  },
+  lightCrystal: {
+    id: 'lightCrystal',
+    nameKey: 'item.lightCrystal',
+    descriptionKey: 'item.lightCrystal.desc',
+    type: 'key',
+    buyPrice: 0,
+    sellPrice: 0,
+    unsellable: true,
+  },
+
+  // ── Quest Reward Equipment ────────────────────────────────────────
+  ancientAmulet: {
+    id: 'ancientAmulet',
+    nameKey: 'equip.ancientAmulet',
+    descriptionKey: 'equip.ancientAmulet.desc',
+    type: 'accessory',
+    stats: { def: 10 },
+    buyPrice: 0,
+    sellPrice: 0,
+    unsellable: true,
+  },
+
   // ── Key Items ──────────────────────────────────────────────────────
   shadowCrystal: {
     id: 'shadowCrystal',
@@ -421,6 +588,15 @@ export const items: Record<string, ItemDefinition> = {
     id: 'crystalOfKnowledge',
     nameKey: 'item.crystalOfKnowledge',
     descriptionKey: 'item.crystalOfKnowledge.desc',
+    type: 'key',
+    buyPrice: 0,
+    sellPrice: 0,
+    unsellable: true,
+  },
+  holyAmulet: {
+    id: 'holyAmulet',
+    nameKey: 'item.holyAmulet',
+    descriptionKey: 'item.holyAmulet.desc',
     type: 'key',
     buyPrice: 0,
     sellPrice: 0,

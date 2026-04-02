@@ -2,19 +2,21 @@ import Phaser from 'phaser';
 import { GAME_WIDTH, GAME_HEIGHT, ZOOM, COLORS, FONT_FAMILY, UI_SCALE } from '../utils/constants';
 import { t, setLocale, getLocale, setKanjiMode, getKanjiMode } from '../i18n/i18n';
 import { gameState } from '../GameState';
-import { items } from '../data/items';
+import { items, getItemDef } from '../data/items';
+import { mapDefs } from '../data/maps';
 import { EquipSlot } from '../utils/types';
 import { audioManager } from '../systems/audio/AudioManager';
+import { questDefs } from '../data/quests';
 
 const S = UI_SCALE;
 
-type MenuTab = 'status' | 'items' | 'equip' | 'settings';
+type MenuTab = 'status' | 'items' | 'equip' | 'quests' | 'settings';
 
 export class MenuScene extends Phaser.Scene {
   private currentTab: MenuTab = 'status';
   private tabIndex = 0;
   private listIndex = 0;
-  private tabs: MenuTab[] = ['status', 'items', 'equip', 'settings'];
+  private tabs: MenuTab[] = ['status', 'items', 'equip', 'quests', 'settings'];
 
   // Equipment tab state
   private equipMode: 'equipped' | 'inventory' = 'equipped';
@@ -46,8 +48,8 @@ export class MenuScene extends Phaser.Scene {
 
     // Tab bar
     this.tabs.forEach((tab, i) => {
-      const key = tab === 'status' ? 'menu.status' : tab === 'items' ? 'menu.items' : tab === 'equip' ? 'menu.equip' : 'menu.settings';
-      this.add.text(Math.round(16 * S) + i * Math.round(120 * S), Math.round(12 * S), t(key), {
+      const key = tab === 'status' ? 'menu.status' : tab === 'items' ? 'menu.items' : tab === 'equip' ? 'menu.equip' : tab === 'quests' ? 'menu.quests' : 'menu.settings';
+      this.add.text(Math.round(16 * S) + i * Math.round(96 * S), Math.round(12 * S), t(key), {
         fontSize: `${Math.round(12 * S)}px`,
         color: i === this.tabIndex ? COLORS.TEXT_YELLOW : COLORS.TEXT_WHITE,
         fontFamily: FONT_FAMILY,
@@ -60,6 +62,7 @@ export class MenuScene extends Phaser.Scene {
       case 'status': this.drawStatus(); break;
       case 'items': this.drawItems(); break;
       case 'equip': this.drawEquip(); break;
+      case 'quests': this.drawQuests(); break;
       case 'settings': this.drawSettings(); break;
     }
 
@@ -106,10 +109,26 @@ export class MenuScene extends Phaser.Scene {
     });
   }
 
+  /** Resolve the display name for an item, with special handling for dungeon keys. */
+  private getItemDisplayName(itemDef: import('../utils/types').ItemDefinition): string {
+    if (itemDef.dungeonMapId) {
+      // Dungeon-specific key: show "Dungeon Key (Map Name)"
+      // Try the specific key name first, fall back to base key name + map name
+      const specificName = t(itemDef.nameKey);
+      if (specificName !== `[${itemDef.nameKey}]`) return specificName;
+      const mapNameKey = `map.${itemDef.dungeonMapId}`;
+      const mapName = t(mapNameKey);
+      const baseName = t('item.dungeonKey');
+      if (mapName !== `[${mapNameKey}]`) return `${baseName} (${mapName})`;
+      return baseName;
+    }
+    return t(itemDef.nameKey);
+  }
+
   private drawItems(): void {
     const equipTypes = ['weapon', 'armor', 'shield', 'helmet'];
     const inv = gameState.player.state.inventory.filter(s => {
-      const item = items[s.itemId];
+      const item = getItemDef(s.itemId);
       return item && !equipTypes.includes(item.type);
     });
     const y = Math.round(52 * S);
@@ -120,9 +139,10 @@ export class MenuScene extends Phaser.Scene {
     }
 
     inv.forEach((slot, i) => {
-      const item = items[slot.itemId];
+      const item = getItemDef(slot.itemId);
       if (!item) return;
-      this.add.text(Math.round(32 * S), y + i * Math.round(24 * S), `${t(item.nameKey)} x${slot.quantity}`, {
+      const displayName = this.getItemDisplayName(item);
+      this.add.text(Math.round(32 * S), y + i * Math.round(24 * S), `${displayName} x${slot.quantity}`, {
         fontSize: `${Math.round(10 * S)}px`,
         color: i === this.listIndex ? COLORS.TEXT_YELLOW : COLORS.TEXT_WHITE,
         fontFamily: FONT_FAMILY,
@@ -274,6 +294,98 @@ export class MenuScene extends Phaser.Scene {
     }
   }
 
+  private drawQuests(): void {
+    const state = gameState.player.state;
+    const qm = gameState.questManager;
+    const activeQuests = qm.getActiveQuests(state);
+    const y = Math.round(52 * S);
+    const fs = `${Math.round(10 * S)}px`;
+
+    // Header
+    this.add.text(Math.round(32 * S), y, t('menu.activeQuests'), {
+      fontSize: `${Math.round(14 * S)}px`, color: COLORS.TEXT_YELLOW, fontFamily: FONT_FAMILY,
+    });
+
+    if (activeQuests.length === 0) {
+      this.add.text(GAME_WIDTH / 2, y + Math.round(60 * S), t('menu.noQuests'), {
+        fontSize: `${Math.round(12 * S)}px`, color: COLORS.TEXT_GRAY, fontFamily: FONT_FAMILY,
+      }).setOrigin(0.5);
+    } else {
+      // List quests — selected one shows details
+      const maxVisible = Math.min(activeQuests.length, 6);
+      const scrollOffset = Math.max(0, this.listIndex - 5);
+
+      for (let i = 0; i < maxVisible; i++) {
+        const qi = i + scrollOffset;
+        if (qi >= activeQuests.length) break;
+        const quest = activeQuests[qi];
+        const isSelected = qi === this.listIndex;
+        const ready = qm.isQuestReady(quest.id, state);
+        const prefix = ready ? '\u2605 ' : ''; // star for ready quests
+
+        this.add.text(Math.round(32 * S), y + Math.round(28 * S) + i * Math.round(22 * S),
+          `${isSelected ? '>' : ' '} ${prefix}${t(quest.titleKey)}`, {
+          fontSize: fs,
+          color: isSelected ? COLORS.TEXT_YELLOW : (ready ? '#88cc88' : COLORS.TEXT_WHITE),
+          fontFamily: FONT_FAMILY,
+        });
+      }
+
+      // Show details of selected quest on the right side
+      if (this.listIndex < activeQuests.length) {
+        const selected = activeQuests[this.listIndex];
+        const detailX = Math.round(240 * S);
+        let detailY = y + Math.round(28 * S);
+
+        // Description
+        this.add.text(detailX, detailY, t(selected.descriptionKey), {
+          fontSize: `${Math.round(9 * S)}px`, color: COLORS.TEXT_GRAY, fontFamily: FONT_FAMILY,
+          wordWrap: { width: GAME_WIDTH - detailX - Math.round(16 * S) },
+        });
+        detailY += Math.round(40 * S);
+
+        // Objectives
+        const progress = qm.getObjectiveProgress(selected.id, state);
+        for (const p of progress) {
+          const done = p.current >= p.target;
+          const check = done ? '\u2713' : '\u25CB';
+          const countStr = p.target > 1 ? ` (${Math.min(p.current, p.target)}/${p.target})` : '';
+          this.add.text(detailX, detailY, `${check} ${t(p.objective.descriptionKey)}${countStr}`, {
+            fontSize: `${Math.round(9 * S)}px`,
+            color: done ? '#88cc88' : COLORS.TEXT_WHITE,
+            fontFamily: FONT_FAMILY,
+          });
+          detailY += Math.round(16 * S);
+        }
+
+        // Rewards
+        detailY += Math.round(8 * S);
+        const rewards = selected.rewards;
+        let rewardStr = '';
+        if (rewards.exp) rewardStr += `${rewards.exp} EXP  `;
+        if (rewards.gold) rewardStr += `${rewards.gold} G  `;
+        if (rewards.items) {
+          for (const ri of rewards.items) {
+            const itemDef = items[ri.itemId];
+            if (itemDef) rewardStr += `${t(itemDef.nameKey)} x${ri.quantity}  `;
+          }
+        }
+        if (rewardStr) {
+          this.add.text(detailX, detailY, rewardStr.trim(), {
+            fontSize: `${Math.round(9 * S)}px`, color: COLORS.TEXT_YELLOW, fontFamily: FONT_FAMILY,
+          });
+        }
+      }
+    }
+
+    // Completed quests count at bottom
+    const completedCount = state.completedQuests.length;
+    this.add.text(Math.round(32 * S), GAME_HEIGHT - Math.round(52 * S),
+      `${t('menu.completedQuests')}: ${completedCount}`, {
+      fontSize: fs, color: COLORS.TEXT_GRAY, fontFamily: FONT_FAMILY,
+    });
+  }
+
   /** Returns ordered list of setting IDs visible in the current locale */
   private get settingsList(): string[] {
     const list = ['difficulty', 'language'];
@@ -363,6 +475,7 @@ export class MenuScene extends Phaser.Scene {
       } else {
         const maxIndex = this.currentTab === 'settings' ? this.settingsList.length - 1
           : this.currentTab === 'items' ? Math.max(0, this.getConsumableItems().length - 1)
+          : this.currentTab === 'quests' ? Math.max(0, gameState.questManager.getActiveQuests(gameState.player.state).length - 1)
           : 99;
         this.listIndex = Math.min(maxIndex, this.listIndex + 1);
         this.drawMenu();
@@ -450,7 +563,7 @@ export class MenuScene extends Phaser.Scene {
   private getEquipInventoryItems() {
     const equipSlotTypes = ['weapon', 'armor', 'shield', 'helmet'];
     return gameState.player.state.inventory.filter(s => {
-      const item = items[s.itemId];
+      const item = getItemDef(s.itemId);
       return item && equipSlotTypes.includes(item.type);
     });
   }
@@ -496,7 +609,7 @@ export class MenuScene extends Phaser.Scene {
   private getConsumableItems() {
     const equipTypes = ['weapon', 'armor', 'shield', 'helmet'];
     return gameState.player.state.inventory.filter(s => {
-      const item = items[s.itemId];
+      const item = getItemDef(s.itemId);
       return item && !equipTypes.includes(item.type);
     });
   }
@@ -505,7 +618,7 @@ export class MenuScene extends Phaser.Scene {
     const inv = this.getConsumableItems();
     if (this.listIndex >= inv.length) return;
     const slot = inv[this.listIndex];
-    const item = items[slot.itemId];
+    const item = getItemDef(slot.itemId);
     if (!item || item.type !== 'consumable' || !item.effect) return;
 
     if (item.effect.type === 'heal') {
@@ -529,21 +642,61 @@ export class MenuScene extends Phaser.Scene {
       // Smoke bombs can only be used in battle — not from the menu
       this.showItemMessage(t('item.cantUseHere'));
       return;
+    } else if (item.effect.type === 'dungeonEscape') {
+      // Escape Crystal: only works inside dungeons
+      const mapDef = mapDefs[gameState.player.state.position.mapId];
+      if (!mapDef || mapDef.type !== 'dungeon') {
+        this.showItemMessage(t('item.escapeCrystal.notInDungeon'));
+        return;
+      }
+      // Use the stored entry point — always return to where the player entered from
+      const entryMap = (gameState as any).__dungeonEntryMap as string | undefined;
+      const entryX = (gameState as any).__dungeonEntryX as number | undefined;
+      const entryY = (gameState as any).__dungeonEntryY as number | undefined;
+      if (!entryMap || entryX === undefined || entryY === undefined) {
+        // Fallback: use first connection
+        const fallback = mapDef.connections[0];
+        if (!fallback) { this.showItemMessage(t('item.cantUseHere')); return; }
+        (gameState as any).__dungeonEntryMap = fallback.targetMap;
+        (gameState as any).__dungeonEntryX = fallback.toX;
+        (gameState as any).__dungeonEntryY = fallback.toY;
+      }
+      const escapeTargetMap = (gameState as any).__dungeonEntryMap as string;
+      const escapeToX = (gameState as any).__dungeonEntryX as number;
+      const escapeToY = (gameState as any).__dungeonEntryY as number;
+      // Consume the crystal and set escape data for WorldMapScene to handle
+      gameState.player.removeItem(slot.itemId, 1);
+      (gameState as any).__pendingEscape = { toX: escapeToX, toY: escapeToY };
+      (gameState as any).__pendingEscapeTarget = escapeTargetMap;
+      // Close menu and return to WorldMapScene which will play the animation
+      this.scene.stop();
+      this.scene.resume('WorldMapScene');
+      return;
     }
 
     this.drawMenu();
   }
 
   private showItemMessage(msg: string): void {
-    // Show a temporary message overlay on the items tab
-    const y = GAME_HEIGHT - Math.round(52 * S);
-    const box = this.add.rectangle(GAME_WIDTH / 2, y, GAME_WIDTH - Math.round(16 * S), Math.round(28 * S), COLORS.MENU_BG, 0.95)
-      .setStrokeStyle(1, COLORS.MENU_BORDER).setDepth(100);
-    const text = this.add.text(GAME_WIDTH / 2, y, msg, {
-      fontSize: `${Math.round(11 * S)}px`, color: COLORS.TEXT_YELLOW, fontFamily: FONT_FAMILY,
-    }).setOrigin(0.5).setDepth(101);
-    // Auto-dismiss after 1.5 seconds
-    this.time.delayedCall(1500, () => {
+    // Show a prominent message overlay centered on screen
+    const cx = GAME_WIDTH / 2;
+    const cy = GAME_HEIGHT / 2;
+    const boxW = GAME_WIDTH - Math.round(32 * S);
+    const boxH = Math.round(60 * S);
+    // Dark overlay behind everything
+    const overlay = this.add.rectangle(cx, cy, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.4).setDepth(200);
+    // Message box
+    const box = this.add.rectangle(cx, cy, boxW, boxH, 0x1a1a3e, 0.95)
+      .setStrokeStyle(2, 0xffcc00).setDepth(201);
+    // Message text — large and bright
+    const text = this.add.text(cx, cy, msg, {
+      fontSize: `${Math.round(14 * S)}px`, color: '#ffffff', fontFamily: FONT_FAMILY,
+      wordWrap: { width: boxW - Math.round(20 * S) },
+      align: 'center',
+    }).setOrigin(0.5).setDepth(202);
+    // Auto-dismiss after 2.5 seconds
+    this.time.delayedCall(2500, () => {
+      overlay.destroy();
       box.destroy();
       text.destroy();
     });

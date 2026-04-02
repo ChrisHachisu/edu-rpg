@@ -8,12 +8,20 @@ const strings: Record<Locale, Record<string, string>> = {
   ja: jaStrings,
 };
 
-let currentLocale: Locale = 'ja';
+// Restore locale from localStorage, default to 'en'
+let currentLocale: Locale = (() => {
+  try {
+    const saved = localStorage.getItem('edu-rpg-locale');
+    if (saved === 'en' || saved === 'ja') return saved;
+  } catch { /* ignore */ }
+  return 'ja';
+})();
 let kanjiMode = false;
 const listeners: ((locale: Locale) => void)[] = [];
 
 export function setLocale(locale: Locale): void {
   currentLocale = locale;
+  try { localStorage.setItem('edu-rpg-locale', locale); } catch { /* ignore */ }
   listeners.forEach(fn => fn(locale));
 }
 

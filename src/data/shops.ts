@@ -19,61 +19,80 @@ export const shops: Record<string, ShopData> = {
   },
 
   // ── Act 2 — mid-early ──
+  // Ironkeep: weapons + armor (shields/helms at Frostwatch)
   ironkeep: {
     id: 'ironkeep',
     nameKey: 'npc.shopkeeper',
-    items: ['potion', 'hiPotion', 'smokeBomb', 'steelSword', 'mithrilSword', 'chainMail', 'mithrilArmor', 'steelShield', 'steelHelm'],
+    items: ['herb', 'potion', 'hiPotion', 'smokeBomb', 'escapeCrystal', 'steelSword', 'mithrilSword', 'chainMail', 'mithrilArmor'],
   },
+  // Frostwatch: shields + helms (weapons at Ironkeep/Haunted Village)
+  frostwatch: {
+    id: 'frostwatch',
+    nameKey: 'npc.shopkeeper',
+    items: ['herb', 'potion', 'hiPotion', 'smokeBomb', 'escapeCrystal', 'steelShield', 'mithrilShield', 'steelHelm'],
+  },
+  // Haunted Village: weapons + shields (armor at Ironkeep)
+  hauntedVillage: {
+    id: 'hauntedVillage',
+    nameKey: 'npc.shopkeeper',
+    items: ['herb', 'potion', 'hiPotion', 'smokeBomb', 'escapeCrystal', 'mithrilSword', 'steelShield', 'steelHelm'],
+  },
+
   // ── Act 3 — mid game ──
+  // Oasis Haven: weapons + armor
   oasisHaven: {
     id: 'oasisHaven',
     nameKey: 'npc.shopkeeper',
-    items: ['hiPotion', 'smokeBomb', 'mithrilSword', 'flameSword', 'mithrilArmor', 'plateArmor', 'mithrilShield', 'mithrilHelm'],
+    items: ['herb', 'potion', 'hiPotion', 'smokeBomb', 'escapeCrystal', 'flameSword', 'mithrilArmor', 'plateArmor'],
   },
+  // Ruins Camp: armor + shields + helms
   ruinsCamp: {
     id: 'ruinsCamp',
     nameKey: 'npc.shopkeeper',
-    items: ['hiPotion', 'elixir', 'smokeBomb', 'flameSword', 'crystalBlade', 'plateArmor', 'dragonscaleArmor', 'mithrilShield', 'mithrilHelm'],
+    items: ['herb', 'potion', 'hiPotion', 'elixir', 'smokeBomb', 'escapeCrystal', 'plateArmor', 'dragonscaleArmor', 'mithrilShield', 'mithrilHelm'],
   },
 
   // ── Act 4 — mid-late game ──
+  // Ember's Rest: weapons + armor
   embersRest: {
     id: 'embersRest',
     nameKey: 'npc.shopkeeper',
-    items: ['hiPotion', 'elixir', 'smokeBomb', 'crystalBlade', 'holyBlade', 'dragonscaleArmor', 'holyArmor', 'mithrilShield', 'mithrilHelm'],
+    items: ['herb', 'potion', 'hiPotion', 'elixir', 'smokeBomb', 'escapeCrystal', 'crystalBlade', 'holyBlade', 'dragonscaleArmor', 'holyArmor'],
   },
 
   // ── Act 5 — endgame ──
+  // Last Bastion: weapons + shields
   lastBastion: {
     id: 'lastBastion',
     nameKey: 'npc.shopkeeper',
-    items: ['elixir', 'smokeBomb', 'holyBlade', 'holyArmor', 'mithrilShield', 'mithrilHelm'],
+    items: ['herb', 'potion', 'hiPotion', 'elixir', 'smokeBomb', 'escapeCrystal', 'holyBlade', 'mithrilShield'],
   },
+  // Haven's Edge: armor + helms
   havensEdge: {
     id: 'havensEdge',
     nameKey: 'npc.shopkeeper',
-    items: ['elixir', 'smokeBomb', 'holyBlade', 'holyArmor', 'mithrilShield', 'mithrilHelm'],
+    items: ['herb', 'potion', 'hiPotion', 'elixir', 'smokeBomb', 'escapeCrystal', 'holyArmor', 'mithrilHelm'],
   },
 
-  // ── Portal Land Villages ──
+  // ── Portal Land Villages — endgame, full selection ──
   stormreachVillage: {
     id: 'stormreachVillage',
     nameKey: 'npc.shopkeeper',
-    items: ['elixir', 'smokeBomb', 'holyBlade', 'holyArmor', 'mithrilShield', 'mithrilHelm'],
+    items: ['herb', 'potion', 'hiPotion', 'elixir', 'smokeBomb', 'holyBlade', 'holyArmor', 'mithrilShield', 'mithrilHelm'],
   },
   frostfallVillage: {
     id: 'frostfallVillage',
     nameKey: 'npc.shopkeeper',
-    items: ['elixir', 'smokeBomb', 'holyBlade', 'holyArmor', 'mithrilShield', 'mithrilHelm'],
+    items: ['herb', 'potion', 'hiPotion', 'elixir', 'smokeBomb', 'holyBlade', 'holyArmor', 'mithrilShield', 'mithrilHelm'],
   },
   sunkenTempleVillage: {
     id: 'sunkenTempleVillage',
     nameKey: 'npc.shopkeeper',
-    items: ['elixir', 'smokeBomb', 'holyBlade', 'holyArmor', 'mithrilShield', 'mithrilHelm'],
+    items: ['herb', 'potion', 'hiPotion', 'elixir', 'smokeBomb', 'holyBlade', 'holyArmor', 'mithrilShield', 'mithrilHelm'],
   },
   twilightVillage: {
     id: 'twilightVillage',
     nameKey: 'npc.shopkeeper',
-    items: ['elixir', 'smokeBomb', 'holyBlade', 'holyArmor', 'mithrilShield', 'mithrilHelm'],
+    items: ['herb', 'potion', 'hiPotion', 'elixir', 'smokeBomb', 'holyBlade', 'holyArmor', 'mithrilShield', 'mithrilHelm'],
   },
 };

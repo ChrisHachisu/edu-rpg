@@ -24,6 +24,9 @@ const MONSTER_SPRITE_IMAGES = [
   'monster-cloudWraith', 'monster-voidShade', 'monster-iceWyrm',
   'monster-lavaWyrm', 'monster-darkKnight', 'monster-stormHarpy',
   'monster-giantCrab', 'monster-banditArcher',
+  // Special monsters (PNG files exist in public/assets/monsters/)
+  'monster-mimic',
+  // Note: V4 dungeon bosses (mosswarden, coralTitan, etc.) have no PNG — procedural only
 ];
 
 export class BootScene extends Phaser.Scene {
@@ -33,8 +36,13 @@ export class BootScene extends Phaser.Scene {
 
   preload(): void {
     // Preload monster sprite images (hand-drawn pixel art)
+    // In Vite dev mode, public/ is served at the root (no base prefix).
+    // In production, public/ is at the base URL (/edu-rpg/).
+    // Detect dev via localhost hostname and use an absolute path so the PNG resolves correctly.
+    const isDev = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    const monsterBase = isDev ? '/assets/monsters/' : 'assets/monsters/';
     for (const key of MONSTER_SPRITE_IMAGES) {
-      this.load.image(key, `assets/monsters/${key}.png`);
+      this.load.image(key, `${monsterBase}${key}.png`);
     }
   }
 

@@ -139,6 +139,9 @@ export class CombatEngine {
   }
 
   resolvePlayerAttack(quizCorrect: boolean, timeRatio?: number): CombatResult {
+    // Sword Wraith damage reflect: without Holy Amulet, 90% of damage is reflected back
+    const hasDamageReflect = this.monster.id === 'swordWraith' && !this.player.hasItem('holyAmulet');
+
     if (quizCorrect) {
       let damage = this.calculateDamage(this.player.totalAtk, this.monster.baseDef);
       // Speed bonus: 1.2x damage for answering within 50% of time
@@ -146,6 +149,27 @@ export class CombatEngine {
       if (speedBonus) {
         damage = Math.floor(damage * 1.2);
       }
+
+      if (hasDamageReflect) {
+        const reflectedDmg = Math.floor(damage * 0.9);
+        const reducedDmg = Math.max(1, damage - reflectedDmg);
+        this.monsterHp -= reducedDmg;
+        this.player.state.hp = Math.max(0, this.player.state.hp - reflectedDmg);
+        if (this.player.state.hp <= 0) {
+          return { state: 'defeat', message: t('battle.defeated', { name: this.player.state.name }), damage: reflectedDmg };
+        }
+        if (this.monsterHp <= 0) {
+          this.monsterHp = 0;
+          return this.victory();
+        }
+        this.state = 'enemyTurn';
+        return {
+          state: 'playerResolve',
+          message: t('dungeon.sunkenTempleDungeon.damageReflect') + ' ' + t('battle.hit', { damage: reducedDmg }),
+          damage: reducedDmg,
+        };
+      }
+
       this.monsterHp -= damage;
       if (this.monsterHp <= 0) {
         this.monsterHp = 0;
@@ -163,6 +187,28 @@ export class CombatEngine {
     } else {
       // Wrong answer: weak damage (25%)
       let damage = Math.max(1, Math.floor(this.calculateDamage(this.player.totalAtk, this.monster.baseDef) * 0.25));
+
+      if (hasDamageReflect) {
+        const reflectedDmg = Math.floor(damage * 0.9);
+        const reducedDmg = Math.max(1, damage - reflectedDmg);
+        this.monsterHp -= reducedDmg;
+        this.player.state.hp = Math.max(0, this.player.state.hp - reflectedDmg);
+        if (this.player.state.hp <= 0) {
+          return { state: 'defeat', message: t('battle.defeated', { name: this.player.state.name }), damage: reflectedDmg };
+        }
+        if (this.monsterHp <= 0) {
+          this.monsterHp = 0;
+          return this.victory();
+        }
+        this.state = 'enemyTurn';
+        return {
+          state: 'playerResolve',
+          message: t('dungeon.sunkenTempleDungeon.damageReflect') + ' ' + t('battle.partialHit', { damage: reducedDmg }),
+          damage: reducedDmg,
+          partial: true,
+        };
+      }
+
       this.monsterHp -= damage;
       if (this.monsterHp <= 0) {
         this.monsterHp = 0;

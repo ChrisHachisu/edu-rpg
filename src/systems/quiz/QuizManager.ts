@@ -72,6 +72,22 @@ const BOSS_TIER_UPGRADE: Record<DifficultyTier, DifficultyTier> = {
   'hard': 'hard',
 };
 
+// Map zones to acts for curriculum progression
+function getActFromZone(zone: string): number {
+  const ACT_1_ZONES = ['greenhollow-plains', 'whispering-woods', 'crystal-coast', 'misty-grotto', 'crystal-cave', 'sunken-cellar', 'whispering-woods-cave', 'coastal-reef'];
+  const ACT_2_ZONES = ['coral-tunnels', 'iron-mountains', 'shadow-cave', 'storm-nest', 'frozen-lake', 'frostpeak-cavern', 'iron-mine', 'haunted-forest'];
+  const ACT_3_ZONES = ['scorched-wastes', 'desert-tomb', 'bandit-hideout', 'oasis-depths', 'scorched-ruins'];
+  const ACT_4_ZONES = ['magma-tunnels', 'sunken-ruins', 'volcanic-forge', 'ember-mines', 'obsidian-cavern'];
+  const ACT_5_ZONES = ['demons-threshold', 'demon-castle', 'stormreach-isles', 'frostfall-peaks', 'sunken-temple', 'twilight-realm', 'demon-barracks', 'void-rift'];
+
+  if (ACT_1_ZONES.includes(zone)) return 1;
+  if (ACT_2_ZONES.includes(zone)) return 2;
+  if (ACT_3_ZONES.includes(zone)) return 3;
+  if (ACT_4_ZONES.includes(zone)) return 4;
+  if (ACT_5_ZONES.includes(zone)) return 5;
+  return 5; // Default to act 5 (all mixed) for unknown zones
+}
+
 export class QuizManager {
   private difficulty: GradeLevel = '1';
   private consecutiveWrong = 0;
@@ -103,7 +119,15 @@ export class QuizManager {
       }
     }
 
-    return generateMathQuestion(effectiveGrade, tier);
+    // Determine act from zone for curriculum progression
+    let act = 5; // Default: all categories mixed
+    if (zone) {
+      act = getActFromZone(zone);
+      // Boss battles use SAME act concepts but at harder tier (bigger numbers, more pressure)
+      // This tests fluency, not new concepts — kids should feel fast and smart
+    }
+
+    return generateMathQuestion(effectiveGrade, tier, act);
   }
 
   /** Get the timer duration in seconds for a quiz, factoring in all variables */
