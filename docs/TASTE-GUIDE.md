@@ -88,6 +88,12 @@ P14. **Safety of the player's progress.** New Game over a save asks first. Defea
 - He approves concepts quickly ("awesome", "good") and then asks for polish in the real build; he says he must play to judge feel ("fine but I need to play the game to see how it feels").
 - He wants previews of animation before it is locked.
 - He resolves his own comment threads; agents do not resolve them.
+- Packet 1 (answered 2026-12-03; predictions scored 1 of 8, so these are now rules):
+  - **Story guidance points forward.** The compass goes along the main road to the next story goal. Reports to a quest giver and side dungeons stay in the log as optional; they never block the main path (Act 5 goes straight to the portals; after the Crystal Cave the compass points to Ironkeep, not back to the Sage).
+  - **Challenge is real; only the penalty is gentle.** The final boss should be beaten on the first try by about 1 child in 2. Easy random fights stay as quiz practice. Guards and trip wires keep their current tells: getting caught is part of the dungeon. Do not soften difficulty unless a check shows a trap or a soft-lock.
+  - **Rebalance before adding.** When the economy is short, move existing rewards earlier (chest gold from the Crystal Cave into the Whispering Woods Cave and Misty Grotto) rather than adding new money.
+  - **Fewer hazards at once, same rhythm.** To ease a hazard floor, reduce how many strike together; keep its timing and danger window.
+  - Quests with no giver start and end by themselves (prediction hit).
 
 ## 5. Decision record
 
@@ -97,7 +103,7 @@ One row per recorded decision, kept in `docs/taste/decisions.jsonl` (to be fille
 
 For every question sent to Chris, append to `docs/taste/predictions.jsonl` BEFORE he answers: `{date, area, question, options[], predicted, confidence, rule}`; add `chosen` when he answers. Areas: overworld-art, towns, dungeon-layout, dungeon-mechanic, screens, puzzle-feel, difficulty, audio. An area graduates (its calls go to "decided for you" instead of questions) at 85% agreement over at least 10 answers. A veto sends it back. Every miss becomes a rule or an example here.
 
-Backtest status (2026-11-26): the recorded history is exhausted as a test (no more rows with a real alternative), and a guide-less predictor already scores 86% on it. Graduation therefore has to come from live predictions logged here. Held-out counts today: screens 4, puzzle-feel 3, difficulty 2, overworld-art 1, every other area 0; an area needs 10 answers at 85% or better, so no area graduates yet. Prefer questions where both options are live, not old-versus-new, and do not put the proposal's recommendation in the question.
+Backtest status (2026-11-26): the recorded history is exhausted as a test (no more rows with a real alternative), and a guide-less predictor already scores 86% on it. Graduation therefore has to come from live predictions logged here. Held-out counts today: screens 4, puzzle-feel 3, difficulty 2, overworld-art 1, every other area 0; an area needs 10 answers at 85% or better, so no area graduates yet. Live score after packet 1 (2026-12-03): story-guidance 1/3, difficulty 0/3, puzzle-feel 0/2. My predictions leaned to the option already in the build or to the gentler one; he picked forward-moving story and real challenge. Prefer questions where both options are live, not old-versus-new, and do not put the proposal's recommendation in the question.
 
 ## 7. Thin spots (no rulings yet)
 
