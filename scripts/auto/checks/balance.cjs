@@ -24,7 +24,8 @@
 //                  Mosswarden            win rate >= 85 % at every grade
 //                  every other boss      >= 80 % at grades K to 4, >= 65 % at grades 5 and 6 (the grades where the
 //                                        engine scales monsters x1.3; grades 4 and 5 are the day 4 extension: NEEDS-CONSULT)
-//                  Demon King            55-80 % at every grade, median <= 25 rounds,
+//                  Demon King            40-60 % at every grade (owner's pick, 3 Dec 2026, packet 1 c6 = c: beaten on the
+//                                        first try by about 1 child in 2; it was 55-80 %), median <= 25 rounds,
 //                                        won fights: median <= 6.5 minutes of play; median <= 8 heal items
 //                  every boss            the worst single hit (wrong defence answer, top damage
 //                                        roll, rage and charge together) <= 85 % of the typical hero's max HP
@@ -82,7 +83,9 @@ const rec = (ok, name, detail) => { console.log(`[${ok ? 'PASS' : 'FAIL'}] ${GRO
 const info = t => console.log(`[INFO] ${GROUP} ${t}`);
 const pct = v => v == null ? '-' : Math.round(v * 100) + '%';
 function wilson(k, n, z = 1.96) { if (!n) return [0, 1]; const p = k / n, d = 1 + z * z / n, c = (p + z * z / (2 * n)) / d, h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d; return [Math.max(0, c - h), Math.min(1, c + h)]; }
-function band(boss, profile) { return boss === 'demonKing' ? [0.55, 0.80] : boss === 'mosswarden' ? [0.85, 1] : [profile === 'g6' || profile === 'g5' ? 0.65 : 0.80, 1]; }
+// Demon King band: the owner's pick of 3 Dec 2026 (packet 1, c6 = c, "about 1 in 2: a real final boss, half the children need a
+// second try"): 40-60 % at every grade. It was 55-80 % (the lead's, 2026-11-23). Table 2026-11-27d is tuned for it.
+function band(boss, profile) { return boss === 'demonKing' ? [0.40, 0.60] : boss === 'mosswarden' ? [0.85, 1] : [profile === 'g6' || profile === 'g5' ? 0.65 : 0.80, 1]; }
 const ROUND_CAP = { celestialGuardian: 12, frostMonarch: 12, demonKing: 25 };
 const HIT_CAP = 0.85, DK_SEC = 390, DK_ITEMS = 8;
 
@@ -217,27 +220,33 @@ async function zones() {
     rec(Object.keys(same).length > 0 && Object.values(same).every(Boolean), 'switch off: every boss in the table fights with its shipped numbers', Object.keys(same).filter(k => !same[k]).join(', ') || Object.keys(same).length + ' bosses');
     // Day 4 B2 (review finding 5): every earlier table can be chosen, and the old bank picks the table tuned for it. Expected numbers are
     // written out here (Demon King hp / rage / charge by grade K to 6, and the Celestial Guardian's regen at grade 5), not read from the game.
+    // 3 Dec 2026 (packet 1 c6): each Demon King row also names the HP share under which rage starts and the turns between charges
+    // (hp / rage / charge / rageAt / chargeEvery); tables 27a to 27c keep the bundle's 0.3 and 4.
     const WANT = {
-      '2026-11-27c': { dk: ['900/1.6/1.5', '1050/1.6/1.5', '1300/1.7/1.6', '1400/1.5/1.6', '1400/1.5/1.6', '1250/1.3/1.45', '1400/1.3/1.45'], cg5: 0.02 },
-      '2026-11-27b': { dk: ['900/1.7/1.6', '1050/1.7/1.6', '1300/1.75/1.6', '1400/1.5/1.6', '1400/1.5/1.6', '1250/1.35/1.45', '1400/1.3/1.45'], cg5: 0.02 },
-      '2026-11-27a': { dk: ['1300/1.6/1.5', '1500/1.6/1.5', '1500/1.7/1.6', '1500/1.5/1.6', '1500/1.5/1.6', '1400/1.3/1.45', '1400/1.3/1.45'], cg5: 0.03 },
+      // 2026-11-27d: the owner's pick of 3 Dec 2026 (packet 1 c6, the Demon King beaten by about 1 child in 2 at every grade)
+      '2026-11-27d': { dk: ['780/1.65/1.5/0.62/3', '900/1.65/1.5/0.6/3', '1100/1.75/1.6/0.65/3', '1200/1.5/1.6/0.45/3', '1300/1.55/1.6/0.65/3', '1100/1.3/1.45/0.6/3', '1250/1.3/1.45/0.6/3'], cg5: 0.02 },
+      '2026-11-27c': { dk: ['900/1.6/1.5/0.3/4', '1050/1.6/1.5/0.3/4', '1300/1.7/1.6/0.3/4', '1400/1.5/1.6/0.3/4', '1400/1.5/1.6/0.3/4', '1250/1.3/1.45/0.3/4', '1400/1.3/1.45/0.3/4'], cg5: 0.02 },
+      '2026-11-27b': { dk: ['900/1.7/1.6/0.3/4', '1050/1.7/1.6/0.3/4', '1300/1.75/1.6/0.3/4', '1400/1.5/1.6/0.3/4', '1400/1.5/1.6/0.3/4', '1250/1.35/1.45/0.3/4', '1400/1.3/1.45/0.3/4'], cg5: 0.02 },
+      '2026-11-27a': { dk: ['1300/1.6/1.5/0.3/4', '1500/1.6/1.5/0.3/4', '1500/1.7/1.6/0.3/4', '1500/1.5/1.6/0.3/4', '1500/1.5/1.6/0.3/4', '1400/1.3/1.45/0.3/4', '1400/1.3/1.45/0.3/4'], cg5: 0.03 },
     };
-    const HARD = ['900/1.7/1.6', '1050/1.7/1.6'].concat(WANT['2026-11-27c'].dk.slice(2));
+    const HARD = ['900/1.7/1.6/0.3/4', '1050/1.7/1.6/0.3/4'].concat(WANT['2026-11-27c'].dk.slice(2));
     const readTable = ls => page.evaluate(ls => { const B = window.__QOK_BALANCE__, em = window.__GAME_STATE__.encounterManager, w = console.warn, keys = ['qok-balance', 'qok-quiz2', 'qok-dk-k1'], keep = keys.map(k => localStorage.getItem(k)); console.warn = () => {};
       try { keys.forEach(k => localStorage.removeItem(k)); for (const k in ls) localStorage.setItem(k, ls[k]);
         const dk = em.rollEncounter({ monsters: [{ monsterId: 'demonKing', weight: 1 }] }), cg = em.rollEncounter({ monsters: [{ monsterId: 'celestialGuardian', weight: 1 }] }), ab = (m, t) => (m.bossAbilities.find(a => a.type === t) || {});
-        return { which: B.which ? B.which() : null, shipped: B.tuned(dk, '3') === dk, dk: ['k', '1', '2', '3', '4', '5', '6'].map(g => { const m = B.tuned(dk, g); return m.baseHp + '/' + ab(m, 'rage').atkMultiplier + '/' + ab(m, 'charge').chargeMultiplier; }), cg5: ab(B.tuned(cg, '5'), 'regen').healFraction };
+        return { which: B.which ? B.which() : null, shipped: B.tuned(dk, '3') === dk, dk: ['k', '1', '2', '3', '4', '5', '6'].map(g => { const m = B.tuned(dk, g); return m.baseHp + '/' + ab(m, 'rage').atkMultiplier + '/' + ab(m, 'charge').chargeMultiplier + '/' + ab(m, 'rage').hpThreshold + '/' + ab(m, 'charge').chargeInterval; }), cg5: ab(B.tuned(cg, '5'), 'regen').healFraction };
       } finally { console.warn = w; keys.forEach((k, i) => keep[i] == null ? localStorage.removeItem(k) : localStorage.setItem(k, keep[i])); } }, ls);
     const same2 = (got, v) => got.which === v && JSON.stringify(got.dk) === JSON.stringify(WANT[v].dk) && got.cg5 === WANT[v].cg5;
     let t = await readTable({});
-    rec(same2(t, '2026-11-27c'), 'no switch, quiz bank v2: table 2026-11-27c (Demon King K and 1 with the gentler hits: rage 1.6, charge 1.5)', JSON.stringify(t));
-    t = await readTable({ 'qok-balance': '27c' }); rec(same2(t, '2026-11-27c'), 'qok-balance=27c: table 2026-11-27c', JSON.stringify(t.dk));
+    rec(same2(t, '2026-11-27d'), 'no switch, quiz bank v2: table 2026-11-27d (packet 1 c6: the Demon King beaten by about 1 child in 2)', JSON.stringify(t));
+    t = await readTable({ 'qok-balance': '27d' }); rec(same2(t, '2026-11-27d'), 'qok-balance=27d: table 2026-11-27d', JSON.stringify(t.dk));
+    t = await readTable({ 'qok-balance': '27c' }); rec(same2(t, '2026-11-27c'), 'qok-balance=27c: the table of 28 Nov 2026 (Demon King won about 2 tries in 3; K and 1 with the gentler hits: rage 1.6, charge 1.5)', JSON.stringify(t.dk));
     t = await readTable({ 'qok-balance': '27b' }); rec(same2(t, '2026-11-27b'), 'qok-balance=27b: the table of the afternoon of 2026-11-27 (Demon King K and 1: rage 1.7, charge 1.6)', JSON.stringify(t.dk));
     t = await readTable({ 'qok-balance': '27a' }); rec(same2(t, '2026-11-27a'), 'qok-balance=27a: the table of the morning of 2026-11-27 (Demon King hp 1300 / 1500, Celestial Guardian regen 0.03 at grade 5)', JSON.stringify(t));
     t = await readTable({ 'qok-quiz2': '0' }); rec(same2(t, '2026-11-27a'), 'qok-quiz2=0 (old bank), no other switch: table 2026-11-27a is picked by itself', JSON.stringify(t));
     t = await readTable({ 'qok-quiz2': '0', 'qok-balance': '27c' }); rec(same2(t, '2026-11-27c'), 'qok-quiz2=0 with qok-balance=27c: the named table wins', JSON.stringify(t.dk));
     t = await readTable({ 'qok-balance': '0' }); rec(t.which === '0' && t.shipped, 'qok-balance=0: the shipped Demon King', JSON.stringify(t));
-    t = await readTable({ 'qok-dk-k1': 'hard' }); rec(t.which === '2026-11-27c' && JSON.stringify(t.dk) === JSON.stringify(HARD), 'qok-dk-k1=hard: grades K and 1 get rage 1.7 and charge 1.6 back, nothing else moves', JSON.stringify(t.dk));
+    t = await readTable({ 'qok-balance': '27c', 'qok-dk-k1': 'hard' }); rec(t.which === '2026-11-27c' && JSON.stringify(t.dk) === JSON.stringify(HARD), 'qok-balance=27c with qok-dk-k1=hard: grades K and 1 get rage 1.7 and charge 1.6 back, nothing else moves', JSON.stringify(t.dk));
+    t = await readTable({ 'qok-dk-k1': 'hard' }); rec(same2(t, '2026-11-27d'), 'qok-dk-k1=hard does nothing on table 2026-11-27d (it belongs to table 27c)', JSON.stringify(t.dk));
     t = await readTable({ 'qok-dk-k1': 'hard', 'qok-balance': '27a' }); rec(same2(t, '2026-11-27a'), 'qok-dk-k1=hard does nothing on an older table', JSON.stringify(t.dk));
     await L.bootSave(page, seed({ mapId: 'overworld', x: 69, y: 256, floor: 1 }, fx.doors.g1.mosswarden.record.state), { settle: 1200, extra: { 'qok-balance': '0' } });
     const goff = await roll(page);

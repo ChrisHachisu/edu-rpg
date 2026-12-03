@@ -29,7 +29,7 @@ ALL=("check bag" "check quests" "check keypad" "check ui-hud" "check ui-japanese
   # Balance gate: the boss rows are judged with the morning's effort child (HONEST_CHILD=effort); B2's independent child keeps
   # 16 of 21 Demon King rows red by design, so its rows are printed by an information-only job that never fails the run.
   "HONEST_CHILD=effort check balance" "info check balance gk g1 g2 g3 g4 g5 g6"
-  "check quiz-content" "check words" "check sound"
+  "check quiz-content" "check words" "check sound" "check automap"
   "check battle-stage" "check ui-polish" "FIELD_DPR=2 check town-looks" "check dungeon-looks-fd1" "check dungeon-looks-fd2" "jump"
   "probe logic" "probe towns" "probe hosted" "probe wind_gate" "probe mouths" "probe walk" "probe resume")
 [ $# -gt 0 ] || set -- "${ALL[@]}"

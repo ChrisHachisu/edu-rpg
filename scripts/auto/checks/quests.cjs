@@ -217,7 +217,9 @@ G.act1 = async () => {
   let c = await S.compass();
   S.rec('compass after the Sage asks: an Act 1 door (the Crystal Cave)', !!c && A1_DOORS.includes(c.ox + ',' + c.oy), c);
   await S.boss('serpent'); c = await S.compass();
-  S.rec('compass with the Serpent beaten (simulated): back to Millbrook, where the Sage lives', same(c, door('millbrook')), c);
+  // Owner's ruling, 3 Dec 2026 (packet 1, c2 = b): the report waits in the quest log; the compass goes on to Ironkeep.
+  S.rec('compass with the Serpent beaten (simulated): on to Ironkeep (packet 1 c2: the Sage\'s report waits in the quest log)', same(c, door('ironkeep')), { compass: c, ironkeep: at('ironkeep'), millbrook: at('millbrook') });
+  S.rec('The Crystal Passage stays in the quest log, ready to report', (await S.q()).active.includes('crystalCaveGate'), (await S.q()).active);
   await back('millbrook');
   q0 = await S.q(); r = await talkFor('sage', 'finished', 'crystalCaveGate', 'the Sage, Serpent beaten'); q = await S.q();
   S.rec('the Sage takes the report in Millbrook: The Crystal Passage done, 100 gold', q.done.includes('crystalCaveGate') && q.gold === q0.gold + 100, { done: q.done, gold: [q0.gold, q.gold] });
@@ -371,34 +373,49 @@ G.act4b = async () => {
 };
 
 // ---------------------------------------------------------------- act5a: the veteran, and Kiki at Haven's Edge
+// Owner's ruling, 3 Dec 2026 (packet 1, c1 = b): after Last Bastion the compass goes straight to the four portals. The Four
+// Relics starts by itself once she has been to Last Bastion (no longer after Kiki's Resolve); Thin the Ranks and Kiki's
+// Resolve are optional side quests: still given, still paid, never where the compass points.
+const portals = ['Portal - Stormreach Isles', 'Portal - Frostfall Peaks', 'Portal - Sunken Temple', 'Portal - Twilight Realm'];
+const aPortal = c => portals.some(p => same(c, door(p)));
+// the compass with some quests set aside (the bundle points at an active quest's target first)
+const compassWithout = ids => S.ev(ids => { const s = window.__GAME_STATE__.player.state, w = window.__PHASER_GAME__.scene.getScene('WorldMapScene'), a = s.activeQuests.slice();
+  s.activeQuests = a.filter(x => !ids.includes(x)); try { const t = w.getCompassTarget(); return t ? { ox: t.ox, oy: t.oy } : null; } finally { s.activeQuests.splice(0, s.activeQuests.length, ...a); } }, ids);
 G.act5a = async () => {
   const done = [...A1Q, 'gordosOre', 'stormPass', 'shadowGate', 'lunasMap', 'desertGate', 'ancientRelic', 'flameCloak', 'magmaPath', 'lunasProphecy', 'volcanicGate'];
   await S.open(base({ ...exitOf('lastBastion'), flags: flagsOf('mosswarden', 'serpent', 'stormHarpy', 'dragon', 'sandSerpentQueen', 'sandGolem', 'lavaWyrm', 'crystalHydra', 'flameTitan'), completedQuests: done,
     activeQuests: ['kikisChallenge', 'kikisRescue'], progress: { kikisChallenge: { kiki: 1, crab: 2 }, kikisRescue: { hauntedForest: 1 } } }));
   let c = await S.compass();
   S.rec('Act 5 with the Act 1 crab hunt and Kiki\'s Shadow both open: the compass points at Haven\'s Edge, where Kiki is (not back to Act 1)', same(c, door('havensEdge')), c);
-  await S.enterTown('lastBastion');
+  await S.settle(3); let q = await S.q(); c = await compassWithout(['kikisRescue', 'kikisChallenge']);
+  S.rec('Act 5 before Last Bastion (Kiki\'s quests set aside): the compass points at Last Bastion, and The Four Relics has not started (packet 1 c1)', same(c, door('lastBastion')) && !q.active.includes('portalRelics'), { compass: c, active: q.active });
+  await S.enterTown('lastBastion'); await S.settle(4); q = await S.q(); let h = await S.heard();
+  S.rec('The Four Relics starts by itself once she has been to Last Bastion (packet 1 c1: no longer after Kiki\'s Resolve)', q.active.includes('portalRelics') && h.toast.length > 0, { active: q.active, toast: h.toast });
   let r = await talkFor('veteran', 'started', 'demonBarracksQuest', 'the veteran');
-  S.rec('Last Bastion: the veteran gives Thin the Ranks', r.started.includes('demonBarracksQuest'), r.started);
+  S.rec('Last Bastion: the veteran gives Thin the Ranks (optional side quest)', r.started.includes('demonBarracksQuest'), r.started);
+  await S.settle(3); await S.leaveTown(); c = await compassWithout(['kikisRescue', 'kikisChallenge']);
+  S.rec('compass with Thin the Ranks active (Kiki\'s quests set aside): a portal, not the Demon Barracks (packet 1 c1)', aPortal(c) && !same(c, door('demonBarracks')), c);
+  await back('lastBastion');
   await S.progress('defeat', 'demon', 10);
-  r = await talkFor('veteran', 'finished', 'demonBarracksQuest', 'the veteran, 10 demons beaten (simulated)'); let q = await S.q();
+  r = await talkFor('veteran', 'finished', 'demonBarracksQuest', 'the veteran, 10 demons beaten (simulated)'); q = await S.q();
   S.rec('the veteran takes the report: the Holy Blade', q.done.includes('demonBarracksQuest') && q.own.holyBlade === 1, { done: q.done, holyBlade: q.own.holyBlade });
-  await S.settle(4); await S.leaveTown();
+  await S.settle(4); await S.leaveTown(); c = await compassWithout(['kikisRescue', 'kikisChallenge']);
+  S.rec('compass with Thin the Ranks done and the Barracks not cleared: a portal (the story chain is led past the Barracks, packet 1 c1)', aPortal(c), c);
   await S.travel('havensEdge'); await S.enterTown('havensEdge');
   r = await talkFor('kiki', 'finished', 'kikisRescue', 'Kiki at Haven\'s Edge'); q = await S.q();
   S.rec('finding Kiki at Haven\'s Edge ends Kiki\'s Shadow: the Iron Helm', q.done.includes('kikisRescue') && q.own.ironHelm === 1, { done: q.done, finished: r.finished, ironHelm: q.own.ironHelm });
   await S.settle(4); await S.heard();
-  r = await talkFor('kiki', 'started', 'kikisResolve', 'Kiki, her Act 5 quest'); let h = (await S.heard()).say.concat(r.lines); q = await S.q();
+  r = await talkFor('kiki', 'started', 'kikisResolve', 'Kiki, her Act 5 quest'); h = (await S.heard()).say.concat(r.lines); q = await S.q();
   S.rec('Haven\'s Edge Kiki gives Kiki\'s Resolve, in its own line about the Void Rift (not the crab line), though the crab hunt is still open', r.started.includes('kikisResolve') && says(h, ROWS['quest.kikisResolve.ask'].en) && q.active.includes('kikisChallenge') && (q.prog.kikisChallenge || {}).crab === 2,
     { started: r.started, active: q.active, shown: h.map(t => t.slice(0, 90)) });
   await S.leaveTown(); c = await S.compass();
-  S.rec('compass with Kiki\'s Resolve taken: the Void Rift', same(c, door('voidRift')), c);
+  S.rec('compass with Kiki\'s Resolve taken: still a portal, not the Void Rift (packet 1 c1: the Rift is optional)', aPortal(c) && !same(c, door('voidRift')), c);
   await S.progress('visit', 'voidRift'); c = await S.compass();
-  S.rec('compass with the Void Rift visited (simulated): Haven\'s Edge', same(c, door('havensEdge')), c);
+  S.rec('compass with the Void Rift visited (simulated): still a portal, not back to Haven\'s Edge (packet 1 c1)', aPortal(c), c);
   await back('havensEdge');
-  await S.heard(); r = await talkFor('kiki', 'finished', 'kikisResolve', 'Kiki, report'); await S.settle(); q = await S.q(); h = await S.heard();
+  await S.heard(); r = await talkFor('kiki', 'finished', 'kikisResolve', 'Kiki, report'); await S.settle(); q = await S.q();
   S.rec('Kiki takes the report: Kiki\'s Resolve done, the Gale Shield', q.done.includes('kikisResolve') && q.own.galeShield === 1, { done: q.done, galeShield: q.own.galeShield });
-  S.rec('The Four Relics starts by itself after Kiki\'s Resolve', q.active.includes('portalRelics') && h.toast.length > 0, { active: q.active, toast: h.toast });
+  S.rec('The Four Relics is still active after Kiki\'s Resolve (it started at Last Bastion)', q.active.includes('portalRelics'), { active: q.active });
 };
 
 // ---------------------------------------------------------------- act5b: The Four Relics, the Sentinel fought for real, The Final Battle
@@ -406,10 +423,16 @@ G.act5b = async () => {
   const done = [...A1Q, 'gordosOre', 'stormPass', 'kikisRescue', 'shadowGate', 'lunasMap', 'desertGate', 'ancientRelic', 'flameCloak', 'magmaPath', 'lunasProphecy', 'volcanicGate', 'demonBarracksQuest', 'kikisResolve'];
   // the Act 5 towns seen and its two dungeons cleared: the bundle's story chain names every dungeon boss in order before the portals
   const flags = { ...flagsOf('mosswarden', 'serpent', 'stormHarpy', 'dragon', 'sandSerpentQueen', 'sandGolem', 'lavaWyrm', 'crystalHydra', 'flameTitan', 'warGeneralMalachar', 'nullDevourer'), 'compass.visited.lastBastion': true, 'compass.visited.havensEdge': true };
-  await S.open(base({ ...exitOf('havensEdge'), flags, completedQuests: done, inventory: [{ itemId: 'herb', quantity: 5 }, { itemId: 'galeShield', quantity: 1 }] }));
+  // Packet 1 c1 (3 Dec 2026): a record that went straight from Last Bastion to the portals, the Barracks and the Rift never
+  // entered and their quests never taken: The Four Relics starts, the compass points at a portal, nothing waits on the side quests.
+  const skipDone = done.filter(id => id !== 'demonBarracksQuest' && id !== 'kikisResolve');
+  const skipFlags = { ...flagsOf('mosswarden', 'serpent', 'stormHarpy', 'dragon', 'sandSerpentQueen', 'sandGolem', 'lavaWyrm', 'crystalHydra', 'flameTitan'), 'compass.visited.lastBastion': true };
+  await S.open(base({ ...exitOf('lastBastion'), flags: skipFlags, completedQuests: skipDone, inventory: [{ itemId: 'herb', quantity: 5 }] }));
   await S.settle(5); let q = await S.q(), c = await S.compass();
+  S.rec('a record that skipped the Demon Barracks and the Void Rift (packet 1 c1): The Four Relics starts by itself after Last Bastion, the compass points at a portal', q.active.includes('portalRelics') && aPortal(c), { active: q.active, compass: c });
+  await S.boot(base({ ...exitOf('havensEdge'), flags, completedQuests: done, inventory: [{ itemId: 'herb', quantity: 5 }, { itemId: 'galeShield', quantity: 1 }] }));
+  await S.settle(5); q = await S.q(); c = await S.compass();
   S.rec('a record with Kiki\'s Resolve done: The Four Relics starts by itself', q.active.includes('portalRelics'), q.active);
-  const portals = ['Portal - Stormreach Isles', 'Portal - Frostfall Peaks', 'Portal - Sunken Temple', 'Portal - Twilight Realm'];
   S.rec('compass with The Four Relics active (Demon Barracks and Void Rift cleared): one of the four portals', portals.some(p => same(c, door(p))), c);
   await S.progress('defeat', 'swordWraith'); await S.page.waitForTimeout(600); q = await S.q();
   S.rec('a win over the Sword Wraith\'s hunter (simulated; the Wraith itself not beaten) does not count as the Wraith for The Four Relics', !((q.prog.portalRelics || {}).swordWraith > 0), q.prog.portalRelics);

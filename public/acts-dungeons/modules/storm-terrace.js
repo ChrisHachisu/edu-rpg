@@ -56,15 +56,16 @@
     if (M.opt.indexOf('b') >= 0 && M.strike > 1) M.strike = 1;              // option (b): the slot keeps its length, so the calm after a strike grows by the tick the strike lost
     return M;
   }
-  // Day 4 (kid-timing track KT), the narrow-band floors: two options the owner has not ruled on, each behind its own value
-  // of the kid-timing switch, neither on by default. localStorage 'qok-kid-timing' = 'a': a strike covers fewer bands at
-  // once (thin, below); 'b': a strike lasts one tick instead of two; 'ab': both; '1': the age rule with neither option.
-  // SPIRE_OPT is what plays for each age group when the switch is not set ('' = neither: one line to change after the
-  // ruling). With the switch at '0', or a grade the helper does not know, the plan plays and no option applies.
-  var SPIRE_OPT = { young: '', mid: '', high: '' };
-  function spireOpt() {
+  // Day 4 (kid-timing track KT), the narrow-band floors: two options, each behind its own value of the kid-timing switch.
+  // localStorage 'qok-kid-timing' = 'a': a strike covers fewer bands at once (thin, below) on every floor; 'b': a strike
+  // lasts one tick instead of two; 'ab': both; '1': the age rule with neither option (the default before 3 Dec 2026).
+  // Owner's ruling, 3 Dec 2026 (packet 1, c8 = c, "fewer bolts on those floors"): with the switch not set, option (a) plays
+  // on the narrow floors 3F, 4F and 6F only, at every grade (SPIRE_A_FLOORS); option (b) stays off. Glow, strike length and
+  // rhythm are unchanged. With the switch at '0', or a grade the helper does not know, the plan plays and no option applies.
+  var SPIRE_A_FLOORS = { 3: 1, 4: 1, 6: 1 };
+  function spireOpt(floor) {
     var v = null; try { v = window.localStorage.getItem('qok-kid-timing'); } catch (e) {}
-    return (v === 'a' || v === 'b' || v === 'ab') ? v : (v === '1' ? '' : (SPIRE_OPT[KT.tier()] || ''));
+    return (v === 'a' || v === 'b' || v === 'ab') ? v : (v === '1' ? '' : (SPIRE_A_FLOORS[+floor] ? 'a' : ''));
   }
   // Option (a): every plan group's stones are struck in two turns instead of one. A group's bands (its connected runs of
   // cells) are dealt out one by one, top to bottom, each taking the other turn from its nearest band already dealt, so
@@ -101,7 +102,7 @@
   function ready(ctx) {
     var S = ctx.state; if (S.ok) return true;
     var K = kit(); if (!K) return false;
-    S.K = K; S.ms = K.tickMs(ctx.mechanic.params); S.opt = KT.young() ? spireOpt() : '';
+    S.K = K; S.ms = K.tickMs(ctx.mechanic.params); S.opt = KT.young() ? spireOpt(ctx.floor) : '';
     S.M = kidScale(S.opt.indexOf('a') >= 0 ? thin(model(ctx)) : model(ctx), S.ms, S.opt); S.grace = Math.max(4, Math.round(2500 / S.ms)); S.spr = null; S.was = {};   // no bolt can hurt her in the first 2.5 s on a floor (arrival, or Continue out on a terrace)
     S.tick = K.clock(ctx, 0, S.M.period, S.ms); K.quiet(ctx.scene);
     S.ok = true; return true;

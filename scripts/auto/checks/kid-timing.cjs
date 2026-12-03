@@ -165,30 +165,56 @@ function measure(page, kind) {
       }
     }
   } catch (e) { F.ok(false, 'kid-timing Shadow Cave checks ran', String(e).slice(0, 200)); }
-  // (3) Stormreach Spire 3F (a narrow-band floor): the two options the owner has not ruled on, each behind its own value
-  // of the switch and neither on unless asked for. 'b': a strike lasts one tick. 'a': a strike covers fewer bands at once
-  // (every plan group is struck in two halves, so the period doubles); every terrace cell is still struck in its turn.
+  // (3) Stormreach Spire, the narrow-band floors. Owner's ruling, 3 Dec 2026 (packet 1, c8 = c, "fewer bolts on those floors"):
+  // with the switch not set, option 'a' (a strike covers fewer bands at once: every plan group is struck in two halves, so the
+  // period doubles) plays on 3F, 4F and 6F at every grade; 1F, 2F and 5F play neither option; option 'b' stays off. Before the
+  // ruling neither option played unless asked for ('1' now gives that state back). Every terrace cell is still struck in its
+  // turn, glow and strike as without it. The switch values keep working for testing: 'a', 'b', 'ab', '1', '0' (the plan).
   try {
-    const id = 'stormreachSpire', n = 3, name = 'Stormreach Spire 3F', pp = plan(id, n).mechanic.params;
+    const id = 'stormreachSpire';
     const read = () => page.evaluate(() => { const c = window.__QOK_DNG2__.ctx(), S = c.state, M = S.M, rows = c.mechanic.strikeGroups, G0 = (c.mechanic.params || {}).groups || 1;
       let planCells = 0, total = 0, halves = 0; for (const r of rows) for (let x = 0; x < r.length; x++) { const ch = r.charCodeAt(x) - 48; if (ch >= 0 && ch < G0) planCells++; }
       for (let g = 0; g < M.G; g++) for (const q of M.cells[g]) { total++; if (rows[q[1]].charCodeAt(q[0]) - 48 === g % G0) halves++; }
       return { opt: M.opt || '', G: M.G, glow: M.glow, strike: M.strike, gap: M.gap, period: M.period, pictures: S.spr ? S.spr.glow.length : 0, planCells, total, halves }; });
-    const at = async (sw, label) => { const s = await seed(page, id, n, '1', sw); return F.ok(s.pos.map === id && s.pos.floor === n && s.ready, `${name} reached (${label})`, `at ${s.pos.map} ${s.pos.floor}F`); };
-    let d = null;
-    if (await at(false, 'grade 1')) { d = await read(); F.info(`${name} grade 1`, JSON.stringify(d));
-      F.ok(d.opt === '' && d.G === pp.groups && d.strike === (pp.strikeTicks || 2), `${name} grade 1, switch not set: neither option plays`, `option '${d.opt}', ${d.G} groups, strike ${d.strike} ticks`); }
-    if (d && await at('b', "grade 1, qok-kid-timing='b'")) { const b = await read(); F.info(`${name} grade 1 'b'`, JSON.stringify(b));
-      F.ok(b.strike === 1 && b.glow === d.glow && b.gap === d.gap && b.G === d.G, `${name} grade 1, qok-kid-timing='b': a strike lasts one tick; glow, turn length and groups as without it`, `strike ${b.strike} tick(s), glow ${b.glow}, turn ${b.gap}, groups ${b.G} (without: ${d.strike}, ${d.glow}, ${d.gap}, ${d.G})`);
+    const at = async (n, sw, label) => { const s = await seed(page, id, n, '1', sw); return F.ok(s.pos.map === id && s.pos.floor === n && s.ready, `Stormreach Spire ${n}F reached (${label})`, `at ${s.pos.map} ${s.pos.floor}F`); };
+    const as = async (grade, sw) => { const r = await reloadAs(page, grade, sw); if (r !== true) throw new Error('reload ' + r); await page.waitForTimeout(300); return read(); };
+    const halved = (a, d) => a.G === 2 * d.G && a.period === 2 * d.period && a.glow === d.glow && a.strike === d.strike && a.gap === d.gap;
+    const whole = a => a.total === a.planCells && a.halves === a.total && a.pictures === a.G;
+    for (const n of [3, 4, 6]) {
+      const name = `Stormreach Spire ${n}F`, pp = plan(id, n).mechanic.params;
+      if (!await at(n, false, 'grade 1')) continue;
+      for (const grade of ['1', '3', '6']) {
+        const d = await as(grade, '1'), a = await as(grade, null);
+        F.info(`${name} grade ${grade}`, `'1': ${JSON.stringify(d)} | not set: ${JSON.stringify(a)}`);
+        F.ok(d.opt === '' && d.G === pp.groups && d.strike === (pp.strikeTicks || 2), `${name} grade ${grade}, qok-kid-timing='1': neither option (the state before the ruling)`, `option '${d.opt}', ${d.G} groups, strike ${d.strike} ticks`);
+        F.ok(a.opt === 'a' && halved(a, d), `${name} grade ${grade}, switch not set (packet 1 c8): fewer bolts at once, every plan group struck in two halves (twice the groups, twice the period; glow, strike and turn length as with '1')`, `option '${a.opt}', ${a.G} groups, period ${a.period} ticks, glow ${a.glow}, strike ${a.strike}, turn ${a.gap} (with '1': ${d.G}, ${d.period}, ${d.glow}, ${d.strike}, ${d.gap})`);
+        F.ok(whole(a), `${name} grade ${grade}, switch not set: every terrace cell is still struck, in a half of its own plan group, and every half has its glow picture`, `${a.total} of ${a.planCells} cells, ${a.halves} in their own group, ${a.pictures} pictures`);
+        if (grade === '1') {
+          const r = await measure(page, 'storm'), tol = (r.maxStepMs || 17) + 60;
+          F.ok(!r.timeout && Math.abs(r.drawnMs - r.stateMs) <= tol, `${name} grade 1, switch not set: the cue is drawn for the whole warning`, `drawn ${r.drawnMs} ms vs ${r.stateMs} ms (tolerance ${tol} ms)`);
+        }
+      }
+      if (n !== 3) continue;
+      // the other switch values, on 3F, grade 1
+      const d = await as('1', '1');
+      const b = await as('1', 'b'); F.info(`${name} grade 1 'b'`, JSON.stringify(b));
+      F.ok(b.opt === 'b' && b.strike === 1 && b.glow === d.glow && b.gap === d.gap && b.G === d.G, `${name} grade 1, qok-kid-timing='b': a strike lasts one tick; glow, turn length and groups as with '1'`, `strike ${b.strike} tick(s), glow ${b.glow}, turn ${b.gap}, groups ${b.G} (with '1': ${d.strike}, ${d.glow}, ${d.gap}, ${d.G})`);
       const r = await measure(page, 'storm'), tol = (r.maxStepMs || 17) + 60;
-      F.ok(!r.timeout && Math.abs(r.drawnMs - r.stateMs) <= tol, `${name} grade 1, qok-kid-timing='b': the cue is drawn for the whole warning`, `drawn ${r.drawnMs} ms vs ${r.stateMs} ms (tolerance ${tol} ms)`); }
-    if (d && await at('a', "grade 1, qok-kid-timing='a'")) { const a = await read(); F.info(`${name} grade 1 'a'`, JSON.stringify(a));
-      F.ok(a.G === 2 * d.G && a.period === 2 * d.period && a.glow === d.glow && a.strike === d.strike && a.gap === d.gap, `${name} grade 1, qok-kid-timing='a': every plan group is struck in two halves (twice the groups, twice the period; glow, strike and turn length as without it)`, `${a.G} groups, period ${a.period} ticks (without: ${d.G}, ${d.period})`);
-      F.ok(a.total === a.planCells && a.halves === a.total && a.pictures === a.G, `${name} grade 1, qok-kid-timing='a': every terrace cell is still struck, in a half of its own plan group, and every half has its glow picture`, `${a.total} of ${a.planCells} cells, ${a.halves} in their own group, ${a.pictures} pictures`);
-      const r = await measure(page, 'storm'), tol = (r.maxStepMs || 17) + 60;
-      F.ok(!r.timeout && Math.abs(r.drawnMs - r.stateMs) <= tol, `${name} grade 1, qok-kid-timing='a': the cue is drawn for the whole warning`, `drawn ${r.drawnMs} ms vs ${r.stateMs} ms (tolerance ${tol} ms)`); }
-    if (await at(true, "grade 1, qok-kid-timing='0'")) { const z = await read();
-      F.ok(z.opt === '' && z.G === pp.groups && z.glow === pp.glowTicks && z.strike === (pp.strikeTicks || 2) && z.gap === pp.ticksBetweenGroups, `${name} grade 1, qok-kid-timing='0': the plan plays (no option)`, `${z.G} groups, glow ${z.glow}, strike ${z.strike}, turn ${z.gap} ticks`); }
+      F.ok(!r.timeout && Math.abs(r.drawnMs - r.stateMs) <= tol, `${name} grade 1, qok-kid-timing='b': the cue is drawn for the whole warning`, `drawn ${r.drawnMs} ms vs ${r.stateMs} ms (tolerance ${tol} ms)`);
+      const a = await as('1', 'a'); F.info(`${name} grade 1 'a'`, JSON.stringify(a));
+      F.ok(a.opt === 'a' && halved(a, d) && whole(a), `${name} grade 1, qok-kid-timing='a': every plan group is struck in two halves, every cell still struck`, `${a.G} groups, period ${a.period} ticks (with '1': ${d.G}, ${d.period})`);
+      const ab = await as('1', 'ab');
+      F.ok(ab.opt === 'ab' && ab.strike === 1 && ab.G === 2 * d.G, `${name} grade 1, qok-kid-timing='ab': both options`, `${ab.G} groups, strike ${ab.strike}`);
+      if (await at(n, true, "grade 1, qok-kid-timing='0'")) { const z = await read();
+        F.ok(z.opt === '' && z.G === pp.groups && z.glow === pp.glowTicks && z.strike === (pp.strikeTicks || 2) && z.gap === pp.ticksBetweenGroups, `${name} grade 1, qok-kid-timing='0': the plan plays (no option)`, `${z.G} groups, glow ${z.glow}, strike ${z.strike}, turn ${z.gap} ticks`); }
+    }
+    // the other floors keep their groups: neither option plays there with the switch not set, at any grade
+    for (const n of [1, 2, 5]) {
+      const name = `Stormreach Spire ${n}F`, pp = plan(id, n).mechanic.params;
+      if (!await at(n, false, 'grade 1')) continue;
+      for (const grade of ['1', '3', '6']) { const a = await as(grade, null);
+        F.ok(a.opt === '' && a.G === pp.groups && a.strike === (pp.strikeTicks || 2), `${name} grade ${grade}, switch not set: neither option (not a narrow floor)`, `option '${a.opt}', ${a.G} groups, strike ${a.strike} ticks`); }
+    }
   } catch (e) { F.ok(false, 'kid-timing Stormreach option checks ran', String(e).slice(0, 200)); }
   await browser.close();
   F.done('kid-timing');

@@ -778,11 +778,20 @@
   //            act she is in (Haven's Edge in Act 5, Greenhollow in Act 1; the bundle always names
   //            Greenhollow) and leaves Acts 2-4 to the story chain. The north of Act 4 is reached
   //            through the Magma Tunnels, which the bundle's story chain does not name.
+  //   OPTIONAL Owner's ruling, 3 Dec 2026 (packet 1, c1 = b and c2 = b). (c2) The Sage's Crystal Cave report
+  //            waits in the quest log: once the Serpent has fallen the compass goes on to Ironkeep, and a
+  //            player who walks back is still paid. (c1) After Last Bastion the compass and the story go
+  //            straight to the four portals: The Four Relics starts by itself once The Volcanic Forge is
+  //            done and she has been to Last Bastion (the table waits for Kiki's Resolve). Thin the Ranks
+  //            and Kiki's Resolve stay in the log, the Demon Barracks and the Void Rift stay open, and
+  //            neither pulls the compass, gates a portal or gates the Demon King.
   var QR_ON = true; try { QR_ON = localStorage.getItem('qok-quest-repairs') !== '0'; } catch (e) {}
   var AUTO = ['stormPass', 'kikisRescue', 'shadowGate', 'desertGate', 'magmaPath', 'volcanicGate', 'portalRelics', 'finalBattle'];
   var AUTO_END = { stormPass: 1, shadowGate: 1, desertGate: 1, magmaPath: 1, volcanicGate: 1, portalRelics: 1, finalBattle: 1 };
   var VISIT_BOSS = { hauntedForest: 'phantomStag', voidRift: 'nullDevourer' };    // dungeons no quest gates: cleared = visited
   var QASK = { crystalCaveGate: 'npc.sage.postQuest' };                             // a bundle line that fits
+  var SIDE = { demonBarracksQuest: 1, kikisResolve: 1 };                             // OPTIONAL (c1): never steer the compass
+  var QAFTER = { portalRelics: { quests: ['volcanicGate'], flag: 'compass.visited.lastBastion' } };   // OPTIONAL (c1): replaces the table's prerequisites
   var ONCE_DROPS = ['galeShield', 'frostbrand', 'magmaBlade', 'flameCloak'];
   var ACT1_TOWNS = { greenhollow: 1, millbrook: 1, portSapphire: 1 };
   var QDEF = {}, TALK = null, calmTicks = 0;
@@ -849,7 +858,7 @@
   }
   function qWants(p, d) {
     if (p.activeQuests.indexOf(d.id) >= 0 || p.completedQuests.indexOf(d.id) >= 0) return false;
-    var pre = d.prerequisites || [], ok = true;
+    var aft = QAFTER[d.id], pre = aft ? aft.quests : (d.prerequisites || []), ok = !aft || !!p.storyFlags[aft.flag];
     for (var i = 0; i < pre.length; i++) if (p.completedQuests.indexOf(pre[i]) < 0 && !p.storyFlags[pre[i]]) ok = false;
     return ok || d.objectives.some(function (o) { return o.type === 'defeat' && bossDown(o.targetId); });
   }
@@ -967,12 +976,24 @@
     if (!(x >= 0 && y >= 0 && x < GW && y < GH)) return 0;
     return cellAct(x, y) === 1 ? 1 : OWN[y * GW + x];
   }
+  function portalAt() {
+    var f = p0flags();
+    for (var i = 0; i < PORTALS.length; i++) {
+      if (f['boss.' + PORTALS[i][2] + '.defeated']) continue;
+      var L = COMPASS[PORTALS[i][0] + ',' + PORTALS[i][1]]; return L ? { ox: L.at[0], oy: L.at[1], __acts: true } : null;
+    }
+    return null;
+  }
+  function p0flags() { return (pstate() || {}).storyFlags || {}; }
   function doorAt(mapId) { var L = DOOR[mapId]; return L ? { ox: L.at[0], oy: L.at[1], __acts: true } : null; }
   function qCompass(s, orig) {
     var p = pstate(), m = qm();
-    if (!p || !m || !p.activeQuests || !p.activeQuests.length) return orig.call(s);
-    var all = p.activeQuests, act = hereAct(s);
-    function only(list) { p.activeQuests = list; try { return orig.call(s); } finally { p.activeQuests = all; } }
+    if (!p || !m || !p.activeQuests) return orig.call(s);
+    var all = p.activeQuests, done = p.completedQuests, act = hereAct(s);
+    // OPTIONAL (c1): the bundle's story chain names the Barracks and the Rift for a player who took (or finished)
+    // their quests; for the length of the call those two quests are out of sight, so the chain leads past them.
+    function only(list) { p.activeQuests = list; if (done) p.completedQuests = done.filter(function (q) { return !SIDE[q]; });
+      try { return orig.call(s); } finally { p.activeQuests = all; p.completedQuests = done; } }
     for (var i = 0; i < all.length; i++) {
       var d = qdef(all[i]); if (!d) continue;
       var pr = (p.questProgress || {})[d.id] || {}, ready = m.isQuestReady(d.id, p), t;
@@ -981,9 +1002,14 @@
         if (act === 1 && (pr.hauntedForest || 0) >= 1) return only([d.id]);     // the bundle's answer: the Greenhollow Kiki
         continue;
       }
+      if (SIDE[d.id]) continue;                           // OPTIONAL (c1): a side quest of Act 5
+      if (d.id === 'crystalCaveGate' && ready) continue;  // OPTIONAL (c2): the report waits; the story leads on to Ironkeep
       if (!ready && act > 0 && d.act < act) continue;     // an unfinished errand of an earlier act
       if (d.id === 'kikisChallenge' && ready && act > 1) { if (act === 5 && (t = doorAt('havensEdge'))) return t; continue; }
       if (d.id === 'gordosOre' && !ready && (pr.ironOre || 0) < 3 && (t = doorAt('ironMine'))) return t;
+      // OPTIONAL (c1): The Four Relics names bosses the bundle cannot place, so it fell through to the story chain, which
+      // names Haven's Edge, the Barracks and the Rift first. Straight to the first portal whose guardian still stands.
+      if (d.id === 'portalRelics' && !ready && (t = portalAt())) return t;
       return only([d.id]);
     }
     return only([]);

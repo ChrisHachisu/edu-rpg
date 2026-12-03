@@ -109,7 +109,8 @@ SEGS.a1b = async () => {                       // Crystal Cave: the way from Act
   const ok = await dungeonGenerated('crystalCave', 'crystalCave', { want: s => s.bosses.includes('serpent') });
   const s = await S.st(); await S.shot('act2-arrival');
   S.rec('Crystal Cave lets her out on the Act 2 side', s.map === 'overworld' && s.x === door('Crystal Cave (Act 2 side)').exit[0] && s.y === door('Crystal Cave (Act 2 side)').exit[1], [s.map, s.x, s.y]);
-  await compassIs('Millbrook (the Sage is waiting for the Crystal Cave report; Ironkeep comes after it, see a2)', 'millbrook');
+  // Owner's ruling, 3 Dec 2026 (packet 1, c2 = b): the Sage's report waits in the quest log; the compass goes on to Ironkeep.
+  await compassIs('Ironkeep (packet 1 c2: the Sage\'s Crystal Cave report waits in the quest log)', 'Ironkeep');
 };
 
 // ---------------------------------------------------------------- helpers for the later acts
@@ -156,7 +157,8 @@ async function defeat(townName) {                // lose a battle on purpose: th
 // ---------------------------------------------------------------- Act 2
 SEGS.a2 = async () => {
   await S.open(load()); await S.buff();
-  await compassIs('Millbrook (the Sage is waiting for the Crystal Cave report)', 'millbrook');
+  await compassIs('Ironkeep (packet 1 c2: the Crystal Cave report is optional)', 'Ironkeep');
+  // the optional report, walked back to as a player may: the Sage still takes it
   await town('millbrook', async () => { await S.talk('sage', { want: s => has(s, 'crystalCaveGate') }); });
   await compassIs('Ironkeep (first Act 2 stop)', 'Ironkeep');
   await town('Ironkeep', async () => { const bs = await S.talk('blacksmith');
@@ -261,26 +263,34 @@ const qprog = (q, k) => S.ev(([q, k]) => ((window.__GAME_STATE__.player.state.qu
 SEGS.a5 = async () => {
   await S.open(load()); await S.buff();
   await town('Last Bastion', async () => { await questTalk('veteran', 'started', 'demonBarracksQuest', 'the Last Bastion veteran gives Thin the Ranks'); await S.talk('priestess'); await S.heal(); await S.townSave(); });
+  // Owner's ruling, 3 Dec 2026 (packet 1, c1 = b): after Last Bastion the story goes straight to the four portals. The Demon
+  // Barracks and the Void Rift are optional side dungeons; the robot still plays both (their quests must still work), but the
+  // compass points at the portals all the way.
+  await S.page.waitForTimeout(3000); await S.dismissAll();
+  { const q0 = await S.st(); S.rec('The Four Relics starts after Last Bastion (packet 1 c1)', q0.active.includes('portalRelics') || q0.done.includes('portalRelics'), { active: q0.active }); }
+  // Kiki's Shadow is still open here: its own compass rule (Kiki waits at Haven's Edge, on the way to the first portal) comes
+  // first. Not a Barracks or Rift step, so packet 1 c1 leaves it; the portal lines follow once she has met Kiki.
+  await compassIsWithout('kikisChallenge', 'Haven\'s Edge after Last Bastion while Kiki\'s Shadow is open (not the Barracks, packet 1 c1)', 'Haven\'s Edge');
   await continueHere('Last Bastion save point');
   await town("Haven's Edge", async () => { await S.talk('kiki'); await S.talk('prophetess'); await S.heal(); });
-  // The game's own Act 5 chain (quests AUDIT rows 18, 19, G12): Thin the Ranks -> Kiki's Resolve -> the four portals.
-  await compassIsWithout('kikisChallenge', 'the Demon Barracks (Thin the Ranks active)', 'Demon Barracks');
+  // The optional side quests (packet 1 c1): Thin the Ranks -> Kiki's Resolve, played for the record; the compass stays on the portals.
+  await compassIsWithout('kikisChallenge', 'the first portal, not the Demon Barracks (Thin the Ranks active, packet 1 c1)', 'Portal - Stormreach Isles');
   await dungeonAuthored('demonBarracks', 'Demon Barracks', 'mech/guard-lanterns.cjs');
   // Ten demons: real random encounters on the Demon's Threshold fields at the barracks door (the zone rolls `demon` 4 in 10).
   const d0 = await qprog('demonBarracksQuest', 'demon'); const t0 = Date.now();
   const e = await encounters(40, { maxMs: 600000, sideways: true, until: async () => (await qprog('demonBarracksQuest', 'demon')) >= 10 });
   const d1 = await qprog('demonBarracksQuest', 'demon'); await S.shot('ten-demons');
   S.rec('Thin the Ranks: 10 demons beaten in real random encounters (not simulated)', d1 >= 10, { before: d0, after: d1, won: e.won, met: e.met, secs: Math.round((Date.now() - t0) / 1000) });
-  await compassIsWithout('kikisChallenge', 'Last Bastion (10 demons beaten: report to the veteran)', 'Last Bastion');
+  await compassIsWithout('kikisChallenge', 'the first portal, not Last Bastion (10 demons beaten: the report is optional, packet 1 c1)', 'Portal - Stormreach Isles');
   await town('Last Bastion', async () => { await questTalk('veteran', 'finished', 'demonBarracksQuest', 'the veteran takes the report'); await S.dismissAll(); });
   const hb = await S.st(); S.rec('the veteran\'s reward, the Holy Blade, is in her bag', hb.inv.some(i => /^holyBlade/.test(i)), { inv: hb.inv });
   await town("Haven's Edge", async () => { await questTalk('kiki', 'started', 'kikisResolve', 'Haven\'s Edge Kiki gives Kiki\'s Resolve'); });
-  await compassIsWithout('kikisChallenge', 'the Void Rift (Kiki\'s Resolve active)', 'Void Rift');
+  await compassIsWithout('kikisChallenge', 'the first portal, not the Void Rift (Kiki\'s Resolve active, packet 1 c1)', 'Portal - Stormreach Isles');
   await dungeonAuthored('voidRift', 'Void Rift', 'mech/drifting-blocks.cjs');
   S.rec('Kiki\'s Resolve: the Void Rift visit counted by the game on the real walk in', (await qprog('kikisResolve', 'voidRift')) >= 1, await S.ev(() => window.__GAME_STATE__.player.state.questProgress.kikisResolve));
-  await compassIsWithout('kikisChallenge', 'Haven\'s Edge (Void Rift visited: report to Kiki)', "Haven's Edge");
+  await compassIsWithout('kikisChallenge', 'the first portal, not Haven\'s Edge (Void Rift visited: the report is optional, packet 1 c1)', 'Portal - Stormreach Isles');
   await town("Haven's Edge", async () => { await questTalk('kiki', 'finished', 'kikisResolve', 'Kiki takes the report'); await S.dismissAll(); });
-  const q = await S.st(); S.rec('The Four Relics starts after Kiki\'s Resolve', q.active.includes('portalRelics') || q.done.includes('portalRelics'), { active: q.active });
+  const q = await S.st(); S.rec('The Four Relics is still active after Kiki\'s Resolve (started at Last Bastion, packet 1 c1)', q.active.includes('portalRelics') || q.done.includes('portalRelics'), { active: q.active });
   await compassIsWithout('kikisChallenge', 'the first portal (Stormreach Isles) while the Demon Castle is sealed', 'Portal - Stormreach Isles');
   await S.shot('act5-mid');
 };

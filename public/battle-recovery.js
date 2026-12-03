@@ -295,25 +295,28 @@
  *
  * 2. BALANCE (tuning, one table, switchable).  Every value below is "shipped -> tuned" in the comment.
  *    localStorage['qok-balance'] picks the table (day 4 B2: every earlier table stays in the file and can be chosen):
- *      (not set)  the current table, 2026-11-27c, when quiz bank v2 is live; table 2026-11-27a when the old
- *                 bank is live (qok-quiz2=0): 27b and 27c were tuned for the longer answers of bank v2
- *      '27c'      the current table whatever the bank
+ *      (not set)  the current table, 2026-11-27d, when quiz bank v2 is live; table 2026-11-27a when the old
+ *                 bank is live (qok-quiz2=0): 27b, 27c and 27d were tuned for the longer answers of bank v2
+ *      '27d'      the current table whatever the bank (3 Dec 2026, packet 1 c6: the Demon King beaten on the
+ *                 first try by about 1 child in 2 at every grade)
+ *      '27c'      the table of 28 Nov 2026 (Demon King won about 2 tries in 3)
  *      '27b'      the table of the afternoon of 2026-11-27 (bank v2, Demon King of grades K and 1 with the harder hits)
  *      '27a'      the table of the morning of 2026-11-27 (the last one tuned on the old bank)
  *      '0'        the shipped numbers, zones included
- *    localStorage['qok-dk-k1'] = 'hard' (table 27c only) gives the Demon King of grades K and 1 the harder
+ *    localStorage['qok-dk-k1'] = 'hard' (with qok-balance=27c only) gives the Demon King of grades K and 1 the harder
  *    hits of table 27b back (rage 1.7, charge 1.6); the default keeps the hits of 27a (rage 1.6, charge 1.5).
  *    Zones are the same in every table except '0'.
  *    Fields: hp/atk/def = the boss's base numbers (before the grade scale the engine applies:
  *    x0.85 grades K-2, x1.3 grades 5-6); regen/poison = fraction per turn; rage/charge = attack
- *    multipliers; chargeEvery = turns between charges; grade[g].scale = extra factor on
- *    hp/atk/def for that grade setting only.
+ *    multipliers; rageAt = the boss's HP share under which rage starts (both rage steps);
+ *    chargeEvery = turns between charges; grade[g].scale = extra factor on
+ *    hp/atk/def for that grade setting only.  Chest gold (chestGold) is the same in every table except '0'.
  */
 (function installBalanceAndBag(global) {
   'use strict';
   var CAP = 20;
   var BALANCE = {
-    version: '2026-11-27c',
+    version: '2026-11-27d',
     bosses: {
       // regen 0.07 -> 0.03; grades 5-6: hp/atk/def x0.77 (cancels the x1.3 grade scale for the first boss only);
       // 2026-11-27 grade 5: x0.65 (the grades K-2 fight: 78/17/10; x0.77 won 61% for the grade 5 child, x0.65 won 92-100% from every hero seen)
@@ -343,10 +346,20 @@
       // can be seen, both inside 55-80%, and the worst hit drops from 80% to 76% of her max HP.
       // 28 Nov (review of B2): grade 2 rage 1.75 -> 1.7 (the value of 27a). At 1.75 the worst single hit was 86% of an under-levelled
       // hero's max HP. At 1.75 the morning's child won 70% at grade 2 (band 55-80%); the softer hit should lift that a little, measured in the next full check.
-      demonKing:          { hp: 1500, regen: 0.01, poison: 0.02, rage: 1.5, charge: 1.6, grade: {
-        'k': { hp: 900, rage: 1.6, charge: 1.5 }, '1': { hp: 1050, rage: 1.6, charge: 1.5 }, '2': { hp: 1300, rage: 1.7, charge: 1.6 },
-        '3': { hp: 1400 }, '4': { hp: 1400 },
-        '5': { hp: 1250, rage: 1.3, charge: 1.45 }, '6': { hp: 1400, rage: 1.3, charge: 1.45 } } }
+      // 2026-11-27d (3 Dec 2026, owner's ruling packet 1 c6 = c: "a real final boss, half the children need a second try"):
+      // the Demon King is beaten on the first try by about 1 child in 2 at every grade (gate band 40-60%, effort child).
+      // 27c -> 27d, by grade (hp / rage / charge / rageAt / chargeEvery; rageAt and chargeEvery were the bundle's 0.3 and 4):
+      //   K 900/1.6/1.5 -> 780/1.65/1.5/0.62/3   1 1050/1.6/1.5 -> 900/1.65/1.5/0.6/3   2 1300/1.7/1.6 -> 1100/1.75/1.6/0.65/3
+      //   3 1400/1.5/1.6 -> 1200/1.5/1.6/0.45/3   4 1400/1.5/1.6 -> 1300/1.55/1.6/0.65/3   5 1250/1.3/1.45 -> 1100/1.3/1.45/0.6/3
+      //   6 1400/1.3/1.45 -> 1250/1.3/1.45/0.6/3
+      // Less HP keeps the fight short (won fights of the effort child about 290-360 s, limit 390 s; 27c ran 340-386 s); rage starts
+      // earlier (under 45-65 % of its HP instead of 30 %) and the charge comes every third turn instead of every fourth, so the fight
+      // is dangerous for longer without a bigger single hit (worst hit 71-78 % of the typical hero's max HP, limit 85 %; 27c 68-78 %).
+      // Tuning runs (seed 771204, effort child, three heroes, 102 tries a grade): /mnt/project-files/edu-rpg/autoloop/p1/REPORT-P1A.md.
+      demonKing:          { hp: 1500, regen: 0.01, poison: 0.02, rage: 1.5, charge: 1.6, rageAt: 0.6, chargeEvery: 3, grade: {
+        'k': { hp: 780, rage: 1.65, charge: 1.5, rageAt: 0.62 }, '1': { hp: 900, rage: 1.65, charge: 1.5 }, '2': { hp: 1100, rage: 1.75, charge: 1.6, rageAt: 0.65 },
+        '3': { hp: 1200, rageAt: 0.45 }, '4': { hp: 1300, rage: 1.55, rageAt: 0.65 },
+        '5': { hp: 1100, rage: 1.3, charge: 1.45 }, '6': { hp: 1250, rage: 1.3, charge: 1.45 } } }
     },
     // Ten dungeons roll a neighbour's monster table although the zone table holds one written for them.
     dungeonZones: {
@@ -364,11 +377,23 @@
     // The bundle's "Greenhollow Plains" rectangle (x < 70, y > 330) is where Greenhollow stood on the
     // old map.  The town now stands at (69,255), inside "Whispering Woods": wolves at her door.
     // The plains now also cover the town and the road south to Millbrook.
-    starterPlains: { from: 'whispering-woods', to: 'greenhollow-plains', xMax: 85, yMin: 240, yMax: 330 }
+    starterPlains: { from: 'whispering-woods', to: 'greenhollow-plains', xMax: 85, yMin: 240, yMax: 330 },
+    // Owner's ruling, 3 Dec 2026 (packet 1, c5 = c, "move chest gold earlier"): about 300 of the Crystal Cave's chest gold
+    // moves into the Whispering Woods Cave and Misty Grotto chests, same total. Gold added to what the bundle rolls when a
+    // chest opens (getTreasureReward: Math.random at open time, nothing of the floors' seeded generation is touched):
+    // Crystal Cave 20-44 -> 8-32 a chest (26 chests: -312), Whispering Woods Cave 8-22 -> 27-41 (8 chests: +152),
+    // Misty Grotto 8-22 -> 28-42 (8 chests: +160). A player who opens every chest of the three gets the same gold as before.
+    chestGold: { crystalCave: -12, whisperingWoodsCave: 19, mistyGrotto: 20 }
   };
 
   // Earlier tables, kept whole for the bosses that differ from the current one (a boss not named here has the current row).
   var OLDER = {
+    '2026-11-27c': {
+      demonKing:          { hp: 1500, regen: 0.01, poison: 0.02, rage: 1.5, charge: 1.6, grade: {
+        'k': { hp: 900, rage: 1.6, charge: 1.5 }, '1': { hp: 1050, rage: 1.6, charge: 1.5 }, '2': { hp: 1300, rage: 1.7, charge: 1.6 },
+        '3': { hp: 1400 }, '4': { hp: 1400 },
+        '5': { hp: 1250, rage: 1.3, charge: 1.45 }, '6': { hp: 1400, rage: 1.3, charge: 1.45 } } }
+    },
     '2026-11-27a': {
       celestialGuardian:  { regen: 0.03 },
       demonKing:          { hp: 1500, regen: 0.01, poison: 0.02, rage: 1.5, charge: 1.6, grade: {
@@ -382,8 +407,8 @@
         '5': { hp: 1250, rage: 1.35, charge: 1.45 }, '6': { hp: 1400, rage: 1.3, charge: 1.45 } } }
     }
   };
-  var DK_K1_HARD = { 'k': { hp: 900, rage: 1.7, charge: 1.6 }, '1': { hp: 1050, rage: 1.7, charge: 1.6 } };   // qok-dk-k1=hard: the 27b rows
-  var NAMES = { '27a': '2026-11-27a', '27b': '2026-11-27b', '27c': '2026-11-27c' };
+  var DK_K1_HARD = { 'k': { hp: 900, rage: 1.7, charge: 1.6 }, '1': { hp: 1050, rage: 1.7, charge: 1.6 } };   // qok-dk-k1=hard: the 27b rows, on table 27c
+  var NAMES = { '27a': '2026-11-27a', '27b': '2026-11-27b', '27c': '2026-11-27c', '27d': '2026-11-27d' };
   function ls(k) { try { return global.localStorage.getItem(k); } catch (_) { return null; } }
   function oldBank() { try { var q = global.__QOK_QUIZ2__; return q && typeof q.on === 'function' ? !q.on() : ls('qok-quiz2') === '0'; } catch (_) { return false; } }
   // which table is live: '0' (shipped numbers) or a version name
@@ -402,7 +427,7 @@
     var t = m && bossRow(m.id);
     if (!t) return m;
     var g = (t.grade && t.grade[String(grade)]) || {}, c = Object.assign({}, m);
-    if (m.id === 'demonKing' && which() === BALANCE.version && dkHard() && DK_K1_HARD[String(grade)]) g = DK_K1_HARD[String(grade)];
+    if (m.id === 'demonKing' && which() === NAMES['27c'] && dkHard() && DK_K1_HARD[String(grade)]) g = DK_K1_HARD[String(grade)];
     function pick(k) { return g[k] != null ? g[k] : t[k]; }
     if (pick('hp') != null) c.baseHp = pick('hp');
     if (pick('atk') != null) c.baseAtk = pick('atk');
@@ -486,9 +511,15 @@
     var wp = w && Object.getPrototypeOf(w);
     if (!wp || wp.__qokBag || typeof wp.tryOpenTreasure !== 'function') return !!(wp && wp.__qokBag);
     var oOpen = wp.tryOpenTreasure, oLoot = wp.getTreasureReward, oQuest = wp.applyQuestRewards;
+    // chest gold moved between Act 1 dungeons (BALANCE.chestGold; the shipped amounts with qok-balance=0)
+    function shiftGold(w, r) {
+      var d = on() && BALANCE.chestGold[w && w.currentMapId];
+      if (!d || !r || typeof r.gold !== 'number') return r;
+      var c = Object.assign({}, r); c.gold = Math.max(0, r.gold + d); return c;
+    }
     wp.getTreasureReward = function () {
       if (this.__qokChestLoot) { var r = this.__qokChestLoot; this.__qokChestLoot = null; return r; }
-      return oLoot.apply(this, arguments);
+      return shiftGold(this, oLoot.apply(this, arguments));
     };
     wp.tryOpenTreasure = function (x, y) {
       var plain = false;
@@ -501,7 +532,7 @@
           && !(this.goldenChestPos && this.goldenChestPos.x === x && this.goldenChestPos.y === y);
         if (plain) {
           // roll the chest once, before it opens: loot that will not fit leaves it shut
-          var loot = oLoot.call(this);
+          var loot = shiftGold(this, oLoot.call(this));
           if (loot && loot.itemId && !canAdd(loot.itemId)) { this.showMessage(Z('shop.inventoryFull')); return true; }
           this.__qokChestLoot = loot;
         }
