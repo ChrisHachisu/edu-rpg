@@ -183,6 +183,7 @@ window.__QOK_D4_UI__ = true;
   function record() {
     // The same shape the bundle's own save writes (version 4), built from the live state.
     var t = GS(); if (!t || !t.player) return null;
+    try { if (window.__QOK_AUTOMAP__) window.__QOK_AUTOMAP__.flush(); } catch (e) {}   // explored map into player.state first (AUTOMAP)
     var pt = (t.playtime || 0) + (Date.now() - (t.startTime || Date.now())) / 1000;
     var qs = null; try { qs = t.quizManager && t.quizManager.getStats ? t.quizManager.getStats() : null; } catch (e) {}
     return { version: 4, timestamp: Date.now(), player: clone(t.player.state), playtime: pt, quizStats: clone(qs) };
@@ -3859,6 +3860,7 @@ window.__QOK_D4_UI__ = true;
     ['keydown', 'keyup'].forEach(function (type) { fieldQuest.addEventListener(type, function (e) { e.stopImmediatePropagation(); }); });
     ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click'].forEach(function (type) { fieldMap.addEventListener(type, function (e) { e.preventDefault(); e.stopPropagation(); }); });
     fieldMap.addEventListener('pointerup', function () {
+      if (!AM_OFF) { amMapTap(getScene('WorldMapScene')); return; }   // AUTOMAP: icon -> corner -> full screen
       var wm = getScene('WorldMapScene'); fieldMapCollapsed = !fieldMapCollapsed;
       if (wm) { wm.minimapCollapsed = fieldMapCollapsed; wm.lastMinimapUpdate = 0; try { wm.renderMinimap(); } catch (e) {} }
       fieldMapDrawAt = 0; updateFieldHud();
@@ -4005,13 +4007,16 @@ window.__QOK_D4_UI__ = true;
     window.addEventListener('resize', function () { fieldMapCssPx = 0; });
     window.addEventListener('orientationchange', function () { fieldMapCssPx = 0; });
   } catch (e) {}
+  var MM_LATTICE = { 0:'#338033',1:'#aa9966',2:'#1a3366',3:'#225522',4:'#666666',5:'#887744',6:'#ffcc00',7:'#cc3333',8:'#9933cc',9:'#33cc66',10:'#226622',11:'#887744',12:'#cc3333',13:'#99bbdd',14:'#1a4d1a',15:'#4488cc',16:'#88aacc',17:'#d8e8f8',18:'#dfc86c',19:'#d4a840',20:'#887744' };
   function drawFieldMap(wm) {
     if (!fieldMapCanvas || !wm || !wm.mapData || !wm.mapData.length) return;
     var now = Date.now(); if (now - fieldMapDrawAt < 220) return; fieldMapDrawAt = now;
+    var amE = AM_OFF ? null : amEntryFor(wm);   // AUTOMAP: the explored set of this map (null = switched off / no map)
     var css = Math.max(1, fieldMapCss());
     var dpr = Math.max(1, Math.min(4, window.devicePixelRatio || 1)), pxw = Math.round(css * dpr);
     if (fieldMapCanvas.width !== pxw || fieldMapCanvas.height !== pxw) { fieldMapCanvas.width = pxw; fieldMapCanvas.height = pxw; }
     var ctx = fieldMapCanvas.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (amE && amE.dng) { amDrawDngCorner(ctx, css, amE, wm); return; }
     var map = wm.mapData, H = map.length, W = (map[0] || []).length, span = MM_SPAN, half = span >> 1;
     var sx = Math.max(0, Math.min(Math.max(0, W - span), wm.heroTileX - half));
     var sy = Math.max(0, Math.min(Math.max(0, H - span), wm.heroTileY - half));
@@ -4035,33 +4040,446 @@ window.__QOK_D4_UI__ = true;
     if (baked) {
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(baked, sx * MM_BAKE, sy * MM_BAKE, span * MM_BAKE, span * MM_BAKE, 0, 0, css, css);
+      if (amE) amFogBlit(ctx, amE, sx, sy, span, span, 0, 0, css, css);
       for (var k = 0; k < MM_ORDER.length; k++) {
         var kind = MM_ORDER[k], p = MM_PIN[kind], ki = MM_KINDS.indexOf(kind);
         for (var m = 0; m < MM_MARKS.length; m++) {
           var mk = MM_MARKS[m]; if (mk[0] !== ki) continue;
           if (mk[1] < sx - 1 || mk[1] > sx + span + 1 || mk[2] < sy - 1 || mk[2] > sy + span + 1) continue;
+          if (amE && !amSeen(amE, mk[1], mk[2])) continue;   // AUTOMAP: no pin in the dark
           mmPin(ctx, p, (mk[1] - sx + .5) * sc, (mk[2] - sy + .5) * sc);
         }
       }
     } else {
-      var col = { 0:'#338033',1:'#aa9966',2:'#1a3366',3:'#225522',4:'#666666',5:'#887744',6:'#ffcc00',7:'#cc3333',8:'#9933cc',9:'#33cc66',10:'#226622',11:'#887744',12:'#cc3333',13:'#99bbdd',14:'#1a4d1a',15:'#4488cc',16:'#88aacc',17:'#d8e8f8',18:'#dfc86c',19:'#d4a840',20:'#887744' };
+      var col = MM_LATTICE;
       for (var y = sy; y < Math.min(H, sy + span); y++) for (var x = sx; x < Math.min(W, sx + span); x++) {
         var tile = map[y] && map[y][x] != null ? map[y][x] : 2; ctx.fillStyle = col[tile] || '#111111';
         var special = tile === 6 || tile === 7 || tile === 9 || tile === 10 || tile === 12 || tile === 15 || tile === 16;
         var castle = tile === 8, n = castle ? 3 : (special ? 2 : 1), off = castle ? 1 : (special ? .5 : 0);
         ctx.fillRect((x - sx - off) * sc, (y - sy - off) * sc, Math.ceil(sc * n), Math.ceil(sc * n));
       }
+      if (amE) amFogBlit(ctx, amE, sx, sy, span, span, 0, 0, css, css);
     }
     ctx.strokeStyle = 'rgba(201,169,97,.28)'; ctx.lineWidth = 1; ctx.strokeRect(.5, .5, css - 1, css - 1);
     mmHero(ctx, (wm.heroTileX - sx) * sc, (wm.heroTileY - sy) * sc);
   }
+  // ============================================================
+  //  AUTOMAP — the self-filling map (fog of war). Owner-locked 2026-12-03, brief A1;
+  //  approved mockup: work/automap/site/index.html.
+  // ============================================================
+  // Every map starts dark and the hero lights what is around her as she moves:
+  //   * overworld (320x400) and the four 40x40 portal lands: a circle of AM_OW_R cells;
+  //   * dungeons: a flood from her cell through walkable cells only (8-neighbour), at most AM_DG_R
+  //     steps and inside a circle of AM_DG_R, plus every cell next to a lit floor cell, so the walls
+  //     show. Light never crosses a wall. Towns have no map.
+  // The play-screen map has three states, cycled by tapping the one map button (no new bottom-bar
+  // button): icon (wm.minimapCollapsed, as before) -> corner (the 146 px map) -> full (a full-screen
+  // map over the game; its X returns to icon). Dungeons get the corner map too, drawn as a parchment
+  // schematic of what was seen.
+  // NEVER A SECRET. Only walkable-vs-wall from the map grid, plus the marker tiles (chests, stairs,
+  // way up/out, crystal, boss), is ever drawn. The mechanic modules (acts-dungeons/modules) keep
+  // trip wires, spikes, cracked walls and glyph orders in their own state and never write them into
+  // mapData; authored floors are '#'/floor plus their asset tiles (dq-tiles a1dTiles). The one
+  // secret the GRID encodes is the engine's hidden passage (tile 17, walkable, painted as wall until
+  // its storyFlag hidden.<map>.f<floor>.<x>.<y> is set) and the hidden room behind it
+  // (findHiddenRoomTiles): both count as WALL here until found, exactly as the player sees them.
+  // SAVED INSIDE EACH SAVE: player.state.qokMap = { v:1, m:{ <key>:{ w, h, e, c?, l? } } }. The bundle's
+  // Rs spreads a saved player over its defaults and us.save() spreads player.state, so the field
+  // rides through manual save, auto save, the five slots and the boss-retry record. Keys: 'overworld',
+  // a portal land's map id, '<mapId>:<floor>' for a dungeon floor (the Haunted Forest's nine rooms are
+  // one 60x45 grid, so one key holds them all). e = explored bitset, c = what each explored dungeon
+  // cell showed (so a floor you left can still be drawn), l = its floor tag ('B2F'); both RLE + base64.
+  // Live bitsets are kept per player.state OBJECT: a load or a new game builds a new state and the
+  // maps are re-read from its qokMap (none = dark: no migration, New Game+ included). A defeat
+  // sends her to town on the SAME state, so the map in memory carries on.
+  // Off switch: localStorage['qok-automap']==='0' leaves every line of today's map behaviour alone.
+  var AM_OFF = false; try { AM_OFF = window.localStorage.getItem('qok-automap') === '0'; } catch (eAmOff) {}
+  var AM_OW_R = 11, AM_DG_R = 7, AM_FOG = [11, 13, 18], AM_DG_SPAN = 26;
+  var AM_SHEET = { bg: '#16130e', floor: '#d9c79c', wall: '#5a4630', ink: '#2b2116', frame: '#211b13' };
+  // canMove()'s dungeon branch: 1 wall, 4 chest, 5 lava, 7 boss, 14 crystal, 15 locked door, 18 sign,
+  // 23/28 blockers. Read-only copy, because canMove itself spends a dungeon key on a locked door.
+  var AM_BLOCK = { 1: 1, 4: 1, 5: 1, 7: 1, 14: 1, 15: 1, 18: 1, 23: 1, 28: 1 };
+  // cell classes: 0 unseen, 1 floor, 2 wall, 3 chest, 4 opened chest, 5 stairs down, 6 way up/out,
+  // 7 crystal, 8 boss. 1, 4, 5 and 6 can be walked on (light flows through them).
+  var AM_WALK = [0, 1, 0, 0, 1, 1, 1, 0, 0];
+  var amState = null, amMaps = {}, amEnc = {}, amLastCell = '', amFlushAt = 0, amGridRef = null, amGridAt = 0, amClsAt = 0;
+  var amHid = null;                 // { ref, sig, cells:{index:1} } hidden passages + rooms of the live grid
+  var amFull = false, amView = null, amFullEl = null, amFullCv = null, amFullTitle = null, amFullX = null, amFullFloors = null;
+  var amFullSig = '', amFullKey = null, amFloorText = '';
+  function amKind(wm) {
+    if (!wm || !wm.currentMapId) return null;
+    var id = wm.currentMapId, D = window.__QOK_DNG2__, SV = window.__QOK_SAVES__;
+    try { if (D && D.authored && D.authored(id)) return 'dng'; } catch (e) {}
+    if (wm.cullingEnabled || id === 'overworld') return 'open';
+    if (SV && SV.TOWNS) return SV.TOWNS[id] ? 'town' : 'dng';
+    // no save layer (no localStorage): the scene's own tile textures say town, as dq-tiles sceneKind does
+    try { var tg = wm.tileGrid, k = null; for (var y = 0; y < tg.length && !k; y++) for (var x = 0; x < (tg[y] || []).length; x++) { var s = tg[y][x]; if (s && s.texture && s.texture.key) { k = s.texture.key; break; } }
+      return /^town/.test(k || '') ? 'town' : 'dng'; } catch (e2) { return null; }
+  }
+  function amKeyOf(wm, kind) { return kind === 'open' ? String(wm.currentMapId) : wm.currentMapId + ':' + (wm.currentFloor || 1); }
+  // ---- encoding: alternating run lengths (bitset) / value,run pairs (classes), LEB128, base64 ----
+  function amB64(b) { var s = '', i; for (i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.slice(i, i + 8192)); return btoa(s); }
+  function amUnB64(t) { var s = atob(t || ''), b = new Array(s.length); for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; }
+  function amVar(o, v) { while (v >= 128) { o.push((v & 127) | 128); v = Math.floor(v / 128); } o.push(v); }
+  function amReader(b) { var p = 0; return { more: function () { return p < b.length; }, next: function () { var v = 0, m = 1, c; do { c = b[p++]; v += (c & 127) * m; m *= 128; } while (c & 128 && p < b.length); return v; } }; }
+  function amEncBits(ex) { var o = [], cur = 0, run = 0; for (var i = 0; i < ex.length; i++) { var b = ex[i] ? 1 : 0; if (b === cur) run++; else { amVar(o, run); cur = b; run = 1; } } amVar(o, run); return amB64(o); }
+  function amDecBits(t, n) { var ex = new Uint8Array(n), r = amReader(amUnB64(t)), p = 0, v = 0; while (r.more() && p < n) { var k = r.next(); if (v) ex.fill(1, p, Math.min(n, p + k)); p += k; v ^= 1; } return ex; }
+  function amEncCls(ex, cls) { var o = [], cur = -1, run = 0; for (var i = 0; i < ex.length; i++) { if (!ex[i]) continue; var c = cls[i]; if (c === cur) run++; else { if (run) { amVar(o, cur); amVar(o, run); } cur = c; run = 1; } } if (run) { amVar(o, cur); amVar(o, run); } return amB64(o); }
+  function amDecCls(t, ex) { var cls = new Uint8Array(ex.length), r = amReader(amUnB64(t)), i = 0; while (r.more()) { var c = r.next(), k = r.next(); while (k > 0 && i < ex.length) { if (ex[i]) { cls[i] = c; k--; } i++; } } return cls; }
+  // ---- the live maps of the current player.state ----
+  function amBind(st) {
+    if (amState === st) return;
+    amState = st; amMaps = {}; amEnc = {}; amLastCell = ''; amHid = null; amCloseFull(false);
+    var q = st && st.qokMap;
+    if (q && q.v === 1 && q.m && typeof q.m === 'object') for (var k in q.m) { var r = q.m[k]; if (r && r.w > 0 && r.h > 0 && typeof r.e === 'string') amEnc[k] = r; }
+  }
+  function amDecode(key) {
+    var r = amEnc[key]; if (!r) return null;
+    try { var n = r.w * r.h, ex = amDecBits(r.e, n), e = { w: r.w, h: r.h, ex: ex, dng: typeof r.c === 'string', cls: null, l: r.l || '', dirty: false, fog: null, fd: null };
+      if (e.dng) e.cls = amDecCls(r.c, ex); return e; } catch (e2) { return null; }
+  }
+  // The map for key, sized w x h: from memory, else from the save, else a new dark one. A stored grid
+  // of another size is dropped (the brief's guard against a floor whose shape changed).
+  function amGet(key, w, h, dng) {
+    var e = amMaps[key];
+    if (e && (e.w !== w || e.h !== h)) e = null;
+    if (!e) { e = amDecode(key); if (e && (e.w !== w || e.h !== h || e.dng !== !!dng)) e = null; }
+    if (!e) { e = { w: w, h: h, ex: new Uint8Array(w * h), dng: !!dng, cls: dng ? new Uint8Array(w * h) : null, l: '', dirty: false, fog: null, fd: null }; delete amEnc[key]; }
+    amMaps[key] = e; return e;
+  }
+  function amPeek(key) { return amMaps[key] || (amEnc[key] ? (amMaps[key] = amDecode(key)) : null); }
+  function amEntryFor(wm) {
+    var k = amKind(wm); if (k !== 'open' && k !== 'dng') return null;
+    var map = wm.mapData; if (!map || !map.length) return null;
+    return amGet(amKeyOf(wm, k), (map[0] || []).length, map.length, k === 'dng');
+  }
+  function amSeen(e, x, y) { return x >= 0 && y >= 0 && x < e.w && y < e.h && !!e.ex[y * e.w + x]; }
+  // ---- open air: a circle, and a 1 px per cell fog canvas kept up to date a few cells at a time ----
+  function amFogCanvas(e) {
+    if (e.fog) return e.fog;
+    var c = document.createElement('canvas'); c.width = e.w; c.height = e.h;
+    var x = c.getContext('2d'), im = x.createImageData(e.w, e.h), d = im.data;
+    for (var i = 0, n = e.w * e.h; i < n; i++) { d[i * 4] = AM_FOG[0]; d[i * 4 + 1] = AM_FOG[1]; d[i * 4 + 2] = AM_FOG[2]; d[i * 4 + 3] = e.ex[i] ? 0 : 255; }
+    x.putImageData(im, 0, 0); e.fog = c; e.fd = im; return c;
+  }
+  function amRevealOpen(e, cx, cy) {
+    var r = AM_OW_R, rr = r * r + r, x0 = Math.max(0, cx - r), x1 = Math.min(e.w - 1, cx + r), y0 = Math.max(0, cy - r), y1 = Math.min(e.h - 1, cy + r), any = false;
+    for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) {
+      if ((x - cx) * (x - cx) + (y - cy) * (y - cy) > rr) continue;
+      var i = y * e.w + x; if (e.ex[i]) continue; e.ex[i] = 1; any = true;
+      if (e.fd) e.fd.data[i * 4 + 3] = 0;
+    }
+    if (!any) return false;
+    e.dirty = true;
+    if (e.fog && x1 >= x0 && y1 >= y0) e.fog.getContext('2d').putImageData(e.fd, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+    return true;
+  }
+  // Soft edge: the 1 px per cell fog is scaled up with smoothing, so its border is a one-cell ramp.
+  function amFogBlit(ctx, e, sx, sy, sw, sh, dx, dy, dw, dh) {
+    var f = amFogCanvas(e), on = ctx.imageSmoothingEnabled;
+    // a source window larger than the map (a 40x40 portal land in an 80-cell window) is clipped to it
+    var cw = Math.min(sw, e.w - sx), ch = Math.min(sh, e.h - sy); if (cw <= 0 || ch <= 0) return;
+    ctx.imageSmoothingEnabled = true; ctx.drawImage(f, sx, sy, cw, ch, dx, dy, dw * cw / sw, dh * ch / sh); ctx.imageSmoothingEnabled = on;
+  }
+  // ---- dungeons: what a cell shows, hidden passages, and the flood ----
+  function amHidden(wm) {
+    var map = wm.mapData, st = amState, flags = (st && st.storyFlags) || {}, H = map.length, W = (map[0] || []).length;
+    if (!amHid || amHid.ref !== map) {
+      var list = []; for (var y = 0; y < H; y++) { var row = map[y]; if (row) for (var x = 0; x < W; x++) if (row[x] === 17) list.push(x, y); }
+      amHid = { ref: map, list: list, sig: null, cells: {} };
+    }
+    if (!amHid.list.length) return amHid.cells;
+    var pre = 'hidden.' + wm.currentMapId + '.f' + (wm.currentFloor || 1) + '.', sig = '';
+    for (var i = 0; i < amHid.list.length; i += 2) sig += flags[pre + amHid.list[i] + '.' + amHid.list[i + 1]] ? '1' : '0';
+    if (sig !== amHid.sig) {
+      var cells = {};
+      for (var j = 0; j < amHid.list.length; j += 2) {
+        if (sig.charAt(j / 2) === '1') continue;
+        var hx = amHid.list[j], hy = amHid.list[j + 1]; cells[hy * W + hx] = 1;
+        var room = []; try { room = typeof wm.findHiddenRoomTiles === 'function' ? wm.findHiddenRoomTiles(hx, hy) || [] : []; } catch (e) { room = []; }
+        for (var k = 0; k < room.length; k++) cells[room[k].ry * W + room[k].rx] = 1;
+      }
+      amHid.sig = sig; amHid.cells = cells;
+    }
+    return amHid.cells;
+  }
+  function amClass(map, x, y, W, hid) {
+    var row = map[y], t = row ? row[x] : undefined;
+    if (t === undefined || t === null) return 0;
+    if (hid[y * W + x]) return 2;
+    if (t === 4) return 3; if (t === 8) return 4; if (t === 9) return 5;
+    if (t === 6 || t === 10 || t === 11 || t === 12) return 6;
+    if (t === 14) return 7; if (t === 7) return 8;
+    return AM_BLOCK[t] ? 2 : 1;
+  }
+  function amRevealDng(e, wm, hx, hy) {
+    var map = wm.mapData, W = e.w, H = e.h, hid = amHidden(wm), r = AM_DG_R, rr = r * r + 1;
+    var walk = function (x, y) { return x >= 0 && y >= 0 && x < W && y < H && AM_WALK[amClass(map, x, y, W, hid)] === 1; };
+    // her cell is read from the sprite centre, which can sit inside the wall above her while her soles
+    // are on the floor below it: flood from the floor under her, never from inside a wall.
+    if (!walk(hx, hy)) { if (walk(hx, hy + 1)) hy++; else return false; }
+    var dist = {}, q = [hx, hy], h = 0, any = false; dist[hy * W + hx] = 0;
+    while (h < q.length) {
+      var x = q[h++], y = q[h++], d = dist[y * W + x];
+      for (var yy = y - 1; yy <= y + 1; yy++) for (var xx = x - 1; xx <= x + 1; xx++) {
+        if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+        var i = yy * W + xx;
+        if (!e.ex[i]) { e.ex[i] = 1; any = true; }
+        e.cls[i] = amClass(map, xx, yy, W, hid);
+        if (d + 1 <= r && dist[i] === undefined && (xx - hx) * (xx - hx) + (yy - hy) * (yy - hy) <= rr && AM_WALK[e.cls[i]] === 1) { dist[i] = d + 1; q.push(xx, yy); }
+      }
+    }
+    if (any) e.dirty = true;
+    return any;
+  }
+  // Re-read what every explored cell of the live floor shows now (a chest opened, a boss beaten, a
+  // passage found). Once a second, so no per-frame work proportional to the map.
+  function amRefreshCls(e, wm) {
+    var map = wm.mapData, W = e.w, hid = amHidden(wm), ch = false;
+    for (var i = 0, n = e.w * e.h; i < n; i++) { if (!e.ex[i]) continue; var c = amClass(map, i % W, (i / W) | 0, W, hid); if (c !== e.cls[i]) { e.cls[i] = c; ch = true; } }
+    if (ch) { e.dirty = true; fieldMapDrawAt = 0; amFullSig = ''; }
+  }
+  function amFloorTag(t) { var m = /(B?\d+F)\s*$/.exec(String(t || '')); return m ? m[1] : ''; }
+  function amFlush() {
+    var gs = window.__GAME_STATE__, st = gs && gs.player && gs.player.state; if (!st) return;
+    amBind(st);
+    var any = false;
+    for (var k in amMaps) { var e = amMaps[k]; if (!e || !e.dirty) continue;
+      var r = { w: e.w, h: e.h, e: amEncBits(e.ex) }; if (e.dng) { r.c = amEncCls(e.ex, e.cls); if (e.l) r.l = e.l; }
+      amEnc[k] = r; e.dirty = false; any = true; }
+    if (!any) return;
+    var m = {}; for (var j in amEnc) m[j] = amEnc[j];
+    st.qokMap = { v: 1, m: m };
+  }
+  // Flush right before every save. The instance methods are what every caller uses (tt.saveGame(),
+  // tt.autoSave(), the save layer's own hook and autoSaveNow); whichever wrapper lands last, the
+  // flush runs first. record() (boss retry, slot copies) flushes through __QOK_AUTOMAP__.flush.
+  function amWrapSaves(gs) {
+    ['saveGame', 'autoSave'].forEach(function (n) {
+      var f = gs[n]; if (typeof f !== 'function' || f.__qokAm) return;
+      var w = function () { try { amFlush(); } catch (e) {} return f.apply(this, arguments); };
+      w.__qokAm = true; gs[n] = w;
+    });
+  }
+  function amTick(wm) {
+    if (AM_OFF) return;
+    var gs = window.__GAME_STATE__, st = gs && gs.player && gs.player.state; if (!st) return;
+    amBind(st); amWrapSaves(gs);
+    var now = Date.now();
+    if (wm && sceneActive('WorldMapScene') && wm.hero && wm.mapData && wm.mapData.length && !wm.__a1dEntryWaiting) {
+      var kind = amKind(wm), map = wm.mapData;
+      if (kind === 'open' || kind === 'dng') {
+        // a map swap (dq-tiles replaces mapData inside loadMap) must settle before anything is lit
+        if (map !== amGridRef) { amGridRef = map; amGridAt = now; amLastCell = ''; }
+        else if (now - amGridAt >= 150) {
+          var key = amKeyOf(wm, kind), W = (map[0] || []).length, H = map.length, x = wm.heroTileX | 0, y = wm.heroTileY | 0;
+          var e = amGet(key, W, H, kind === 'dng'), cell = key + '|' + x + ',' + y;
+          var ft = kind === 'dng' && wm.floorText && wm.floorText.active !== false ? amFloorTag(wm.floorText.text) : '';
+          if (ft && ft !== e.l) { e.l = ft; e.dirty = true; }
+          if (cell !== amLastCell && x >= 0 && y >= 0 && x < W && y < H) {
+            amLastCell = cell;
+            if (kind === 'open' ? amRevealOpen(e, x, y) : amRevealDng(e, wm, x, y)) { fieldMapDrawAt = 0; amFullSig = ''; }
+          }
+          if (kind === 'dng' && now - amClsAt >= 1000) { amClsAt = now; amRefreshCls(e, wm); }
+        }
+      }
+    }
+    if (now - amFlushAt >= 1000) { amFlushAt = now; amFlush(); }
+  }
+  // ---- drawing the dungeon schematic ----
+  // cells [cx0, cx0+cw) x [cy0, cy0+ch) of e, cell (x,y) at X0 + (x - cx0) * sc
+  function amSheet(ctx, e, X0, Y0, sc, cx0, cy0, cw, ch) {
+    var W = e.w, H = e.h, ex = e.ex, cls = e.cls, xa = Math.max(0, Math.floor(cx0)), ya = Math.max(0, Math.floor(cy0));
+    var xb = Math.min(W, Math.ceil(cx0 + cw)), yb = Math.min(H, Math.ceil(cy0 + ch)), x, y, i, c;
+    var px = function (v) { return X0 + (v - cx0) * sc; }, py = function (v) { return Y0 + (v - cy0) * sc; };
+    for (y = ya; y < yb; y++) { var y0 = Math.floor(py(y)), y1 = Math.floor(py(y + 1));   // whole pixels: no seams between cells
+      for (x = xa; x < xb; x++) { i = y * W + x; if (!ex[i]) continue; c = cls[i]; var x0 = Math.floor(px(x));
+        ctx.fillStyle = c === 2 ? AM_SHEET.wall : AM_SHEET.floor; ctx.fillRect(x0, y0, Math.floor(px(x + 1)) - x0, y1 - y0); } }
+    ctx.strokeStyle = AM_SHEET.ink; ctx.lineWidth = Math.max(1, sc * .18); ctx.beginPath();
+    for (y = ya; y < yb; y++) for (x = xa; x < xb; x++) { i = y * W + x; if (!ex[i] || cls[i] === 2 || !cls[i]) continue;
+      if (x > 0 && cls[i - 1] === 2) { ctx.moveTo(px(x), py(y)); ctx.lineTo(px(x), py(y + 1)); }
+      if (x < W - 1 && cls[i + 1] === 2) { ctx.moveTo(px(x + 1), py(y)); ctx.lineTo(px(x + 1), py(y + 1)); }
+      if (y > 0 && cls[i - W] === 2) { ctx.moveTo(px(x), py(y)); ctx.lineTo(px(x + 1), py(y)); }
+      if (y < H - 1 && cls[i + W] === 2) { ctx.moveTo(px(x), py(y + 1)); ctx.lineTo(px(x + 1), py(y + 1)); } }
+    ctx.stroke();
+    var m = Math.max(3.5, Math.min(9, sc * .9));
+    for (y = ya; y < yb; y++) for (x = xa; x < xb; x++) { i = y * W + x; c = cls[i]; if (!ex[i] || c < 3) continue;
+      var cx = px(x + .5), cy = py(y + .5);
+      ctx.lineWidth = 1.2; ctx.strokeStyle = AM_SHEET.ink;
+      if (c === 3 || c === 4) { ctx.fillStyle = c === 4 ? '#8d877b' : '#c9a961'; ctx.fillRect(cx - m * .7, cy - m * .5, m * 1.4, m); ctx.strokeRect(cx - m * .7, cy - m * .5, m * 1.4, m); }
+      else if (c === 5 || c === 6) { var dn = c === 5 ? 1 : -1; ctx.fillStyle = c === 5 ? '#a8564e' : '#3d6f8f'; ctx.beginPath();
+        ctx.moveTo(cx - m, cy - m * .6 * dn); ctx.lineTo(cx + m, cy - m * .6 * dn); ctx.lineTo(cx, cy + m * .8 * dn); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+      else if (c === 7) { ctx.fillStyle = '#7fb7e0'; ctx.beginPath(); ctx.moveTo(cx, cy - m); ctx.lineTo(cx + m * .6, cy); ctx.lineTo(cx, cy + m); ctx.lineTo(cx - m * .6, cy); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+      else if (c === 8) { ctx.fillStyle = '#8a2f2f'; ctx.beginPath(); ctx.arc(cx, cy, m, 0, 6.2832); ctx.fill(); ctx.stroke(); } }
+  }
+  function amDrawDngCorner(ctx, css, e, wm) {
+    var span = AM_DG_SPAN, sc = css / span, cx0 = wm.heroTileX + .5 - span / 2, cy0 = wm.heroTileY + .5 - span / 2;
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, css, css); ctx.fillStyle = AM_SHEET.bg; ctx.fillRect(0, 0, css, css);
+    amSheet(ctx, e, 0, 0, sc, cx0, cy0, span, span);
+    ctx.strokeStyle = 'rgba(201,169,97,.28)'; ctx.lineWidth = 1; ctx.strokeRect(.5, .5, css - 1, css - 1);
+    mmHero(ctx, (wm.heroTileX + .5 - cx0) * sc, (wm.heroTileY + .5 - cy0) * sc);
+  }
+  // ---- the full-screen map ----
+  function amEnsureFull() {
+    if (amFullEl) return amFullEl;
+    var d = document.createElement('div'); d.id = 'qok-amfull'; d.hidden = true;
+    d.innerHTML = '<canvas id="qok-amfull-cv"></canvas><div id="qok-amfull-title"></div>' +
+      '<button type="button" id="qok-amfull-x"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
+      '<div id="qok-amfull-floors"></div>';
+    (document.body || document.documentElement).appendChild(d);
+    amFullEl = d; amFullCv = d.querySelector('#qok-amfull-cv'); amFullTitle = d.querySelector('#qok-amfull-title');
+    amFullX = d.querySelector('#qok-amfull-x'); amFullFloors = d.querySelector('#qok-amfull-floors');
+    // nothing under the sheet may react: every pointer, touch and click stops here (preventDefault on
+    // the touch end also stops the compatibility mouse events from reaching the game canvas)
+    ['pointerdown', 'pointerup', 'pointermove', 'touchstart', 'touchmove', 'touchend', 'mousedown', 'mouseup', 'click', 'wheel'].forEach(function (t) {
+      d.addEventListener(t, function (e) { if (e.cancelable) e.preventDefault(); e.stopPropagation(); }, { passive: false });
+    });
+    amFullX.addEventListener('pointerup', function () { amCloseFull(true); });
+    amFullX.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') amCloseFull(true); });
+    amFullFloors.addEventListener('pointerup', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('button[data-key]') : null; if (!b || b.disabled) return;
+      amView = b.getAttribute('data-key'); amFullSig = '';
+    });
+    window.addEventListener('resize', function () { amFullSig = ''; });
+    return d;
+  }
+  // Movement is shut while the sheet is up: keys are eaten in the capture phase at window (the
+  // stick's synthesised arrow keys are dispatched there too), Phaser's held keys are released on
+  // open and close, and the analog stick vector dq-tiles' movers read reads zero.
+  var amStickVal = null, amStickHooked = false, AM_STILL = { x: 0, y: 0, m: 0 };
+  function amHookInput() {
+    if (amStickHooked) return; amStickHooked = true;
+    try {
+      amStickVal = window.__DQ_STICK__;
+      Object.defineProperty(window, '__DQ_STICK__', { configurable: true, enumerable: true,
+        get: function () { return amFull ? AM_STILL : amStickVal; }, set: function (v) { amStickVal = v; } });
+    } catch (e) {}
+    ['keydown', 'keyup', 'keypress'].forEach(function (t) {
+      window.addEventListener(t, function (e) {
+        if (!amFull) return;
+        if (t === 'keydown' && e.key === 'Escape') amCloseFull(true);
+        if (e.target === amFullX && (e.key === 'Enter' || e.key === ' ')) return;
+        e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
+      }, true);
+    });
+  }
+  function amReleaseKeys() {
+    var wm = getScene('WorldMapScene');
+    try { if (wm && wm.input && wm.input.keyboard && wm.input.keyboard.resetKeys) wm.input.keyboard.resetKeys(); } catch (e) {}
+  }
+  function amOpenFull(wm) {
+    var k = amKind(wm); if (k !== 'open' && k !== 'dng') return;
+    amHookInput(); amEnsureFull();
+    amFull = true; amFullKey = amKeyOf(wm, k); amView = amFullKey; amFullSig = '';
+    amReleaseKeys(); amFullEl.hidden = false; document.body.classList.add('qok-amfull-open');
+    amDrawFull(wm);
+  }
+  // collapse: the X (and Escape) fold the map back to its icon; a forced close (menu, battle, a map
+  // change) leaves the corner map where it was.
+  function amCloseFull(collapse) {
+    if (!amFull) return;
+    amFull = false; amView = null; amFullKey = null;
+    if (amFullEl) amFullEl.hidden = true;
+    try { document.body.classList.remove('qok-amfull-open'); } catch (e) {}
+    amReleaseKeys();
+    if (collapse) {
+      var wm = getScene('WorldMapScene');
+      if (wm) { wm.minimapCollapsed = true; wm.lastMinimapUpdate = 0; }
+      fieldMapCollapsed = true; fieldMapDrawAt = 0;
+      try { updateFieldHud(); } catch (e2) {}
+    }
+  }
+  function amMapTap(wm) {
+    if (!wm) return;
+    if (wm.minimapCollapsed) { wm.minimapCollapsed = false; fieldMapCollapsed = false; wm.lastMinimapUpdate = 0; fieldMapDrawAt = 0; updateFieldHud(); return; }
+    amOpenFull(wm);
+  }
+  function amSyncFull(wm, mapShown, floorText) {
+    amFloorText = floorText || '';
+    if (!amFull) return;
+    var k = amKind(wm);
+    if (!mapShown || (k !== 'open' && k !== 'dng') || amKeyOf(wm, k) !== amFullKey) { amCloseFull(false); return; }
+    amDrawFull(wm);
+  }
+  function amFloorsOf(mapId) {
+    var pre = mapId + ':', seen = {}, out = [], k;
+    for (k in amMaps) if (k.indexOf(pre) === 0) seen[k] = 1;
+    for (k in amEnc) if (k.indexOf(pre) === 0) seen[k] = 1;
+    for (k in seen) { var e = amPeek(k); if (!e) continue; var n = 0; for (var i = 0; i < e.ex.length && !n; i++) n = e.ex[i];
+      if (n || k === amFullKey) out.push({ key: k, floor: parseInt(k.slice(pre.length), 10) || 1, tag: e.l }); }
+    out.sort(function (a, b) { return a.floor - b.floor; });
+    return out;
+  }
+  function amDrawFull(wm) {
+    if (!amFullEl || !amFull) return;
+    var k = amKind(wm), dng = k === 'dng', view = amView || amFullKey, e = dng ? amPeek(view) : amEntryFor(wm);
+    var vw = Math.max(1, window.innerWidth || 390), vh = Math.max(1, window.innerHeight || 844), dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+    var mapReady = dng || wm.currentMapId !== 'overworld' || mmImgState === 2 || mmImgState === 3;
+    var sig = [view, vw, vh, dpr, isJa(), kanji(), amFloorText, mapReady ? 1 : 0, dng ? '' : wm.heroTileX + ',' + wm.heroTileY].join('|');
+    if (sig === amFullSig) return; amFullSig = sig;
+    // title + floors
+    var title = T3('World map', 'せかいちず', '世界地図');
+    var floors = dng ? amFloorsOf(wm.currentMapId) : [];
+    if (dng) {
+      title = amFloorText || title;
+      if (view !== amFullKey && e && e.l) { var cur = amFloorTag(amFloorText); title = cur ? amFloorText.replace(new RegExp(cur.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$'), e.l) : amFloorText + ' ' + e.l; }
+    }
+    amFullTitle.textContent = title;
+    amFullX.setAttribute('aria-label', T3('Close map', 'ちずを とじる', '地図を 閉じる'));
+    var fh = '';
+    if (floors.length > 1) for (var f = 0; f < floors.length; f++) { var F = floors[f];
+      fh += '<button type="button" data-key="' + F.key + '"' + (F.key === view ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + (F.tag || (F.floor + 'F')) + '</button>'; }
+    amFullFloors.innerHTML = fh; amFullFloors.style.display = fh ? 'flex' : 'none';
+    // canvas
+    var cv = amFullCv, top = 64, bot = fh ? 76 : 20, aw = vw - 20, ah = Math.max(40, vh - top - bot);
+    if (cv.width !== Math.round(vw * dpr) || cv.height !== Math.round(vh * dpr)) { cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr); }
+    var ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, vw, vh);
+    if (!e) return;
+    var W = e.w, H = e.h, sc = Math.min(aw / W, ah / H), X = Math.round((vw - W * sc) / 2), Y = Math.round(top + (ah - H * sc) / 2);
+    if (dng) {
+      ctx.fillStyle = AM_SHEET.frame; ctx.fillRect(X - 6, Y - 6, W * sc + 12, H * sc + 12);
+      ctx.fillStyle = AM_SHEET.bg; ctx.fillRect(X, Y, W * sc, H * sc);
+      amSheet(ctx, e, X, Y, sc, 0, 0, W, H);
+      if (view === amFullKey) mmHero(ctx, X + (wm.heroTileX + .5) * sc, Y + (wm.heroTileY + .5) * sc);
+      return;
+    }
+    ctx.fillStyle = '#0b0d12'; ctx.fillRect(X, Y, W * sc, H * sc);
+    var baked = wm.currentMapId === 'overworld' && W === MM_W && H === MM_H ? mmImage() : null;
+    if (baked) { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(baked, X, Y, W * sc, H * sc); }
+    else if (wm.currentMapId !== 'overworld' || mmImgState === 3) {
+      var map = wm.mapData;
+      for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) { if (!e.ex[y * W + x]) continue; var t = map[y] && map[y][x] != null ? map[y][x] : 2; ctx.fillStyle = MM_LATTICE[t] || '#111111';
+        var lx = Math.floor(X + x * sc), ly = Math.floor(Y + y * sc); ctx.fillRect(lx, ly, Math.floor(X + (x + 1) * sc) - lx, Math.floor(Y + (y + 1) * sc) - ly); }
+    }
+    amFogBlit(ctx, e, 0, 0, W, H, X, Y, W * sc, H * sc);
+    if (baked) for (var o = 0; o < MM_ORDER.length; o++) {
+      var kind = MM_ORDER[o], p = MM_PIN[kind], ki = MM_KINDS.indexOf(kind);
+      for (var mI = 0; mI < MM_MARKS.length; mI++) { var mk = MM_MARKS[mI]; if (mk[0] !== ki || !amSeen(e, mk[1], mk[2])) continue; mmPin(ctx, p, X + (mk[1] + .5) * sc, Y + (mk[2] + .5) * sc); }
+    }
+    ctx.strokeStyle = 'rgba(201,169,97,.35)'; ctx.lineWidth = 1; ctx.strokeRect(X - .5, Y - .5, W * sc + 1, H * sc + 1);
+    mmHero(ctx, X + (wm.heroTileX + .5) * sc, Y + (wm.heroTileY + .5) * sc);
+  }
+  // Verification surface (scripts/auto/checks/automap.cjs) and the save layer's flush hook.
+  window.__QOK_AUTOMAP__ = {
+    off: function () { return AM_OFF; },
+    flush: function () { if (!AM_OFF) amFlush(); },
+    mode: function () { var wm = getScene('WorldMapScene'); return amFull ? 'full' : (wm && wm.minimapCollapsed ? 'icon' : 'corner'); },
+    kind: function () { return amKind(getScene('WorldMapScene')); },
+    key: function () { var wm = getScene('WorldMapScene'), k = amKind(wm); return (k === 'open' || k === 'dng') ? amKeyOf(wm, k) : null; },
+    keys: function () { var o = {}, k; for (k in amEnc) o[k] = 1; for (k in amMaps) o[k] = 1; return Object.keys(o); },
+    // explored cell indices (y * w + x) of key, and for a dungeon what each showed
+    cells: function (key) { var e = amPeek(key); if (!e) return null; var a = [], c = []; for (var i = 0; i < e.ex.length; i++) if (e.ex[i]) { a.push(i); if (e.cls) c.push(e.cls[i]); } return { w: e.w, h: e.h, cells: a, cls: e.cls ? c : null, tag: e.l }; },
+    floors: function () { if (!amFullFloors) return []; return Array.prototype.map.call(amFullFloors.querySelectorAll('button'), function (b) { return { key: b.getAttribute('data-key'), text: b.textContent, on: b.classList.contains('on') }; }); }
+  };
   function updateFieldHud() {
     var d = ensureFieldHud(), wm = getScene('WorldMapScene');
+    try { amTick(wm); } catch (eAm) {}   // AUTOMAP: reveal + flush, whether or not this touch HUD is showing
     patchFieldScene(wm);
     if (questCompletion && !questCompletion.hidden && (!wm || !sceneActive('WorldMapScene') || pstate() !== questCompletionState)) dismissQuestCompletion();
     var touchHud = !!((window.matchMedia && window.matchMedia('(pointer:coarse), (hover:none)').matches) || (window.Capacitor && (!window.Capacitor.isNativePlatform || window.Capacitor.isNativePlatform())));
     var active = !!(touchHud && wm && sceneActive('WorldMapScene') && !sceneActive('MenuScene') && !sceneActive('ShopScene') && !sceneActive('BattleScene') && !sceneActive('GameOverScene'));
-    d.classList.toggle('active', active); if (!active) { try { document.body.classList.remove('qok-dialogue'); } catch (e) {} return; }
+    d.classList.toggle('active', active); if (!active) { amCloseFull(false); try { document.body.classList.remove('qok-dialogue'); } catch (e) {} return; }
     hideNativeFieldHud(wm);
     try { if (wm.compassContainer && wm.compassContainer.setPosition) wm.compassContainer.setPosition(-9999, -9999); } catch (ec) {}
     var p = player(), st = pstate();
@@ -4091,19 +4509,28 @@ window.__QOK_D4_UI__ = true;
     // the overworld into the next dungeon and kept the map switched on there. The map type cannot
     // go stale that way.
     var hasMap = !!wm.cullingEnabled;
+    // AUTOMAP (brief A1, 2026-12-03): with the self-filling map on, dungeons get the corner map too
+    // (this deliberately overrides the 2026-08-07 rule above; the floor label stays, the map sits
+    // under it). amKind() also says 'dng' for an authored dungeon entered from a portal isle, whose
+    // scene still carries the isle's cullingEnabled. Towns stay mapless. Off switch: exactly as before.
+    var amK = AM_OFF ? null : amKind(wm), amDng = amK === 'dng';
+    if (!AM_OFF) hasMap = amK === 'open' || amDng;
     // floorText exists only for `type === "dungeon" || type === "town"` (the bundle builds it in
     // updateHUD as the map name plus `B2F` where there are floors), so this is the label that
     // takes the map's place rather than an empty gap: #qfh-floor and #qfh-map are both absolutely
     // positioned into the same slot under the HP panel (ui-overhaul.css:435-436).
-    var floorText = !hasMap && wm.floorText && wm.floorText.active !== false && wm.floorText.text ? String(wm.floorText.text) : '';
+    var floorText = (!hasMap || amDng) && wm.floorText && wm.floorText.active !== false && wm.floorText.text ? String(wm.floorText.text) : '';
     fieldFloor.textContent = floorText; fieldFloor.style.display = floorText ? 'block' : 'none';
     fieldMap.style.display = hasMap ? 'block' : 'none';
+    var floorH = floorText ? Math.max(34, Math.ceil(fieldFloor.getBoundingClientRect().height)) + 6 : 0;
+    fieldMap.style.top = amDng && floorH ? 'calc(env(safe-area-inset-top,0px) + ' + (53 + floorH) + 'px)' : '';
     if (hasMap) {
       fieldMapCollapsed = !!wm.minimapCollapsed; fieldMap.classList.toggle('collapsed', fieldMapCollapsed); fieldMapIcon.style.display = fieldMapCollapsed ? 'block' : 'none';
       if (!fieldMapCollapsed) drawFieldMap(wm);
     }
+    if (!AM_OFF) amSyncFull(wm, hasMap && !fieldMapCollapsed, floorText);
     var questTop = hasMap ? (fieldMapCollapsed ? (d4On() ? 110 : 100) : 216) : 53;   // 110 = the folded map icon is 50 px now (a 48 px button in its frame, UE-06)
-    if (!hasMap && floorText) questTop += Math.max(34, Math.ceil(fieldFloor.getBoundingClientRect().height)) + 6;
+    if (floorText) questTop += floorH;   // the floor label (and, with AUTOMAP, the dungeon map pushed down under it)
     fieldQuest.style.setProperty('--qfh-quest-top', 'calc(env(safe-area-inset-top,0px) + ' + questTop + 'px)');
     fieldQuestToggle.querySelector('span').textContent = Z('quest.tracker.title'); renderFieldQuests(wm);
     var compassOn = !!wm.compassEnabled;
