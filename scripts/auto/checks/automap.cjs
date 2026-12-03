@@ -17,12 +17,15 @@
 //      pixel-compared to that build), taps fold/unfold it, no full screen, no dungeon map, no qokMap
 //   g  qokMap stays under 20 KB after a long walk
 //   ja the full-screen title in kana and kanji
+//   a  (also) inside the reveal the corner map is the same pixels as the off-switch map at the same spot (no haze)
+//   pin  at Greenhollow's gate the town pin is drawn on the corner and the full map (her reticle covered it)
+//   portal  a portal land's full map carries the land's own name (EN, kana, kanji)
 //   NODE_PATH=/opt/node-tools/node_modules PROBE_URL=http://127.0.0.1:5603/ node scripts/auto/checks/automap.cjs [group ...]
 // AM_SHOTS=<dir>: the owner's screenshots (390x844, DPR 1). AM_BASE_URL=<url of a build without the
 // automap>: group f also pixel-compares the off-switch corner map with it.
 const fs = require('fs'), path = require('path');
 const U = require('./_uilib.cjs');
-const GROUP = U.runGroups(__filename, ['a', 'b', 'c', 'd', 'e1', 'e2', 'e3', 'f', 'g', 'ja'], 'automap');
+const GROUP = U.runGroups(__filename, ['a', 'b', 'c', 'd', 'e1', 'e2', 'e3', 'f', 'g', 'ja', 'pin', 'portal'], 'automap');
 const F = require('./field-lib.cjs'), X = require('../explore/xlib.cjs');
 const { L, rec } = U;
 const SHOTS = process.env.AM_SHOTS || '';
@@ -77,6 +80,17 @@ async function groupA(page) {
   rec('a corner map: every sampled pixel outside the reveal is fog colour', n > 100 && fogN === n, `${fogN}/${n} fog ${JSON.stringify(fogBad)}`);
   rec('a corner map: inside the reveal the relief shows (not fog)', litN > 20, `${litN} lit samples`);
   await shotTo(page, 'overworld-corner-fogged');
+  // no haze: the explored middle of the corner map equals the off-switch render at the same spot
+  const grabIn = () => page.evaluate(R => { const c = document.getElementById('qfh-map-canvas'), w = window.__PHASER_GAME__.scene.getScene('WorldMapScene'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    const W = w.mapData[0].length, H = w.mapData.length, sx = Math.max(0, Math.min(W - 80, w.heroTileX - 40)), sy = Math.max(0, Math.min(H - 80, w.heroTileY - 40)), sc = c.width / 80, out = [];
+    for (let py = 0; py < c.height; py++) for (let px = 0; px < c.width; px++) { const cx = px / sc + sx, cy = py / sc + sy, dd = Math.hypot(cx - w.heroTileX - .5, cy - w.heroTileY - .5);
+      if (dd < R && dd > 7 / sc) { const i = (py * c.width + px) * 4; out.push(d[i], d[i + 1], d[i + 2]); } } return out; }, R_OW - 2);
+  await page.waitForTimeout(300);
+  const on = await grabIn();
+  await bootOw(page, {}, { 'qok-automap': '0' }); await page.waitForTimeout(700);
+  const off = await grabIn();
+  let maxd = 0, sum = 0; for (let i = 0; i < Math.min(on.length, off.length); i++) { const dd = Math.abs(on[i] - off[i]); maxd = Math.max(maxd, dd); sum += on[i] - off[i]; }
+  rec('a no haze: inside the reveal the corner map matches the off-switch render pixel for pixel', on.length > 1500 && on.length === off.length && maxd <= 2, `${on.length / 3} px compared, max channel diff ${maxd}, mean ${(sum / (on.length || 1)).toFixed(2)}`);
 }
 async function groupB(page) {
   await bootOw(page);
@@ -347,9 +361,45 @@ async function groupJa(page) {
   }
 }
 
+// ---------------------------------------------------------------- pin, portal
+const GOLD = [0xc9, 0xa9, 0x61];
+async function groupPin(page) {
+  await bootOw(page, { x: 69, y: 262 });
+  const w = await L.walkCells(page, [[70, 258], [70, 256]], { maxMs: 25000 });
+  await page.waitForTimeout(900);
+  const st = await AM(page);
+  // gold pixels round the pin's spot on a canvas (pin cell centre; corner and full use their own geometry)
+  const gold = sel => page.evaluate(([sel, G, pin]) => { const c = document.querySelector(sel), w = window.__PHASER_GAME__.scene.getScene('WorldMapScene'), x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height).data;
+    let px, py, k = c.width / c.getBoundingClientRect().width;
+    if (sel === '#qfh-map-canvas') { const W = w.mapData[0].length, H = w.mapData.length, sx = Math.max(0, Math.min(W - 80, w.heroTileX - 40)), sy = Math.max(0, Math.min(H - 80, w.heroTileY - 40)), sc = c.width / 80; px = (pin[0] - sx + .5) * sc; py = (pin[1] - sy + .5) * sc; }
+    else { const vw = innerWidth, vh = innerHeight, aw = vw - 20, ah = Math.max(40, vh - 64 - 20), W = w.mapData[0].length, H = w.mapData.length, sc = Math.min(aw / W, ah / H), X = Math.round((vw - W * sc) / 2), Y = Math.round(64 + (ah - H * sc) / 2);
+      px = (X + (pin[0] + .5) * sc) * k; py = (Y + (pin[1] + .5) * sc) * k; }
+    let n = 0; for (let y = Math.round(py - 3 * k); y <= Math.round(py + 3 * k); y++) for (let xx = Math.round(px - 3 * k); xx <= Math.round(px + 3 * k); xx++) { const i = (y * c.width + xx) * 4;
+      if (Math.abs(d[i] - G[0]) < 14 && Math.abs(d[i + 1] - G[1]) < 14 && Math.abs(d[i + 2] - G[2]) < 14) n++; }
+    return { n, at: [Math.round(px), Math.round(py)] }; }, [sel, GOLD, [69, 255]]);
+  const seen = await page.evaluate(() => window.__QOK_AUTOMAP__.cells('overworld').cells.includes(255 * 320 + 69));
+  const g1 = await gold('#qfh-map-canvas');
+  rec('pin at Greenhollow\'s gate: the town pin (69,255) is explored and drawn on the corner map', seen && g1.n >= 4, `walk ${w.why}, hero ${st.hero}, pin explored ${seen}, ${g1.n} gold px at ${g1.at}`);
+  await shotTo(page, 'overworld-corner-at-town');
+  await page.locator('#qfh-map').tap(); await page.waitForTimeout(500);
+  const g2 = await gold('#qok-amfull-cv');
+  rec('pin ...and on the full-screen map', g2.n >= 4, `${g2.n} gold px at ${g2.at}`);
+  await shotTo(page, 'overworld-full-at-town');
+}
+async function groupPortal(page) {
+  for (const [lang, LG, want] of [['en', { locale: 'en', kanji: false }, 'Stormreach Isles'], ['kana', { locale: 'ja', kanji: false }, /^ストームリーチ[\s　]*しょとう$/], ['kanji', { locale: 'ja', kanji: true }, /^ストームリーチ[\s　]*諸島$/]]) {
+    const s = L.save({ mapId: 'stormreachIsles', x: 20, y: 20, flags: { ...L.allFlags(), ...F.ALLB }, inventory: F.INV, completedQuests: F.QUESTS, locale: LG.locale, kanjiMode: LG.kanji });
+    await L.bootSave(page, s); await settleMap(page);
+    await page.locator('#qfh-map').tap(); await page.waitForTimeout(500);
+    const t = await page.evaluate(() => ({ key: window.__QOK_AUTOMAP__.key(), mode: window.__QOK_AUTOMAP__.mode(), title: document.getElementById('qok-amfull-title').textContent }));
+    rec(`portal ${lang}: the portal land's full map is titled with its name`, t.key === 'stormreachIsles' && t.mode === 'full' && (want instanceof RegExp ? want.test(t.title) : t.title === want), JSON.stringify(t));
+    if (lang === 'en') await shotTo(page, 'portal-land-full');
+  }
+}
+
 (async () => {
   const { browser, page, errors } = await (GROUP.startsWith('e') ? X.launchX() : L.launch({ dpr: 1 }));
-  const run = { a: groupA, b: groupB, c: groupC, d: groupD, e1: groupE1, e2: groupE2, e3: groupE3, f: groupF, g: groupG, ja: groupJa }[GROUP];
+  const run = { a: groupA, b: groupB, c: groupC, d: groupD, e1: groupE1, e2: groupE2, e3: groupE3, f: groupF, g: groupG, ja: groupJa, pin: groupPin, portal: groupPortal }[GROUP];
   try { await run(page); } catch (e) { rec(`${GROUP}: ran`, false, String(e && e.stack || e).slice(0, 400)); }
   const errs = (errors || []).filter(e => e.t === 'pageerror');
   rec(`${GROUP}: no page errors`, errs.length === 0, JSON.stringify(errs.slice(0, 3)));

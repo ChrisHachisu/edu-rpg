@@ -4062,6 +4062,7 @@ window.__QOK_D4_UI__ = true;
     }
     ctx.strokeStyle = 'rgba(201,169,97,.28)'; ctx.lineWidth = 1; ctx.strokeRect(.5, .5, css - 1, css - 1);
     mmHero(ctx, (wm.heroTileX - sx) * sc, (wm.heroTileY - sy) * sc);
+    if (amE && baked) amPinsOverHero(ctx, amE, 0, 0, sc, sx, sy, (wm.heroTileX - sx) * sc, (wm.heroTileY - sy) * sc);
   }
   // ============================================================
   //  AUTOMAP — the self-filling map (fog of war). Owner-locked 2026-12-03, brief A1;
@@ -4180,6 +4181,19 @@ window.__QOK_D4_UI__ = true;
     // a source window larger than the map (a 40x40 portal land in an 80-cell window) is clipped to it
     var cw = Math.min(sw, e.w - sx), ch = Math.min(sh, e.h - sy); if (cw <= 0 || ch <= 0) return;
     ctx.imageSmoothingEnabled = true; ctx.drawImage(f, sx, sy, cw, ch, dx, dy, dw * cw / sw, dh * ch / sh); ctx.imageSmoothingEnabled = on;
+  }
+  // Standing at a landmark puts her reticle over its pin (Greenhollow's gate is one cell from its pin,
+  // under 3 px on the corner map), and the reticle is drawn last, so the pin vanished exactly where the
+  // player is. A pin her reticle covers is drawn again on top of it: the town sits inside her ring.
+  function amPinsOverHero(ctx, e, ox, oy, sc, sx, sy, hx, hy) {
+    for (var o = 0; o < MM_ORDER.length; o++) {
+      var kind = MM_ORDER[o], p = MM_PIN[kind], ki = MM_KINDS.indexOf(kind);
+      for (var m = 0; m < MM_MARKS.length; m++) {
+        var mk = MM_MARKS[m]; if (mk[0] !== ki || !amSeen(e, mk[1], mk[2])) continue;
+        var px = ox + (mk[1] - sx + .5) * sc, py = oy + (mk[2] - sy + .5) * sc;
+        if ((px - hx) * (px - hx) + (py - hy) * (py - hy) <= (5.4 + p.r + 1.7) * (5.4 + p.r + 1.7)) mmPin(ctx, p, px, py);
+      }
+    }
   }
   // ---- dungeons: what a cell shows, hidden passages, and the flood ----
   function amHidden(wm) {
@@ -4420,6 +4434,9 @@ window.__QOK_D4_UI__ = true;
     if (sig === amFullSig) return; amFullSig = sig;
     // title + floors
     var title = T3('World map', 'せかいちず', '世界地図');
+    // a portal land is titled with its own name (the bundle's map.<id> string, which Z() gives in the
+    // player's English, kana or kanji); the overworld, or a land without a name, keeps "World map"
+    if (!dng && wm.currentMapId !== 'overworld') { var lk = 'map.' + wm.currentMapId, ln = Z(lk); if (ln && ln !== lk && ln.charAt(0) !== '[') title = ln; }
     var floors = dng ? amFloorsOf(wm.currentMapId) : [];
     if (dng) {
       title = amFloorText || title;
@@ -4459,6 +4476,7 @@ window.__QOK_D4_UI__ = true;
     }
     ctx.strokeStyle = 'rgba(201,169,97,.35)'; ctx.lineWidth = 1; ctx.strokeRect(X - .5, Y - .5, W * sc + 1, H * sc + 1);
     mmHero(ctx, X + (wm.heroTileX + .5) * sc, Y + (wm.heroTileY + .5) * sc);
+    if (baked) amPinsOverHero(ctx, e, X, Y, sc, 0, 0, X + (wm.heroTileX + .5) * sc, Y + (wm.heroTileY + .5) * sc);
   }
   // Verification surface (scripts/auto/checks/automap.cjs) and the save layer's flush hook.
   window.__QOK_AUTOMAP__ = {
