@@ -145,9 +145,14 @@ function progress(p, S, id) {
   }
 }
 const ready = (p, id) => T.quests[id].objectives.every(o => (p.questProgress[id][o.targetId] || 0) >= (o.count || 1));
-function wants(p, id) {
+// acts-runtime.js QAFTER (owner's packet 1 pick c1, 3 Dec 2026): The Four Relics starts once The Volcanic Forge is done
+// and she has been to Last Bastion, in place of the table's prerequisites.
+const QAFTER = { portalRelics: { quests: ['volcanicGate'], visit: 'lastBastion', flag: 'compass.visited.lastBastion' } };
+function wants(p, id, S) {
   const q = T.quests[id]; if (p.activeQuests.includes(id) || p.completedQuests.includes(id)) return false;
-  const pre = (q.prerequisites || []).every(x => p.completedQuests.includes(x) || p.storyFlags[x]);
+  const aft = QAFTER[id];
+  const pre = (aft ? aft.quests : (q.prerequisites || [])).every(x => p.completedQuests.includes(x) || p.storyFlags[x])
+    && (!aft || !!p.storyFlags[aft.flag] || !!(S && S.visited && S.visited.has(aft.visit)));
   return pre || q.objectives.some(o => o.type === 'defeat' && p.storyFlags[`boss.${o.targetId}.defeated`]);
 }
 function settleQuests(p, S) {
@@ -157,7 +162,7 @@ function settleQuests(p, S) {
     for (const id of AUTO) {
       if (!T.quests[id]) continue;
       if (p.activeQuests.includes(id)) { progress(p, S, id); if (AUTO_END[id] && ready(p, id)) { finish(p, id); moved = true; } continue; }
-      if (!wants(p, id)) continue;
+      if (!wants(p, id, S)) continue;
       p.activeQuests.push(id); progress(p, S, id); moved = true;
       if (AUTO_END[id] && ready(p, id)) finish(p, id);
     }
