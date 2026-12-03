@@ -43,7 +43,7 @@ const MIN = 48;
 // the no-op card that only shields a dialog, and a dialog's backdrop.
 const TAPS = () => {
   const out = [], vw = innerWidth, vh = innerHeight;
-  const sels = '#qok-ui [data-act], #qok-ui button, #qok-ui input, #fieldTabs [data-fi], #qok-field-hud button, #qok-quest-completion button, #a1mInteract.a1m-show';
+  const sels = '#qok-ui [data-act], #qok-ui button, #qok-ui input, #fieldTabs [data-fi], #qok-field-hud button, #qok-quest-completion button, #a1mInteract.a1m-show, #qok-amfull:not([hidden]) button';
   for (const e of new Set(document.querySelectorAll(sels))) {
     const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
     const cs = getComputedStyle(e); if (cs.visibility === 'hidden' || cs.display === 'none' || cs.pointerEvents === 'none') continue;
@@ -155,7 +155,13 @@ async function menu(page) {
   await shot(page, 'UE-05-field-en');
   await taps(page, 'field HUD (tab bar, quests icon, map)', { need: 5 });
   // the folded states of the two HUD buttons, and the open quest list
+  // AUTOMAP (3 Dec, owner-locked): a tap on the corner map opens the full-screen map, and its X folds the map to the icon.
+  // With the automap off (qok-automap=0) the tap folds it straight away, as before.
   await page.locator('#qfh-map').tap(); await page.waitForTimeout(600);
+  if (await page.evaluate(() => { const f = document.getElementById('qok-amfull'); return !!f && !f.hidden; })) {
+    await taps(page, 'full-screen map (close button and floor buttons)', { need: 1, only: /qok-amfull/ });
+    await page.locator('#qok-amfull-x').tap(); await page.waitForTimeout(500);
+  }
   const folded = await page.evaluate(() => { const q = document.getElementById('qfh-quest'); if (q && !q.classList.contains('collapsed')) document.getElementById('qfh-quest-toggle').click(); return document.getElementById('qfh-map').classList.contains('collapsed'); });
   await page.waitForTimeout(500);
   await taps(page, `field HUD with the map folded (${folded}) and the quests folded`, { need: 5, only: /qfh-|\.ft/ });
