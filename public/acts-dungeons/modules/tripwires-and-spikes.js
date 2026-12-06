@@ -2,9 +2,10 @@
 
    WIRES (mechanic.wires[]: a straight run of cells, wall to wall). A wire is a hair-thin line
    between two small pegs, close to invisible; every GLINT_EVERY ms a glint runs along it, and it
-   shows a little more once she is close enough to cut it. Within params' 2 tiles the prompt
-   reads "Cut trip wire": cut = gone for good (flag wire<id>.cut). Walking through a live wire
-   trips it: the wire is spent (flag wire<id>.spent) and bandits jump her (one ambush battle).
+   shows a little more once she is close. Only beside one of its END pegs (Chris 2026-12-07) the
+   prompt reads "Cut trip wire": cut = gone for good (flag wire<id>.cut). Walking through a live
+   wire trips it: a hit (WIRE_HIT of max HP, never the last point), the wire is spent (flag
+   wire<id>.spent) and bandits jump her (one ambush battle).
    SPIKES (mechanic.spikePatches[]: 2x2 cells). A patch is a shade off the floor with rows of
    small holes. Stepping on it: a small hit (never the last hit point) and she is thrown back two
    tiles the way she came; from then on the spikes stay up and visible (flag spike<i>.sprung) and
@@ -12,7 +13,7 @@
 (function boot(){
   'use strict';
   var K=window.__QOK_D2KIT_A__; if(!K){ setTimeout(boot,40); return; }
-  var TILE=K.TILE, CUT_REACH=2*TILE, GLINT_EVERY=3200, GLINT_MS=520, BAND=7, THROW=2*TILE, THROW_MS=260, SPIKE_HIT=0.06;
+  var TILE=K.TILE, CUT_REACH=2*TILE, END_REACH=1.3*TILE, WIRE_HIT=0.10, GLINT_EVERY=3200, GLINT_MS=520, BAND=7, THROW=2*TILE, THROW_MS=260, SPIKE_HIT=0.06;
   var AMBUSH=['banditArcher','bruiser','knifeSneak','bandit'];
   function texPeg(sc){ return K.tex(sc,'d2a_peg',14,20,function(g){
     K.shadow(g,7,17,6,2.5,0.4);
@@ -95,7 +96,7 @@
         var o1=wireOff(G,so.x,so.y), o0=wireOff(G,prev.x,prev.y);
         var hit=(wireAlong(G,so.x,so.y) && Math.abs(o1)<=BAND) || (o0*o1<0 && Math.abs(o0)<TILE && wireAlong(G,(so.x+prev.x)/2,(so.y+prev.y)/2));
         if(!hit) continue;
-        G.live=false; K.set(ctx,'wire'+G.id+'.spent',true); K.sfx('error'); try{ sc.cameras.main.shake(180,0.008); }catch(e2){}
+        G.live=false; K.set(ctx,'wire'+G.id+'.spent',true); K.hurt(ctx,WIRE_HIT); st.wireHits=(st.wireHits||0)+1; K.sfx('hit'); try{ sc.cameras.main.shake(180,0.008); }catch(e2){}
         st.pending={mon:AMBUSH[G.id%AMBUSH.length], t:300}; ctx.say(K.S('bandit.tripped')); return; }
       for(i=0;i<st.patches.length;i++){ var r=st.patches[i]; if(!inRect(r,so.x,so.y,-3)) continue;
         var dx=so.x-prev.x, dy=so.y-prev.y;
@@ -118,13 +119,14 @@
     input:function(ctx){ if(ctx.state.pending||ctx.state.push) return null; },
     step:function(ctx){ if(ctx.state.pending||ctx.state.push) return false; },
     interact:function(ctx,px,py,best){
-      var st=ctx.state, G=null, bd=CUT_REACH, i, d; if(!st.wires||st.pending||st.push) return null;
-      for(i=0;i<st.wires.length;i++){ if(!st.wires[i].live) continue; d=wireDist(st.wires[i],px,py); if(d<=bd){ bd=d; G=st.wires[i]; } }
-      if(!G || (best && bd>TILE)) return null;               // an engine object within arm's reach comes first unless the wire is right there
-      var c=G.cells[0], cd=1e9; for(i=0;i<G.cells.length;i++){ d=K.cellDist(px,py,G.cells[i][0],G.cells[i][1]); if(d<cd){ cd=d; c=G.cells[i]; } }
+      var st=ctx.state, G=null, bd=END_REACH, end=0, i, j, d; if(!st.wires||st.pending||st.push) return null;
+      for(i=0;i<st.wires.length;i++){ var W=st.wires[i]; if(!W.live) continue;       // only beside an end peg
+        for(j=0;j<2;j++){ var ex=W.p[j*2], ey=W.p[j*2+1]; d=Math.sqrt((px-ex)*(px-ex)+(py-ey)*(py-ey)); if(d<=bd){ bd=d; G=W; end=j; } } }
+      if(!G || (best && bd>TILE)) return null;               // an engine object within arm's reach comes first unless the peg is right there
+      var c=end?G.cells[G.cells.length-1]:G.cells[0];
       return K.pill(px,py,{x:c[0],y:c[1]},K.S('verb.cut'),function(){
         if(!G.live) return; G.live=false; K.set(ctx,'wire'+G.id+'.cut',true); K.sfx('confirm'); ctx.say(K.S('bandit.cut')); });
     },
-    _debug:{ wireGeom:wireGeom, patchRect:patchRect, CUT_REACH:CUT_REACH, AMBUSH:AMBUSH }
+    _debug:{ wireGeom:wireGeom, patchRect:patchRect, CUT_REACH:CUT_REACH, END_REACH:END_REACH, WIRE_HIT:WIRE_HIT, AMBUSH:AMBUSH }
   }); });
 })();

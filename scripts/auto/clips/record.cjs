@@ -6,7 +6,7 @@
 // marks.json (each probe screenshot tag with its time, for cutting) and offset.json.
 // Screenshots go to <outDir>/shots, never to the shared project folder.
 const fs = require('fs'), path = require('path');
-const [probe, OUT] = process.argv.slice(2);
+const [probe, OUT, ...rest] = process.argv.slice(2);   // rest: the probe's own arguments (pt.cjs <segment> <in> <out>)
 if (!probe || !OUT) { console.error('usage: record.cjs <probe.cjs> <outDir>'); process.exit(2); }
 fs.mkdirSync(OUT, { recursive: true });
 process.env.PROBE_SHOTS = path.join(OUT, 'shots');
@@ -81,4 +81,6 @@ for (const lib of ['_a-lib.cjs', '_b-lib.cjs']) {
   try { const M = require('../../acts/probe/mech/' + lib); const R = M.Run || M.default;
     if (R && R.prototype.shot) { const s0 = R.prototype.shot; R.prototype.shot = function (tag) { mark(tag); return s0.call(this, tag); }; } } catch (e) {}
 }
+try { const S = require('../../acts/probe/playthrough/ptlib.cjs').Session; const s0 = S.prototype.shot; S.prototype.shot = function (tag) { mark(tag); return s0.call(this, tag); }; } catch (e) {}
+process.argv = [process.argv[0], path.resolve(probe), ...rest];
 require(path.resolve(probe));

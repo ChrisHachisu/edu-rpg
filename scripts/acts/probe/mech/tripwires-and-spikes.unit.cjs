@@ -10,16 +10,19 @@ for (const f of floors) {
   const to = (W, x, y, max = 3000) => { for (let i = 0; i < max; i++) { const [sx, sy] = W.soles(), d = Math.hypot(x - sx, y - sy); if (d < 3) return true; const b = W.soles(); W.frame({ x: (x - sx) / d, y: (y - sy) / d, m: 1 }, 16); const a = W.soles(); if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.01) return false; } return false; };
   const sides = (wr) => { const xs = wr.cells.map(c => c[0]), ys = wr.cells.map(c => c[1]), vert = xs.every(x => x === xs[0]), m = wr.cells[wr.cells.length >> 1];
     return vert ? { a: n => [m[0] - n, m[1]], b: n => [m[0] + n, m[1]] } : { a: n => [m[0], m[1] - n], b: n => [m[0], m[1] + n] }; };
-  // 1. cut: no prompt 3 tiles away, "Cut trip wire" within 2, the cut wire is safe to cross and stays cut
+  // 1. cut (Chris 2026-12-07: only at the wire's ENDS): no prompt one tile off its middle, "Cut trip wire" one tile
+  //    off an end peg, the cut wire is safe to cross and stays cut
   let okCut = true; const log = [];
+  const endSide = (wr) => { const xs = wr.cells.map(c => c[0]), vert = xs.every(x => x === xs[0]), e = wr.cells[0]; return vert ? [e[0] - 1, e[1]] : [e[0], e[1] - 1]; };
   for (const wr of wires) { const s = sides(wr);
-    w.setSoles(...C(s.a(3))); w.idle(400); const far = w.prompt();
-    w.setSoles(C(s.a(2))[0] + (s.a(2)[0] < s.a(1)[0] ? 20 : 0), C(s.a(2))[1] + (s.a(2)[1] < s.a(1)[1] ? 20 : 0)); w.idle(50); const verb = w.tap();
+    w.setSoles(...C(s.a(1))); w.idle(400); const mid = w.prompt();
+    w.setSoles(...C(endSide(wr))); w.idle(50); const verb = w.tap();
+    w.setSoles(...C(s.a(2))); w.idle(100);
     const b0 = w.battles.length; w.idle(100); to(w, ...C(s.b(2))); w.idle(200);
-    const ok = !far && verb === 'Cut trip wire' && w.flags[key(`wire${wr.id}.cut`)] === true && w.battles.length === b0;
-    log.push([wr.id, !!far, verb, w.battles.length - b0]); if (!ok) okCut = false; }
+    const ok = !mid && verb === 'Cut trip wire' && w.flags[key(`wire${wr.id}.cut`)] === true && w.battles.length === b0;
+    log.push([wr.id, !!mid, verb, w.battles.length - b0]); if (!ok) okCut = false; }
   w.reload(); for (const wr of wires) { const s = sides(wr); w.setSoles(...C(s.a(1))); w.idle(400); if (w.prompt()) okCut = false; }
-  F.check(`f${f}: ${wires.length} wire(s): no prompt at 3 tiles, "Cut trip wire" within 2, a cut wire is crossed without a battle and stays cut after a reload`, okCut, log);
+  F.check(`f${f}: ${wires.length} wire(s): no prompt beside the middle, "Cut trip wire" beside an end peg, a cut wire is crossed without a battle and stays cut after a reload`, okCut, log);
   // 2. tripped: one ambush battle with a bandit, the wire is spent
   w = mk(); let okTrip = true; const tl = [];
   for (const wr of wires) { const s = sides(wr); w.setSoles(...C(s.a(2))); w.idle(400);

@@ -19,7 +19,7 @@ const key = c => c.join(',');
   try {
     if (!(await R.start())) throw new Error('could not enter');
     const page = R.page;
-    const ms = () => R.ev(() => { const st = window.__A.mstate(); return { wires: st.wires.map(w => ({ id: w.id, live: w.live, cells: w.cells })), patches: st.patches.map(p => ({ id: p.id, up: !!p.up })), hits: st.hits || 0, battles: st.battles || 0 }; });
+    const ms = () => R.ev(() => { const st = window.__A.mstate(); return { wires: st.wires.map(w => ({ id: w.id, live: w.live, cells: w.cells })), patches: st.patches.map(p => ({ id: p.id, up: !!p.up })), hits: st.hits || 0, wireHits: st.wireHits || 0, battles: st.battles || 0 }; });
     const hazards = async (P, { wires = true } = {}) => { const m = await ms(), av = []; for (const p of P.mechanic.spikePatches) for (const c of p) av.push(key(c));
       if (wires) for (const w of m.wires) if (w.live) for (const c of w.cells) av.push(key(c)); return av; };
     // to the goal like a careful player: round the patches, and every wire in the way is cut from two tiles off
@@ -28,8 +28,9 @@ const key = c => c.join(',');
         const can = await R.ev(([g, a]) => !!window.__A.plan(g, { avoid: a }), [goal, av]);
         if (can) { const g = await R.go(goal, { avoid: av }); return { ok: g.ok, cut, g }; }
         const m = await ms(); let did = false;
-        for (const w of m.wires.filter(x => x.live)) { const c = w.cells[w.cells.length >> 1];
-          const g = await R.go({ beside: c, reach: 56 }, { avoid: av }); if (!g.ok) continue;
+        for (const w of m.wires.filter(x => x.live)) { let g = { ok: false };            // the prompt only shows beside an END peg (2026-12-07)
+          for (const c of [w.cells[0], w.cells[w.cells.length - 1]]) { g = await R.go({ beside: c, reach: 40 }, { avoid: av }); if (g.ok) break; }
+          if (!g.ok) continue;
           await page.waitForTimeout(250); if (!cut) await R.shot(`f${f}-cut-prompt`);
           const v = await R.tapPrompt('Cut trip wire'); await page.waitForTimeout(300); await R.dismiss(); const m2 = await ms(), fl = await R.ev(() => window.__A.flags());
           const ok = v === 'Cut trip wire' && !m2.wires.find(x => x.id === w.id).live && fl[`d2.${ID}.f${f}.wire${w.id}.cut`] === true;
@@ -50,7 +51,7 @@ const key = c => c.join(',');
         await R.ev(() => window.__A.clearMsgs()); const g = await R.go({ cell: beyond, grow: 0 }, { avoid: await hazards(P, { wires: false }) }); await page.waitForTimeout(300);
         const msg = await R.ev(() => window.__A.msgs().slice(-1)[0] || ''); await R.shot('f1-tripped'); await R.dismiss(); const fr = await R.fight(); await page.waitForTimeout(900); await R.pilot(); await R.dismiss();
         const m1 = await ms(), fl = await R.ev(() => window.__A.flags());
-        R.rec('f1: walking through a live wire: the line, exactly one bandit ambush, the wire is spent', /tripped a wire/.test(msg) && fr.entered && fr.won && /bandit|bruiser|knife/i.test(String(fr.monster)) && !m1.wires[0].live && fl[`d2.${ID}.f1.wire${w.id}.spent`] === true && m1.battles === 1, { g0, g, msg, fr });
+        R.rec('f1: walking through a live wire: the line, a hit, exactly one bandit ambush, the wire is spent', /tripped a wire/.test(msg) && m1.wireHits === 1 && fr.entered && fr.won && /bandit|bruiser|knife/i.test(String(fr.monster)) && !m1.wires[0].live && fl[`d2.${ID}.f1.wire${w.id}.spent`] === true && m1.battles === 1, { g0, g, msg, fr });
       }
       if (f === 2) {                                                         // spikes on purpose
         const p = M.spikePatches[0], xs = p.map(c => c[0]), ys = p.map(c => c[1]), x0 = Math.min(...xs), y0 = Math.min(...ys);
@@ -65,7 +66,7 @@ const key = c => c.join(',');
       const stairs = P.assets.find(a => a.kind === 'stairsNext'), target = stairs || bossAsset, h0 = (await ms());
       if (f === 3 && !saved) { saved = true; const av = await hazards(P), w = (await ms()).wires.find(x => x.live);
         if (w) { const c = w.cells[w.cells.length >> 1]; let cutOk = false;
-          for (const w2 of (await ms()).wires.filter(x => x.live)) { const c2 = w2.cells[w2.cells.length >> 1], g = await R.go({ beside: c2, reach: 56 }, { avoid: av }); if (!g.ok) continue; await page.waitForTimeout(250); cutOk = (await R.tapPrompt('Cut trip wire')) === 'Cut trip wire'; await page.waitForTimeout(300); await R.dismiss(); if (cutOk) break; }
+          for (const w2 of (await ms()).wires.filter(x => x.live)) { let g = { ok: false }; for (const c2 of [w2.cells[0], w2.cells[w2.cells.length - 1]]) { g = await R.go({ beside: c2, reach: 40 }, { avoid: av }); if (g.ok) break; } if (!g.ok) continue; await page.waitForTimeout(250); cutOk = (await R.tapPrompt('Cut trip wire')) === 'Cut trip wire'; await page.waitForTimeout(300); await R.dismiss(); if (cutOk) break; }
           const b = await ms(), s0 = await R.st(), rc = await R.saveContinue(), a = await ms(), s1 = await R.st();
           R.rec('f3: Save -> Continue with one wire cut keeps it cut, the others live, her cell the same', cutOk && rc.ok && s1.floor === 3 && JSON.stringify(a.wires.map(x => x.live)) === JSON.stringify(b.wires.map(x => x.live)) && a.wires.some(x => !x.live) && Math.abs(s1.x - s0.x) <= 1 && Math.abs(s1.y - s0.y) <= 1, { d2: rc.saved.d2, wires: a.wires.map(x => x.live) });
           await R.shot('f3-resumed'); } }

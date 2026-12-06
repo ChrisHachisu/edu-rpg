@@ -20,8 +20,8 @@
    speed), ignores the mirror, and touching it starts a battle with a Dark Knight; afterwards it
    is half a loop away (the plan's solver model). The Demon King's fight is the bundle's own.
 
-   What is drawn: at each doorway an ornate mirror on the wall end beside it, a bronze post and
-   a shimmering film across the opening; while she is inside, a slow sheen over the room's floor
+   What is drawn: at each doorway an ornate mirror on the wall end beside it (no post on the far
+   end since 2026-12-07) and a shimmering film across the opening; while she is inside, a slow sheen over the room's floor
    and, while her controls are really swapped, a small left-right badge over her head.
 
    Persistent (story flags): d2.demonCastle.f<n>.door = "<room>:<entry|exit>" while she is inside
@@ -235,7 +235,7 @@
   }
   function build(ctx) {
     var S = ctx.state, K = S.K, sc = ctx.scene, M = S.M, i;
-    var km = K.art(sc, 'mirror'), kp = K.art(sc, 'mirror-post'); if (!km || !kp) return;
+    var km = K.art(sc, 'mirror'); if (!km) return;   // Chris 2026-12-07: nothing on the far end of a doorway (the bronze post is gone)
     if (M.knights.length && S.kmon === undefined) S.kmon = monsterObj('darkKnight');
     var kk = null;
     if (M.knights.length) { kk = K.monsterTex(sc, S.kmon); if (!kk) { S.waited = (S.waited || 0) + 1; if (S.kmon && S.waited < 180) return; kk = fallbackKnight(sc, K); } }
@@ -246,8 +246,6 @@
       e.mirror = ctx.own(sc.add.image(cx, top + 5, km).setOrigin(0.5, 1).setDepth(9.3).setScale(0.86));   // on the wall end over the doorway
       e.glint = ctx.own(sc.add.image(cx, top - 34, filmTex(sc, K)).setOrigin(0.5, 0.5).setDepth(9.35).setScale(0.5, 0.56).setAlpha(0)); try { e.glint.setBlendMode(1); } catch (x) {}
       e.film = ctx.own(sc.add.image(cx, bot - 2, filmTex(sc, K)).setOrigin(0.5, 1).setDepth(10.55)); e.film.setDisplaySize(34, bot - top + 8); try { e.film.setBlendMode(1); } catch (x) {}
-      e.south = ctx.own(sc.add.image(cx, bot + 2, kp).setOrigin(0.5, 1).setDepth(10.5)); e.south.setDisplaySize(13, 58);
-      e.shade = ctx.own(sc.add.ellipse(cx + 3, bot + 1, 22, 8, 0x000000, 0.34).setDepth(ctx.depth.ground + 0.45));
       spr.frames.push(e); }
     for (i = 0; i < M.rooms.length; i++) { var p = M.rooms[i].px, sh = ctx.own(sc.add.tileSprite(p[0], p[1], p[2] - p[0], p[3] - p[1], sheenTex(sc, K)).setOrigin(0, 0).setDepth(ctx.depth.ground + 0.4).setAlpha(0));
       try { sh.setBlendMode(1); sh.setTint(0xb4a8ff); } catch (x) {}
@@ -265,7 +263,7 @@
     for (i = 0; i < sp.frames.length; i++) { var e = sp.frames[i], ph = w * 2.1 + i * 1.3;
       e.film.setAlpha(0.50 + 0.22 * Math.sin(ph) + 0.10 * Math.sin(ph * 2.7 + 1));
       e.glint.setAlpha(Math.max(0, Math.sin(w * 0.9 + i * 2.1)) * 0.55); e.glint.x = e.cx - 9 + 18 * ((w * 0.18 + i * 0.37) % 1);
-      if (h) e.south.setDepth(h.footY < e.bot - 2 ? 10.5 : 9.5); }
+    }
     for (i = 0; i < M.rooms.length; i++) { var r = sp.rooms[M.rooms[i].id], want = (S.room === M.rooms[i]) ? 0.115 + 0.03 * Math.sin(w * 1.7) : 0;
       r.a += (want - r.a) * Math.min(1, dt / 220); if (r.a < 0.004 && !want) r.a = 0;
       r.sheen.setAlpha(r.a); if (r.a > 0) { r.sheen.tilePositionX = -w * 22; r.sheen.tilePositionY = w * 5; } }
