@@ -450,14 +450,14 @@ def built_face(a, px):
     return wall & (R.shift(a, face_h) >= 0.5) & (R.shift(wall.astype(np.float32), -max(2, int(px * CAP))) >= 0.5)
 
 
-def built_walls(img, a, wall, fld, bface, bmul, slab_mul, drop, px):
+def built_walls(img, a, wall, fld, bface, bmul, slab_mul, drop, px, face_dark=0.36):
     """The organic path's top / face / cast-shadow step for a built wall: cut blocks on the top, a
     clean coping along every top edge, laid courses on the face, a straight shadow at its foot."""
     face = bface.astype(np.float32)
     top = np.clip(wall - face, 0.0, 1.0)
     img *= ((1.0 + 0.34 * top) * np.where(top > 0, slab_mul, 1.0))[..., None]
     fi = np.nonzero(bface)
-    img[fi] *= ((1.0 - 0.36) * bmul)[:, None]
+    img[fi] *= ((1.0 - face_dark) * bmul)[:, None]
     lip = max(2, int(px * 0.045))
     under = bface & ~(R.shift(face, -lip) >= 0.5)                # the face's first rows, under the coping's overhang
     img *= (1.0 - 0.38 * under)[..., None]
@@ -833,6 +833,23 @@ def paint(plan, mats, cfg, built=False):
         hi = ndimage.maximum_filter(pl_, 3, mode="constant", cval=0)
         lo = ndimage.minimum_filter(np.where(pl_ > 0, pl_, pn_ + 1), 3, mode="constant", cval=pn_ + 1)
         thin |= np.array([[c == "#" for c in r] for r in wrows], bool) & (hi > 0) & (lo <= pn_) & (hi != lo)
+    if cfg.get("keep_walls") and not built:
+        # A maze (Haunted Forest, owner 7 Dec): every plan wall is part of the maze. Act 1's neck and
+        # speck passes open short two-cell walls (a dead end's tip, the link from a post to the room
+        # edge), which leaves a lone post standing, joins corridors into a plaza and, since the walk
+        # mask follows, changes the maze. Any wall cell those passes opened is closed again here.
+        # Measured on the pixels deeper than 0.4 cell inside the plan's wall (the organic edge itself
+        # may wander that far), so a slit opened along the joint of two wall cells counts too.
+        wc_ = np.array([[c == "#" for c in r] for r in wrows], bool)
+        inner = ndimage.distance_transform_edt(wc_[cyi, cxi]) > 0.4 * px
+        hit = inner & (fw >= 0.5)
+        reopen = np.zeros_like(wc_)
+        np.logical_or.at(reopen, (cyi[hit], cxi[hit]), True)
+        reopen &= wc_
+        if reopen.any():
+            print(f"  keep_walls: {int(reopen.sum())} wall cell(s) the organic passes had opened are closed again")
+        thin |= reopen
+        del wc_, inner, hit, reopen
     if thin.any() and not built:                                   # built: walls are never trimmed, so never lost
         tm = R.blur(thin.astype(np.float32)[cyi, cxi], px * 0.16)
         fw = np.minimum(fw, np.clip(1.0 - tm * 1.8, 0.0, 1.0)).astype(np.float32)
@@ -1005,6 +1022,11 @@ def paint(plan, mats, cfg, built=False):
     if built:
         light = light * lamp
     del lamp
+    wlift = float(cfg.get("wall_light", 0.0))                     # >0: the wall's own falloff is lifted toward full light
+    if wlift > 0:                                                  # (a pale wall that still reads by its brick, not by shade);
+        near = np.clip((_phi(fld.sdc / 1.5) if built else R.blur(a, px * 1.5)) * 2.1, 0.0, 1.0)   # only the wall she sees:
+        light = light + wlift * (1.0 - a) * near * np.clip(1.0 - light, 0.0, None)              # the rock behind stays dark
+        del near
     img *= light[..., None]
     del q
     mean = img.reshape(-1, 3).mean(axis=0)
@@ -1014,7 +1036,8 @@ def paint(plan, mats, cfg, built=False):
     drop = max(2, int(px * 0.34))
     wall = 1.0 - a
     if built:
-        face, top = built_walls(img, a, wall, fld, bface, bmul, slab_mul, drop, px)
+        face, top = built_walls(img, a, wall, fld, bface, bmul, slab_mul, drop, px,
+                                face_dark=float(cfg.get("face_dark", 0.36)))
         del slab_mul, bface, bmul
     else:
         face = R.blur(np.clip(wall * R.shift(a, face_h), 0.0, 1.0), px * R.FACE_BLUR_CELLS)
@@ -1049,7 +1072,7 @@ def paint(plan, mats, cfg, built=False):
     edge = np.clip(1.0 - np.clip(fw - 0.5, 0.0, None) / 0.075, 0.0, 1.0) * a \
         + np.clip(1.0 - np.clip(0.5 - fw, 0.0, None) / 0.030, 0.0, 1.0) * (1.0 - a) * 0.55
     edge *= 0.85 if built else np.clip(0.55 + 0.45 * R.fbm(xx, yy, px * 0.9, 31), 0, 1)
-    img *= (1.0 - 0.42 * edge)[..., None]
+    img *= (1.0 - float(cfg.get("edge_dark", 0.42)) * edge)[..., None]
     del edge
 
     spec = np.clip((R.fbm(xx, yy, px * 0.17, 67) - 0.64) * 3.4, 0.0, 1.0)
@@ -1063,7 +1086,7 @@ def paint(plan, mats, cfg, built=False):
     # Rock nobody can reach or see into goes dark and quiet: it frames the cave (as in the pilot
     # the owner saw) and it is most of the picture's area, so it is also most of the file.
     deepk = np.clip((0.05 - (_phi(fld.sdc / 2.0) if built else R.blur(a, px * 2.0))) / 0.05, 0.0, 1.0) * 0.90
-    flat = np.array(tgt["wall"], np.float32) * 0.30
+    flat = np.array(tgt["wall"], np.float32) * float(cfg.get("deep_tone", 0.30))
     img = img * (1 - deepk[..., None]) + flat[None, None, :] * deepk[..., None]
     del deepk
 

@@ -71,11 +71,17 @@ DUNGEONS = {
     "hauntedForest": dict(
         act=2, sheet="mat-forest-maze", theme="haunted forest",
         target={"floor": (116, 92, 64), "wall": (30, 38, 26)},
-        top_accent=0.55, floor_calm=0.45, floor_soft=0.8, floor_sat=0.60, floor_coarse=0.70),
+        top_accent=0.55, floor_calm=0.45, floor_soft=0.8, floor_sat=0.60, floor_coarse=0.70,
+        keep_walls=True),                            # a maze: Act 1's neck pass may not open a plan wall (owner 7 Dec)
     # glyph-plates. Each plate zone is a blank stone slab let into the floor; glyphs are the module's.
     "desertTomb": dict(
         act=3, sheet="mat-tomb", theme="desert tomb",
-        target={"floor": (186, 150, 96), "wall": (84, 58, 30)},
+        # owner 7 Dec: "Walls need to be lighter and closer to the floor tile color". The wall is
+        # graded to a pale sand just under the floor's value, its lighting falloff lifted
+        # (wall_light), a firmer dark line where a wall top meets the floor (edge_dark) so it
+        # still reads as wall. The unreachable rock behind stays dark (deep_tone): it frames the tomb.
+        target={"floor": (186, 150, 96), "wall": (162, 128, 80)},
+        wall_light=0.25, face_dark=0.38, edge_dark=0.70, deep_tone=0.18,
         plate_zones=("glyphPlate",), top_accent=0.0, floor_calm=0.55, floor_soft=0.6),
     "banditHideout": dict(
         act=3, sheet="mat-bandit-hideout", theme="bandit hideout",

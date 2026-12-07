@@ -94,7 +94,7 @@ def per_room(p):
                 for m in E[c]:
                     if room_of_node(m) == r and m not in seen: seen.add(m); st.append(m)
         loops = inner - len(nn) + comps
-        out[r] = dict(name=z["name"], nodes=len(nn), exits=gaps, deadEnds=dead, junctions=junct, loops=max(0, loops))
+        out[r] = dict(name=z["name"], nodes=len(nn), exits=gaps, deadEnds=dead, junctions=junct, loops=max(0, loops), comps=comps)
     return out
 
 
@@ -137,6 +137,95 @@ def narrow(p):
     return sorted(c for c in floor - ok if 0 < c[1] < p["height"] - 1)
 
 
+def room_order(p):
+    """rooms in the order the main route (south mouth -> the Stag -> north mouth) first enters them."""
+    out = []
+    for x, y in p.get("route") or route(p):
+        r = (x // RW, y // RH)
+        if r not in out: out.append(r)
+    return out
+
+
+def maze(p):
+    """Is every room a real maze? (7 Dec, owner: no blank spaces, no open plazas, a maze that gets
+    harder room by room.) Corridor = 3 cells, tree wall = 2 cells (the forest-rooms lattice)."""
+    rows, W, H = p["rows"], p["width"], p["height"]
+    F = [[c == "." for c in r] for r in rows]
+    N, E = nodes(p)
+    # 1 blank ground: a lattice node (3x3 block) that is not all path is unused forest
+    unused = sorted((i, j) for i in range(W // 5) for j in range(H // 5)
+                    if not all(F[5 * j + 1 + b][5 * i + 1 + a] for a in range(3) for b in range(3)))
+    # 2 plazas: ground wider than the corridor = any 4x4 square of path cells
+    plaza = set()
+    for y in range(H - 3):
+        for x in range(W - 3):
+            if all(F[y + b][x + a] for a in range(4) for b in range(4)):
+                plaza |= {(x + a, y + b) for a in range(4) for b in range(4)}
+    # 3 solid blobs: the biggest square of trees with no path in it (the wall is 2 thick)
+    S = [[0] * (W + 1) for _ in range(H + 1)]; big = 0; bigat = None
+    for y in range(H):
+        for x in range(W):
+            if not F[y][x]:
+                S[y + 1][x + 1] = 1 + min(S[y][x + 1], S[y + 1][x], S[y][x])
+                if S[y + 1][x + 1] > big: big, bigat = S[y + 1][x + 1], (x, y)
+    # 4 loose walls / nubs: a piece of trees inside a room that does not join the room's edge,
+    #   and tree cells less than 2 thick (no 2x2 of trees holds them), away from the map's own rim
+    loose = []
+    for z in p["zones"]:
+        x0, y0, x1, y1 = z["rect"]; seen = set()
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                if F[y][x] or (x, y) in seen: continue
+                comp = [(x, y)]; seen.add((x, y)); k = 0; edge = False
+                while k < len(comp):
+                    cx, cy = comp[k]; k += 1
+                    edge |= cx in (x0, x1) or cy in (y0, y1)
+                    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                        n = (cx + dx, cy + dy)
+                        if x0 <= n[0] <= x1 and y0 <= n[1] <= y1 and not F[n[1]][n[0]] and n not in seen:
+                            seen.add(n); comp.append(n)
+                if not edge: loose.append((z["name"], len(comp), comp[0]))
+    thin = [(x, y) for y in range(1, H - 1) for x in range(1, W - 1) if not F[y][x]
+            and not any(all(not F[y + b][x + a] for a in (i, i + 1) for b in (j, j + 1) if 0 <= y + b < H and 0 <= x + a < W)
+                        for i in (-1, 0) for j in (-1, 0))]
+    # 5 each room a perfect maze: all 12 nodes, one piece, no loop
+    R = per_room(p); notperfect = [v["name"] for v in R.values() if v["nodes"] != 12 or v["loops"] or v["comps"] != 1]
+    # 6 reach: every path cell and both sides of every room gap
+    floor, walk = cells(p); s = asset(p, "mouth", "south")[0]
+    d, _ = bfs(walk, (s["x"], s["y"]))
+    gaps_bad = [e["rooms"] for e in p["mechanic"]["exits"]
+                if not all((gx, gy) in d for gx in range(e["gap"][0], e["gap"][0] + e["gap"][2]) for gy in range(e["gap"][1], e["gap"][1] + e["gap"][3]))]
+    # 7 harder room by room along the main route: dead ends never fall and end higher, wrong-way nodes rise every room
+    order = room_order(p); on = set()
+    for x, y in p.get("route") or route(p):
+        on.add((x // 5, y // 5))
+    nm = asset(p, "mouth", "north")[0]
+    mouths = {(s["x"] // 5, (s["y"] - 1) // 5), (nm["x"] // 5, 0)}
+    ladder = []
+    for r in order:
+        nn = [n for n in N if room_of_node(n) == r]
+        off = sum(1 for n in nn if n not in on)
+        junc = sum(1 for n in nn if n in on and len(E[n]) + (n in mouths) >= 3)    # places on her way where she must choose
+        ladder.append(dict(room=r, name=R[r]["name"], dead=R[r]["deadEnds"], off=off, junc=junc, cx=R[r]["deadEnds"] + off + junc))
+    dl = [v["dead"] for v in ladder]; ol = [v["off"] for v in ladder]; cl = [v["cx"] for v in ladder]
+    up = lambda l: all(a <= b for a, b in zip(l, l[1:])) and l[-1] > l[0]
+    rise_dead, rise_off = up(dl), up(ol)
+    rise_cx = all(a < b for a, b in zip(cl, cl[1:]))
+    c = dict(
+        noBlankGround=(not unused, f"{len(unused)} of {len(N) + len(unused)} lattice nodes unused {unused[:6]}"),
+        noPlaza=(not plaza, f"{len(plaza)} cells in ground wider than the 3-cell path"),
+        noSolidBlob=(big <= 2, f"biggest solid square of trees {big}x{big} cells at {bigat} (the wall is 2 thick)"),
+        noLooseWalls=(not loose and not thin, f"{len(loose)} tree pieces not joined to their room's edge {loose[:3]}, {len(thin)} tree cells thinner than 2"),
+        everyRoomAPerfectMaze=(not notperfect, f"rooms that are not one 12-node maze without loops: {notperfect}"),
+        allFloorReachable=(len(walk - set(d)) == 0, f"{len(walk - set(d))} path cells she cannot reach"),
+        allGapsReachable=(not gaps_bad, f"{len(p['mechanic']['exits'])} gaps, unreachable: {gaps_bad}"),
+        deadEndsRise=(rise_dead, "dead ends along the route " + " -> ".join(map(str, dl))),
+        wrongWayRises=(rise_off, "nodes off the main route, room by room " + " -> ".join(map(str, ol))),
+        complexityRisesEveryRoom=(rise_cx, "dead ends + wrong-way nodes + junctions on her way, room by room " + " -> ".join(map(str, cl))),
+    )
+    return c, ladder
+
+
 def tests(p, old_tests=None):
     floor, walk = cells(p)
     s = asset(p, "mouth", "south")[0]; n = asset(p, "mouth", "north")[0]; b = asset(p, "boss")[0]
@@ -156,7 +245,9 @@ def tests(p, old_tests=None):
              rooms=len(p["zones"]), roomsReachable=rr, deadEnds=sum(r["deadEnds"] for r in rooms.values()),
              unreachableFloor=len(walk - set(d)), players=pl,
              shortestMazeCells=None)
-    t["pass"] = (t["bossReachable"] and t["chestsReachable"] == t["chests"] and t["crystalsReachable"] == t["crystals"]
+    mz, _ = maze(p)
+    t["maze"] = {k: v[0] for k, v in mz.items()}
+    t["pass"] = all(t["maze"].values()) and (t["bossReachable"] and t["chestsReachable"] == t["chests"] and t["crystalsReachable"] == t["crystals"]
                  and t["northMouthReachable"] and t["roomsReachable"] == t["rooms"] and t["minWidth3"] and t["unreachableFloor"] == 0)
     t.pop("shortestMazeCells")
     t["summary"] = (f"all {rr} rooms, {t['chestsReachable']} chests and both mouths reachable; south mouth to the stag {t['routeSteps']} steps; "
@@ -174,3 +265,8 @@ if __name__ == "__main__":
         for k, v in t.items():
             if k != "summary": print(f"  {k}: {v}")
         print("  narrow cells:", narrow(p)[:12])
+        mz, lad = maze(p)
+        for k, (ok, why) in mz.items():
+            print(f"  {'PASS' if ok else 'FAIL'} {k}: {why}")
+        print("  route rooms: " + " | ".join(f"{i + 1} {v['name']} dead {v['dead']} off {v['off']} junc {v['junc']} cx {v['cx']}" for i, v in enumerate(lad)))
+        print(f"  OVERALL {'PASS' if t['pass'] else 'FAIL'}")

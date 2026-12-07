@@ -11,9 +11,12 @@ FD = "/usr/share/fonts/truetype/dejavu/"
 F = lambda s, b=False: ImageFont.truetype(FD + ("DejaVuSans-Bold.ttf" if b else "DejaVuSans.ttf"), s)
 TREE, TREE2, GROUND, ROUTE = (34, 52, 36), (24, 38, 26), (196, 170, 124), (214, 40, 40)
 
-NEW_NOTES = {(1, 2): "1  one turn", (2, 2): "2  one dead end", (2, 1): "3  two dead ends", (1, 1): "4  a loop",
-             (0, 1): "5  loop + chest", (0, 0): "6  loop, 2 dead ends", (1, 0): "7  the Stag",
-             (0, 2): "side: treasure", (2, 0): "side: treasure"}
+def gen_notes(p):
+    """room notes from the generator's own record (mazeGen), else from the checks' room table."""
+    g = (p.get("mazeGen") or {}).get("rooms")
+    if not g: return None
+    return {tuple(int(v) for v in k.split(",")): (f"{v['order']}  {v['deadEnds']} dead ends, complexity {v['complexity']}" if v["order"]
+            else f"side: {v['deadEnds']} dead ends, treasure") for k, v in g.items()}
 
 
 def draw_map(p, title, sub, notes):
@@ -76,12 +79,15 @@ def stats(p):
 
 
 old, new = json.load(open(OLD)), json.load(open(NEW))
+TITLES = (sys.argv[4] if len(sys.argv) > 4 else "BEFORE", sys.argv[5] if len(sys.argv) > 5 else "AFTER")
+def sub(p, t):
+    mz, lad = checks.maze(p); bad = [k for k, (ok, _) in mz.items() if not ok]
+    return (f"{t['deadEnds']} dead ends, {len(p['mechanic']['exits'])} room gaps, route {t['routeSteps']} steps over {len(lad)} rooms; "
+            + ("maze checks: all pass" if not bad else f"maze checks: {len(bad)} of {len(mz)} FAIL"))
 to, Ro = stats(old); tn, Rn = stats(new)
-old_notes = {r: f"{v['exits']} gaps, {v['deadEnds']} dead ends" for r, v in Ro.items()}
-a = draw_map(old, "BEFORE (today's art)", f"every room is a full maze: {to['deadEnds']} dead ends, 9 room gaps, a 4-room loop; "
-             f"route {to['routeSteps']} steps over 5 rooms", old_notes)
-b = draw_map(new, "AFTER (new plan)", f"rooms get harder one at a time: {tn['deadEnds']} short dead ends, 8 room gaps, no room loop; "
-             f"route {tn['routeSteps']} steps over 7 rooms", NEW_NOTES)
+default = lambda R: {r: f"{v['nodes']} nodes, {v['deadEnds']} dead ends" for r, v in R.items()}
+a = draw_map(old, TITLES[0], sub(old, to), gen_notes(old) or default(Ro))
+b = draw_map(new, TITLES[1], sub(new, tn), gen_notes(new) or default(Rn))
 leg_h = 60
 out = Image.new("RGB", (a.width + b.width + 20, max(a.height, b.height) + leg_h), (246, 242, 232))
 out.paste(a, (0, 0)); out.paste(b, (a.width + 20, 0))
@@ -91,6 +97,6 @@ d.rectangle([x, y + 2, x + 30, y + 22], outline=(255, 214, 60), width=3); d.text
 d.rectangle([x, y + 5, x + 14, y + 17], fill=(170, 100, 30)); d.text((x + 22, y + 3), "chest", fill=(0, 0, 0), font=F(15)); x += 90
 d.polygon([(x + 7, y + 2), (x + 15, y + 12), (x + 7, y + 22), (x - 1, y + 12)], fill=(80, 200, 255)); d.text((x + 22, y + 3), "save crystal", fill=(0, 0, 0), font=F(15)); x += 140
 d.rectangle([x, y + 2, x + 20, y + 22], fill=TREE); d.text((x + 28, y + 3), "trees (wall)", fill=(0, 0, 0), font=F(15)); x += 140
-d.text((30, y + 30), "Paths are 3 cells wide everywhere. Numbers 1-7 on the right = order she meets the rooms on the main route.", fill=(60, 60, 60), font=F(14))
+d.text((30, y + 30), "Paths 3 cells, tree walls 2 cells, everywhere. Numbers 1-7 = order she meets the rooms on the main route; complexity = dead ends + wrong-way nodes + junctions on her way.", fill=(60, 60, 60), font=F(14))
 out.save(OUT)
 print("saved", OUT, out.size)
