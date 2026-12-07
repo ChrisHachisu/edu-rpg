@@ -2,7 +2,7 @@
 
    WIRES (mechanic.wires[]: a straight run of cells, wall to wall). A wire is a hair-thin line
    between two small pegs, close to invisible; every GLINT_EVERY ms a glint runs along it, and it
-   shows a little more once she is close. Only beside one of its END pegs (Chris 2026-12-07) the
+   shows a little more once she is close. Only at one of its ENDS (Chris 2026-12-07) the
    prompt reads "Cut trip wire": cut = gone for good (flag wire<id>.cut). Walking through a live
    wire trips it: a hit (WIRE_HIT of max HP, never the last point), the wire is spent (flag
    wire<id>.spent) and bandits jump her (one ambush battle).
@@ -13,7 +13,7 @@
 (function boot(){
   'use strict';
   var K=window.__QOK_D2KIT_A__; if(!K){ setTimeout(boot,40); return; }
-  var TILE=K.TILE, CUT_REACH=2*TILE, END_REACH=1.3*TILE, WIRE_HIT=0.10, GLINT_EVERY=3200, GLINT_MS=520, BAND=7, THROW=2*TILE, THROW_MS=260, SPIKE_HIT=0.06;
+  var TILE=K.TILE, CUT_REACH=2*TILE, END_ALONG=1.0*TILE, END_SIDE=1.8*TILE, WIRE_HIT=0.10, GLINT_EVERY=3200, GLINT_MS=520, BAND=7, THROW=2*TILE, THROW_MS=260, SPIKE_HIT=0.06;
   var AMBUSH=['banditArcher','bruiser','knifeSneak','bandit'];
   function texPeg(sc){ return K.tex(sc,'d2a_peg',14,20,function(g){
     K.shadow(g,7,17,6,2.5,0.4);
@@ -119,14 +119,18 @@
     input:function(ctx){ if(ctx.state.pending||ctx.state.push) return null; },
     step:function(ctx){ if(ctx.state.pending||ctx.state.push) return false; },
     interact:function(ctx,px,py,best){
-      var st=ctx.state, G=null, bd=END_REACH, end=0, i, j, d; if(!st.wires||st.pending||st.push) return null;
-      for(i=0;i<st.wires.length;i++){ var W=st.wires[i]; if(!W.live) continue;       // only beside an end peg
-        for(j=0;j<2;j++){ var ex=W.p[j*2], ey=W.p[j*2+1]; d=Math.sqrt((px-ex)*(px-ex)+(py-ey)*(py-ey)); if(d<=bd){ bd=d; G=W; end=j; } } }
-      if(!G || (best && bd>TILE)) return null;               // an engine object within arm's reach comes first unless the peg is right there
+      // Only at a wire's END (Chris 2026-12-07): her soles within END_ALONG of an end along the wire (its end cell's
+      // band) and within END_SIDE across it, on either side. Anywhere along the middle there is no button.
+      var st=ctx.state, G=null, bd=1e9, end=0, i, j, d; if(!st.wires||st.pending||st.push) return null;
+      for(i=0;i<st.wires.length;i++){ var W=st.wires[i]; if(!W.live) continue;
+        var al=W.vert?py:px, off=Math.abs(wireOff(W,px,py)); if(off>END_SIDE) continue;
+        for(j=0;j<2;j++){ var into=j?W.a1-al:al-W.a0; if(into<-TILE*0.5 || into>END_ALONG) continue;
+          d=Math.sqrt(off*off+Math.max(0,into)*Math.max(0,into)); if(d<bd){ bd=d; G=W; end=j; } } }
+      if(!G || (best && bd>TILE)) return null;               // an engine object within arm's reach comes first unless the wire end is right there
       var c=end?G.cells[G.cells.length-1]:G.cells[0];
       return K.pill(px,py,{x:c[0],y:c[1]},K.S('verb.cut'),function(){
         if(!G.live) return; G.live=false; K.set(ctx,'wire'+G.id+'.cut',true); K.sfx('confirm'); ctx.say(K.S('bandit.cut')); });
     },
-    _debug:{ wireGeom:wireGeom, patchRect:patchRect, CUT_REACH:CUT_REACH, END_REACH:END_REACH, WIRE_HIT:WIRE_HIT, AMBUSH:AMBUSH }
+    _debug:{ wireGeom:wireGeom, patchRect:patchRect, CUT_REACH:CUT_REACH, END_ALONG:END_ALONG, END_SIDE:END_SIDE, WIRE_HIT:WIRE_HIT, AMBUSH:AMBUSH }
   }); });
 })();

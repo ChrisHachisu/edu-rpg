@@ -81,6 +81,9 @@ for (const lib of ['_a-lib.cjs', '_b-lib.cjs']) {
   try { const M = require('../../acts/probe/mech/' + lib); const R = M.Run || M.default;
     if (R && R.prototype.shot) { const s0 = R.prototype.shot; R.prototype.shot = function (tag) { mark(tag); return s0.call(this, tag); }; } } catch (e) {}
 }
+// CLIP_BUFF_RECORD=<n>: the playthrough's buff() gives the jump record's real stats (full HP) instead of 9999.
+if (process.env.CLIP_BUFF_RECORD) { try { const S = require('../../acts/probe/playthrough/ptlib.cjs').Session, r = JUMP.records[+process.env.CLIP_BUFF_RECORD];
+  S.prototype.buff = async function () { await this.ev(r => { const s = window.__GAME_STATE__.player.state; Object.assign(s, { level: r.level, maxHp: r.maxHp, hp: r.maxHp, atk: r.atk, def: r.def, spd: r.spd }); }, r); }; } catch (e) {} }
 try { const S = require('../../acts/probe/playthrough/ptlib.cjs').Session; const s0 = S.prototype.shot; S.prototype.shot = function (tag) { mark(tag); return s0.call(this, tag); }; } catch (e) {}
 process.argv = [process.argv[0], path.resolve(probe), ...rest];
 require(path.resolve(probe));

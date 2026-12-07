@@ -12,6 +12,9 @@ const PLANS = process.env.D2_PLANS || '/home/user/work/plans/out';
 const ID = 'banditHideout';
 const plan = f => JSON.parse(fs.readFileSync(path.join(PLANS, `${ID}-f${f}.json`), 'utf8'));
 const key = c => c.join(',');
+// The cells one step off a wire's END cell, either side of the wire: where the "Cut trip wire" button shows (2026-12-07).
+const endSpots = w => { const vert = w.cells.every(q => q[0] === w.cells[0][0]), out = [];
+  for (const e of [w.cells[0], w.cells[w.cells.length - 1]]) for (const d of [-1, 1]) out.push(vert ? [e[0] + d, e[1]] : [e[0], e[1] + d]); return out; };
 
 (async () => {
   const P1 = plan(1), N = P1.totalFloors, bossAsset = plan(N).assets.find(a => a.kind === 'boss');
@@ -29,7 +32,7 @@ const key = c => c.join(',');
         if (can) { const g = await R.go(goal, { avoid: av }); return { ok: g.ok, cut, g }; }
         const m = await ms(); let did = false;
         for (const w of m.wires.filter(x => x.live)) { let g = { ok: false };            // the prompt only shows beside an END peg (2026-12-07)
-          for (const c of [w.cells[0], w.cells[w.cells.length - 1]]) { g = await R.go({ beside: c, reach: 40 }, { avoid: av }); if (g.ok) break; }
+          for (const c of endSpots(w)) { if (!(await R.ev(([g, a]) => !!window.__A.plan(g, { avoid: a }), [{ cell: c, grow: 0 }, av]))) continue; g = await R.go({ cell: c, grow: 0 }, { avoid: av }); if (g.ok) break; }
           if (!g.ok) continue;
           await page.waitForTimeout(250); if (!cut) await R.shot(`f${f}-cut-prompt`);
           const v = await R.tapPrompt('Cut trip wire'); await page.waitForTimeout(300); await R.dismiss(); const m2 = await ms(), fl = await R.ev(() => window.__A.flags());
@@ -66,7 +69,7 @@ const key = c => c.join(',');
       const stairs = P.assets.find(a => a.kind === 'stairsNext'), target = stairs || bossAsset, h0 = (await ms());
       if (f === 3 && !saved) { saved = true; const av = await hazards(P), w = (await ms()).wires.find(x => x.live);
         if (w) { const c = w.cells[w.cells.length >> 1]; let cutOk = false;
-          for (const w2 of (await ms()).wires.filter(x => x.live)) { let g = { ok: false }; for (const c2 of [w2.cells[0], w2.cells[w2.cells.length - 1]]) { g = await R.go({ beside: c2, reach: 40 }, { avoid: av }); if (g.ok) break; } if (!g.ok) continue; await page.waitForTimeout(250); cutOk = (await R.tapPrompt('Cut trip wire')) === 'Cut trip wire'; await page.waitForTimeout(300); await R.dismiss(); if (cutOk) break; }
+          for (const w2 of (await ms()).wires.filter(x => x.live)) { let g = { ok: false }; for (const c2 of endSpots(w2)) { if (!(await R.ev(([q, a]) => !!window.__A.plan(q, { avoid: a }), [{ cell: c2, grow: 0 }, av]))) continue; g = await R.go({ cell: c2, grow: 0 }, { avoid: av }); if (g.ok) break; } if (!g.ok) continue; await page.waitForTimeout(250); cutOk = (await R.tapPrompt('Cut trip wire')) === 'Cut trip wire'; await page.waitForTimeout(300); await R.dismiss(); if (cutOk) break; }
           const b = await ms(), s0 = await R.st(), rc = await R.saveContinue(), a = await ms(), s1 = await R.st();
           R.rec('f3: Save -> Continue with one wire cut keeps it cut, the others live, her cell the same', cutOk && rc.ok && s1.floor === 3 && JSON.stringify(a.wires.map(x => x.live)) === JSON.stringify(b.wires.map(x => x.live)) && a.wires.some(x => !x.live) && Math.abs(s1.x - s0.x) <= 1 && Math.abs(s1.y - s0.y) <= 1, { d2: rc.saved.d2, wires: a.wires.map(x => x.live) });
           await R.shot('f3-resumed'); } }
