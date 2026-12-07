@@ -34,6 +34,7 @@ JOBS=(
   "mine-track             $A/style-act1-props-sheet.png $A/current-mine-kit.png"
   "mat-crystalCave        $A/style-act1-materials-mistyGrotto.jpg $A/target-crystal-floor-codex.jpg $A/style-misty-f1.jpg $A/current-crystal-ingame.png"
   "crystal-pillars        $A/style-act1-props-sheet.png $A/target-crystal-floor-codex.jpg $A/current-crystal-kit.png $A/current-crystal-ingame.png"
+  "mat-crystalCave-v2     $A/style-act1-materials-mistyGrotto.jpg $A/target-crystal-floor-codex.jpg $A/style-misty-f1.jpg $A/current-crystal-ingame.png"
   "crystal-plaque-barrier $A/style-act1-props-sheet.png $A/target-crystal-floor-codex.jpg $A/current-crystal-kit.png $A/current-crystal-ingame.png"
 )
 
