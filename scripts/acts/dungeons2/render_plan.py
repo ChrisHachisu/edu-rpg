@@ -18,6 +18,13 @@ cast shadow, rubble base, outline, grain). What is new, because Act 1 has none o
   * an OVER layer: the part of a pillar that stands above its base cell, as a small atlas the
     runtime depth-sorts against the hero (she walks behind a pillar, never under the floor).
 
+BUILT dungeons (d2common.BUILT / style_of; `--style built|organic` forces one): a built structure
+is not a cave. Its wall/floor boundary and every hazard edge are the plan's CELL GRID (a signed
+distance ramp, straight edges, square corners), walls are laid masonry (cut blocks on the top, a
+coping along every top edge, brick courses on a south-facing face), a drop is a straight cut ledge
+with a coursed drop face, and lighting contours come from a chessboard distance so they stay square.
+The walk mask is still cut from that same field. Organic dungeons render byte-identically.
+
 Outputs in <out>:  <floor>-material.webp  <floor>-walk.png  <floor>-over.webp (if any)  <floor>.art.json
 """
 import argparse, json, os, resource, sys, time
@@ -201,6 +208,185 @@ def organic(cells, cyi, cxi, xx, yy, px, seed, k=0.30, amp=0.40):
     warp = (R.fbm(xx, yy, px * 2.2, seed) - 0.5) * 2.0
     gate = np.clip(4.0 * f * (1.0 - f), 0.0, 1.0)
     return np.clip(f + warp * amp * gate, 0.0, 1.0)
+
+
+# ── BUILT mode (d2common.BUILT): a built structure is drawn on the plan's cell grid ──────────────
+# Owner, 7 Dec: built dungeons have right angles and brick walls. Every boundary (wall/floor, a
+# drop, a lava channel) is the cell grid itself: a signed distance to the cells' edge, turned into
+# a ramp with the organic field's own slope at 0.5, so everything downstream that reads `fw` / `hz`
+# (the 0.5 cut, the outline, the walk mask) sees the same kind of field it always did, only
+# straight. Lighting fields that the organic path takes by blurring (depth, light pool, the dark
+# deep rock) are taken from a CHESSBOARD distance instead, so their cel-step contours are
+# rectilinear too: a Gaussian blur of a corner rounds every contour into a blob.
+SD_SLOPE = 1.17        # fw per cell of distance at the edge = 1/(sqrt(2 pi) 0.34): floor_field's blur
+HZ_SLOPE = 1.33        # the same for organic()'s k=0.30 hazard blur
+COURSE = 0.95 / 4      # brick course height, cells: four courses to a wall face (R.FACE_H_CELLS)
+BRICK = 0.5            # brick length, cells
+SLAB_W, SLAB_H = 1.0, 0.5     # the cut blocks of a wall top, cells (alternate rows offset half a block)
+BLOCK_CALM = 0.45      # rock grain left inside a dressed block or brick
+CAP = 0.28             # a wall top keeps at least this much cap above its face (one-cell walls)
+SUB = 16               # chessboard-distance sampling, per cell
+
+
+def grid_mask(cells, W, H, px):
+    ch, cw = cells.shape
+    cx = np.minimum((np.arange(W) / px).astype(np.int64), cw - 1)
+    cy = np.minimum((np.arange(H) / px).astype(np.int64), ch - 1)
+    return cells[cy[:, None], cx[None, :]]
+
+
+def grid_sd(cells, W, H, px):
+    """Signed Euclidean distance in master px to the edge of a set of plan cells (+ inside). The
+    zero line is the cell grid itself: straight edges, square corners."""
+    m = grid_mask(cells, W, H, px)
+    big = float(W + H)
+    din = ndimage.distance_transform_edt(m).astype(np.float32) if (~m).any() else np.full(m.shape, big, np.float32)
+    dout = ndimage.distance_transform_edt(~m).astype(np.float32) if m.any() else np.full(m.shape, big, np.float32)
+    return np.where(m, din - 0.5, 0.5 - dout).astype(np.float32)
+
+
+def grid_ramp(cells, W, H, px, slope):
+    return np.clip(0.5 + grid_sd(cells, W, H, px) * (slope / px), 0.0, 1.0).astype(np.float32)
+
+
+def chess_sd(cells, W, H):
+    """Signed chessboard distance in cells to the edge of a set of plan cells (+ inside), sampled
+    SUB times a cell and brought up to the master bilinearly. Its level sets are squares."""
+    m = np.repeat(np.repeat(cells, SUB, axis=0), SUB, axis=1)
+    big = float(m.shape[0] + m.shape[1])
+    din = ndimage.distance_transform_cdt(m, metric="chessboard").astype(np.float32) if (~m).any() else np.full(m.shape, big, np.float32)
+    dout = ndimage.distance_transform_cdt(~m, metric="chessboard").astype(np.float32) if m.any() else np.full(m.shape, big, np.float32)
+    sd = np.where(m, din - 0.5, 0.5 - dout) / SUB
+    return np.asarray(Image.fromarray(sd.astype(np.float32), "F").resize((W, H), Image.Resampling.BILINEAR)).copy()
+
+
+def built_field(wrows):
+    """floor_field() for a built dungeon: the wall/floor boundary is the plan's cell grid. No
+    pruning, warping, neck trimming or prop pockets: the plan is the building."""
+    import types
+    cw, ch = len(wrows[0]), len(wrows)
+    Ww, Hw = cw * R.PX, ch * R.PX
+    W, H = int(round(Ww * R.LATTICE_SCALE)), int(round(Hw * R.LATTICE_SCALE))
+    px = W / cw
+    opn = np.array([[c != "#" for c in r] for r in wrows], bool)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    sd = grid_sd(opn, W, H, px)
+    fw = np.clip(0.5 + sd * (SD_SLOPE / px), 0.0, 1.0).astype(np.float32)
+    return types.SimpleNamespace(fw=fw, sd=sd, prot=np.zeros((H, W), np.float32), xx=xx, yy=yy, px=px,
+                                 W=W, H=H, Ww=Ww, Hw=Hw, cw=cw, ch=ch, sdc=chess_sd(opn, W, H), open=opn)
+
+
+def _phi(x):
+    from scipy.special import ndtr
+    return ndtr(x).astype(np.float32)
+
+
+def patched_blocks(mat, X, Y, bi, bj, seed, calm=1.0, tone=0.0):
+    """The material sampled with its own offset per block (bi, bj): a texture seam can only fall
+    on a joint, where the mortar hides it (R.sample_patched does the same on an irregular grid).
+    `calm` < 1 pulls each block toward the material's mean (a dressed stone reads by its shape, not
+    by the rock grain inside it); `tone` varies each block's value by up to +-tone/2."""
+    h, w = mat.shape[:2]
+    ox = _h32(bi, bj, seed) * float(w)
+    oy = _h32(bi, bj, seed + 1) * float(h)
+    t = mat[np.mod((Y + oy).astype(np.int64), h), np.mod((X + ox).astype(np.int64), w)].astype(np.float32)
+    if calm != 1.0:
+        m = mat.reshape(-1, mat.shape[-1]).mean(axis=0).astype(np.float32)
+        t = m + (t - m) * calm
+    if tone:
+        t *= (1.0 + tone * (_h32(bi, bj, seed + 2) - 0.5))[..., None]
+    return t
+
+
+def brick_layout(X, U, px, row, course=COURSE, brick=BRICK):
+    """A running bond. X master px across, U cells UP from the course line at the face's foot,
+    `row` an integer per wall (varies the bond). Returns (brick i, course k, shade multiplier)."""
+    t = U / course
+    k = np.floor(t)
+    fy = t - k
+    ki = k.astype(np.int64)
+    off = np.where(((ki + row) & 1) == 1, 0.5, 0.0)
+    s = X / px / brick + off
+    bi = np.floor(s)
+    fx = s - bi
+    dy = np.minimum(fy, 1.0 - fy) * course
+    dx = np.minimum(fx, 1.0 - fx) * brick
+    mort = np.clip(1.0 - np.minimum(dx, dy) / 0.022, 0.0, 1.0)
+    lit = np.clip(1.0 - (1.0 - fy) * course / 0.030, 0.0, 1.0) * (1.0 - mort)   # each brick's upper arris
+    low = np.clip(1.0 - fy * course / 0.040, 0.0, 1.0) * (1.0 - mort)           # and its shaded underside
+    side = np.clip(1.0 - fx * brick / 0.030, 0.0, 1.0) * (1.0 - mort)           # lit left end
+    mul = (1.0 + 0.22 * lit + 0.10 * side - 0.16 * low) * (1.0 - 0.66 * mort)
+    return bi.astype(np.int64), ki + 97 * row, mul.astype(np.float32)
+
+
+BUILT_TILES = ("wallface", "walltop")    # optional painted tiles a built dungeon's material folder may carry
+TOP_CELLS = 2.0        # mat-walltop.png spans this many cells each way
+
+
+def face_tile(mat, X, D, px):
+    """Sample mat-wallface.png, a painted strip of wall face that tiles left to right. Its height is
+    the face band (R.FACE_H_CELLS of a cell); its BOTTOM row sits on the floor line. D = cells UP
+    from the floor line (a wall face) or, negative, cells DOWN from a ledge's lip (a drop face,
+    where the strip repeats downward from its top row)."""
+    th, tw = mat.shape[:2]
+    k = th / (R.FACE_H_CELLS * px)                                   # tile px per master px
+    tx = np.mod((X * k).astype(np.int64), tw)
+    ty = np.where(D >= 0, np.clip((th - 1 - D * px * k).astype(np.int64), 0, th - 1),
+                  np.mod((-D * px * k).astype(np.int64), th))
+    return mat[ty, tx].astype(np.float32)
+
+
+def top_tile(mat, X, Y, px):
+    """Sample mat-walltop.png, a seamless square of wall top that spans TOP_CELLS x TOP_CELLS cells,
+    registered to the cell grid (paint its block joints on whole or half cells)."""
+    th, tw = mat.shape[:2]
+    return mat[np.mod((Y * (th / (TOP_CELLS * px))).astype(np.int64), th),
+               np.mod((X * (tw / (TOP_CELLS * px))).astype(np.int64), tw)].astype(np.float32)
+
+
+def slab_layout(X, Y, px):
+    """The cut blocks of a wall top on the cell grid: SLAB_W x SLAB_H, alternate rows offset half."""
+    v = Y / px / SLAB_H
+    j = np.floor(v)
+    fy = v - j
+    ji = j.astype(np.int64)
+    off = np.where((ji & 1) == 1, 0.5, 0.0)
+    u = X / px / SLAB_W + off
+    i = np.floor(u)
+    fx = u - i
+    d = np.minimum(np.minimum(fx, 1.0 - fx) * SLAB_W, np.minimum(fy, 1.0 - fy) * SLAB_H)
+    joint = np.clip(1.0 - d / 0.024, 0.0, 1.0)
+    lit = np.clip(1.0 - np.minimum(fx * SLAB_W, fy * SLAB_H) / 0.03, 0.0, 1.0) * (1.0 - joint)
+    mul = (1.0 + 0.14 * lit) * (1.0 - 0.55 * joint)
+    return i.astype(np.int64), ji, mul.astype(np.float32)
+
+
+def built_face(a, px):
+    """Wall pixels that show a front face: within R.FACE_H_CELLS above floor, and with at least
+    CAP of wall top left above them (a one-cell wall is a face under a thin coping, not all face)."""
+    face_h = max(2, int(px * R.FACE_H_CELLS))
+    wall = a < 0.5
+    return wall & (R.shift(a, face_h) >= 0.5) & (R.shift(wall.astype(np.float32), -max(2, int(px * CAP))) >= 0.5)
+
+
+def built_walls(img, a, wall, fld, bface, bmul, slab_mul, drop, px):
+    """The organic path's top / face / cast-shadow step for a built wall: cut blocks on the top, a
+    clean coping along every top edge, laid courses on the face, a straight shadow at its foot."""
+    face = bface.astype(np.float32)
+    top = np.clip(wall - face, 0.0, 1.0)
+    img *= ((1.0 + 0.34 * top) * np.where(top > 0, slab_mul, 1.0))[..., None]
+    fi = np.nonzero(bface)
+    img[fi] *= ((1.0 - 0.36) * bmul)[:, None]
+    lip = max(2, int(px * 0.045))
+    under = bface & ~(R.shift(face, -lip) >= 0.5)                # the face's first rows, under the coping's overhang
+    img *= (1.0 - 0.38 * under)[..., None]
+    coping = (top > 0.5) & (R.shift(face, lip) >= 0.5)           # the top's south arris, above the face
+    arris = (top > 0.5) & (fld.sd > -0.05 * px)                  # and every other edge where the top meets floor
+    img *= (1.0 + 0.36 * coping + 0.24 * (arris & ~coping))[..., None]
+    cast = R.blur(np.clip(a * R.shift(wall, -drop), 0.0, 1.0), px * 0.06)
+    img *= (1.0 - 0.58 * cast)[..., None]
+    np.clip(img, 0, 255, out=img)
+    return face, top
 
 
 def hazard_cells(plan, chars, wrows):
@@ -512,7 +698,7 @@ def paint_throne(img, L, px, light, wall_m):
     reg = img[ya:yb, xa:xb]
     reg[:] = reg * (1 - al) + np.clip(la[..., :3] * (grain * fall * lit * 1.12)[..., None], 0, 255) * al
 
-def paint(plan, mats, cfg):
+def paint(plan, mats, cfg, built=False):
     t0 = time.time()
     post = cfg.get("posts")
     if post:
@@ -536,7 +722,7 @@ def paint(plan, mats, cfg):
     stray = set("".join(plan["rows"])) - known
     assert not stray, f"{plan['dungeonId']}: the dungeon table does not say how to paint {sorted(stray)}"
     f_assets = [a for a in assets if a["kind"] in POCKET]
-    fld = R.floor_field(wrows, 1, f_assets)
+    fld = built_field(wrows) if built else R.floor_field(wrows, 1, f_assets)
     fw, prot, xx, yy = fld.fw, fld.prot, fld.xx, fld.yy
     px, W, H, Ww, Hw = fld.px, fld.W, fld.H, fld.Ww, fld.Hw
     cw, ch = fld.cw, fld.ch
@@ -547,7 +733,7 @@ def paint(plan, mats, cfg):
     # the plan calls solid, right out to the picture's edge. Rock that touches no open cell at all
     # stays rock; the organic edge still lives in the cells that do touch one.
     deep = ~ndimage.binary_dilation(np.array([[c != "#" for c in r] for r in wrows], bool), np.ones((3, 3), bool))
-    if deep.any():
+    if deep.any() and not built:                                   # built: nothing was thinned, the grid is the wall
         dm = R.blur(deep.astype(np.float32)[cyi, cxi], px * 0.10)
         fw = np.minimum(fw, np.clip(1.0 - dm * 1.25, 0.0, 1.0)).astype(np.float32)
         del dm
@@ -563,7 +749,7 @@ def paint(plan, mats, cfg):
         hi = ndimage.maximum_filter(pl_, 3, mode="constant", cval=0)
         lo = ndimage.minimum_filter(np.where(pl_ > 0, pl_, pn_ + 1), 3, mode="constant", cval=pn_ + 1)
         thin |= np.array([[c == "#" for c in r] for r in wrows], bool) & (hi > 0) & (lo <= pn_) & (hi != lo)
-    if thin.any():
+    if thin.any() and not built:                                   # built: walls are never trimmed, so never lost
         tm = R.blur(thin.astype(np.float32)[cyi, cxi], px * 0.16)
         fw = np.minimum(fw, np.clip(1.0 - tm * 1.8, 0.0, 1.0)).astype(np.float32)
         del tm
@@ -629,7 +815,32 @@ def paint(plan, mats, cfg):
     del fm
     wall_m = R.grade(R.temper(mats["wall"]), tgt["wall"])
     ftex, fcrack = R.sample_patched(floor_m, xx, yy, px, 91, patch=5.0)
-    wtex, wcrack = R.sample_patched(wall_m, xx, yy, px, 41, patch=4.0)
+    if built:                                                      # a seam only ever on a block joint
+        calm = float(cfg.get("block_calm", BLOCK_CALM))
+        tiles_ = {n: R.grade(mats[n], tgt["wall"]) for n in BUILT_TILES if n in mats}
+        if "walltop" in tiles_:                                    # a painted top: its own joints, none drawn
+            wtex = top_tile(tiles_["walltop"], xx, yy, px)
+            slab_mul = np.ones((H, W), np.float32)
+        else:
+            si_, sj_, slab_mul = slab_layout(xx, yy, px)
+            wtex = patched_blocks(wall_m, xx, yy, si_, sj_, 41, calm=calm, tone=0.16)
+            del si_, sj_
+        wcrack = np.zeros((H, W), np.float32)
+        # the face band of a south-facing wall, laid in brick courses from the floor line up
+        bface = built_face(a, px)
+        fi = np.nonzero(bface)
+        cyf = (yy[fi] / px).astype(np.int64)
+        up_ = ((cyf + 1) * px - yy[fi]) / px
+        if "wallface" in tiles_:                                   # a painted face: its own courses, none drawn
+            wtex[fi] = face_tile(tiles_["wallface"], xx[fi], up_, px)
+            bmul = np.ones(len(fi[0]), np.float32)
+        else:
+            bi, bk, bmul = brick_layout(xx[fi], up_, px, cyf)
+            wtex[fi] = patched_blocks(wall_m, xx[fi], yy[fi], bi, bk, 43, calm=calm, tone=0.26)
+            del bi, bk
+        del fi, cyf, up_
+    else:
+        wtex, wcrack = R.sample_patched(wall_m, xx, yy, px, 41, patch=4.0)
     # ── floor that is not the floor material: polished slabs in a zone, a dais, a carpet ─────
     smooth = None                                                  # where the floor is polished or woven: no pebbles, a sheen
     gloss = None
@@ -682,15 +893,27 @@ def paint(plan, mats, cfg):
     img *= (1.0 - (0.04 + 0.56 * (1.0 - a)) * joint)[..., None]
     del joint
 
-    depth = R.blur(np.clip(fw, 0, 1), px * 1.5)
-    ao = np.clip(np.maximum(depth * 2.1, prot * 0.95), 0.0, 1.0)
-    pool = 0.72 + 0.55 * np.clip(R.blur(np.clip(fw, 0, 1), px * 4.0), 0, 1)
+    if built:                                                      # blur of a straight edge = Phi(d / sigma); chessboard d keeps it square
+        sdc = fld.sdc
+        depth = _phi(sdc / 1.5)
+        ao = np.clip(depth * 2.1, 0.0, 1.0)
+        pool = 0.72 + 0.55 * _phi(sdc / 4.0)
+    else:
+        depth = R.blur(np.clip(fw, 0, 1), px * 1.5)
+        ao = np.clip(np.maximum(depth * 2.1, prot * 0.95), 0.0, 1.0)
+        pool = 0.72 + 0.55 * np.clip(R.blur(np.clip(fw, 0, 1), px * 4.0), 0, 1)
     lamp = 0.88 + 0.24 * R.fbm(xx, yy, px * 22.0, 5)
-    light = (0.42 + 0.58 * ao) * pool * lamp
-    del ao, pool, lamp, depth
+    if built:                                                      # the cel steps follow the walls alone, so they stay square;
+        light = (0.42 + 0.58 * ao) * pool                          # the broad lamp falloff is laid over them afterwards
+    else:
+        light = (0.42 + 0.58 * ao) * pool * lamp
+    del ao, pool, depth
     steps = 5.0
     q = np.floor(light * steps) / steps
     light = q + (light - q) * 0.25
+    if built:
+        light = light * lamp
+    del lamp
     img *= light[..., None]
     del q
     mean = img.reshape(-1, 3).mean(axis=0)
@@ -699,36 +922,42 @@ def paint(plan, mats, cfg):
     face_h = max(2, int(px * R.FACE_H_CELLS))
     drop = max(2, int(px * 0.34))
     wall = 1.0 - a
-    face = R.blur(np.clip(wall * R.shift(a, face_h), 0.0, 1.0), px * R.FACE_BLUR_CELLS)
-    cast = R.blur(np.clip(a * R.shift(wall, -drop), 0.0, 1.0), px * 0.20)
-    top = np.clip(wall - face, 0.0, 1.0)
-    img *= (1.0 + 0.34 * top)[..., None]
-    img *= (1.0 - 0.60 * face)[..., None]
-    img *= (1.0 - 0.58 * cast)[..., None]
-    del face, cast
+    if built:
+        face, top = built_walls(img, a, wall, fld, bface, bmul, slab_mul, drop, px)
+        del slab_mul, bface, bmul
+    else:
+        face = R.blur(np.clip(wall * R.shift(a, face_h), 0.0, 1.0), px * R.FACE_BLUR_CELLS)
+        cast = R.blur(np.clip(a * R.shift(wall, -drop), 0.0, 1.0), px * 0.20)
+        top = np.clip(wall - face, 0.0, 1.0)
+        img *= (1.0 + 0.34 * top)[..., None]
+        img *= (1.0 - 0.60 * face)[..., None]
+        img *= (1.0 - 0.58 * cast)[..., None]
+        del cast
+    del face
 
     # rock tops near the walked space carry the sheet's accent (crystal growth): scenery, never floor
     ta = float(cfg.get("top_accent") or 0.0)
     if ta > 0:
-        near = np.clip(R.blur(a, px * 1.3) * 3.0, 0.0, 1.0)
+        near = np.clip((_phi(fld.sdc / 1.3) if built else R.blur(a, px * 1.3)) * 3.0, 0.0, 1.0)
         acc = np.clip((R.fbm(xx, yy, px * 1.5, 131) - 0.58) / 0.07, 0.0, 1.0) * top * near * ta
         atex, _ = R.sample_patched(mats["accent"].astype(np.float32), xx, yy, px, 137, patch=3.0)
         img = img * (1 - acc[..., None]) + atex * (0.62 * light[..., None] + 0.30) * acc[..., None]
         del near, acc, atex
 
-    inner = np.clip((0.555 - fw) / 0.015, 0.0, 1.0)
-    outer = np.clip((fw - 0.50) / 0.02, 0.0, 1.0)
-    band = inner * outer
-    del inner, outer
-    band *= np.clip(0.45 + 0.55 * R.fbm(xx, yy, px * 1.1, 23), 0, 1)
     rub = R.grade(mats["rubble"], tuple(int(v * 0.42) for v in tgt["floor"]))
     rtex, _ = R.sample_patched(rub, xx, yy, px, 63, patch=3.5)
-    img = img * (1 - band[..., None]) + rtex * band[..., None]
-    del band
+    if not built:                                                  # rubble at a cave wall's foot; a built wall has a clean foot
+        inner = np.clip((0.555 - fw) / 0.015, 0.0, 1.0)
+        outer = np.clip((fw - 0.50) / 0.02, 0.0, 1.0)
+        band = inner * outer
+        del inner, outer
+        band *= np.clip(0.45 + 0.55 * R.fbm(xx, yy, px * 1.1, 23), 0, 1)
+        img = img * (1 - band[..., None]) + rtex * band[..., None]
+        del band
 
     edge = np.clip(1.0 - np.clip(fw - 0.5, 0.0, None) / 0.075, 0.0, 1.0) * a \
         + np.clip(1.0 - np.clip(0.5 - fw, 0.0, None) / 0.030, 0.0, 1.0) * (1.0 - a) * 0.55
-    edge *= np.clip(0.55 + 0.45 * R.fbm(xx, yy, px * 0.9, 31), 0, 1)
+    edge *= 0.85 if built else np.clip(0.55 + 0.45 * R.fbm(xx, yy, px * 0.9, 31), 0, 1)
     img *= (1.0 - 0.42 * edge)[..., None]
     del edge
 
@@ -742,7 +971,7 @@ def paint(plan, mats, cfg):
 
     # Rock nobody can reach or see into goes dark and quiet: it frames the cave (as in the pilot
     # the owner saw) and it is most of the picture's area, so it is also most of the file.
-    deepk = np.clip((0.05 - R.blur(a, px * 2.0)) / 0.05, 0.0, 1.0) * 0.90
+    deepk = np.clip((0.05 - (_phi(fld.sdc / 2.0) if built else R.blur(a, px * 2.0))) / 0.05, 0.0, 1.0) * 0.90
     flat = np.array(tgt["wall"], np.float32) * 0.30
     img = img * (1 - deepk[..., None]) + flat[None, None, :] * deepk[..., None]
     del deepk
@@ -784,13 +1013,19 @@ def paint(plan, mats, cfg):
 
     # ── terrain beyond rock and floor ─────────────────────────────────────────────────────────
     block = np.zeros((H, W), np.float32)             # painted blockers, for the walk mask
+
+    def hzf(chars, seed, **kw):                      # a hazard's edge field: organic, or the cell grid
+        cells = hazard_cells(plan, chars, wrows)
+        if built:
+            return grid_ramp(cells, W, H, px, HZ_SLOPE)
+        return organic(cells, cyi, cxi, xx, yy, px, seed, **kw)
     kinds = {}
     for chr_, kind in cfg.get("hazards", {}).items():
         kinds.setdefault(kind, set()).add(chr_)
     present = set("".join(plan["rows"]))
 
     if "chasm" in kinds and (kinds["chasm"] & present):
-        hz = organic(hazard_cells(plan, kinds["chasm"], wrows), cyi, cxi, xx, yy, px, 211, amp=float(cfg.get("chasm_amp", 0.40)))
+        hz = hzf(kinds["chasm"], 211, amp=float(cfg.get("chasm_amp", 0.40)))
         ca = np.clip((hz - 0.5) * 34.0 + 0.5, 0.0, 1.0) * a
         vfill = void_fill(cfg, mats, xx, yy, px)
         cliff = int(px * float(cfg.get("cliff", 1.30)))
@@ -798,10 +1033,28 @@ def paint(plan, mats, cfg):
         last = np.maximum.accumulate(np.where(ca < 0.5, idx, -1).astype(np.int32), axis=0)
         d = (idx - last).astype(np.float32)
         s = np.where(last >= 0, np.clip(1.0 - d / cliff, 0.0, 1.0), 0.0).astype(np.float32)
-        del last, d
-        strata = 0.80 + 0.40 * R.fbm(xx * 0.35, yy * 2.2, px * 0.9, 217)
-        cl = np.clip(wtex * (float(cfg.get("cliff_gain", 1.55)) * strata * (0.30 + 0.70 * s))[..., None], 0, 255)
-        k = (s ** 1.4)[..., None]
+        del last
+        if built:                                                  # a cut ledge: the deck's side in laid courses, lip straight
+            cl = np.zeros((H, W, 3), np.float32)
+            on = np.nonzero((s > 0) & (ca > 0))
+            X_, Y_, d_ = xx[on], yy[on], d[on]
+            if "wallface" in tiles_:
+                tx = face_tile(tiles_["wallface"], X_, -d_ / px, px)
+                bi = bk = None; mul = np.ones(len(X_), np.float32)
+            else:
+                bi, bk, mul = brick_layout(X_, -d_ / px, px, 0)
+                tx = patched_blocks(wall_m, X_, Y_, bi, bk, 219, calm=calm, tone=0.26)
+            s_ = s[on]
+            lip = np.clip(1.0 - d_ / (0.05 * px), 0.0, 1.0)               # the deck's lit arris
+            cl[on] = np.clip(tx * (float(cfg.get("cliff_gain", 1.55)) * mul * (0.34 + 0.66 * s_) * (1.0 + 0.45 * lip))[:, None], 0, 255)
+            k = (np.clip(s * 2.2, 0.0, 1.0) ** 1.2)[..., None]        # solid face, then a level fall into the void
+            del on, X_, Y_, d_, bi, bk, mul, tx, s_, lip
+            strata = None
+        else:
+            strata = 0.80 + 0.40 * R.fbm(xx * 0.35, yy * 2.2, px * 0.9, 217)
+            cl = np.clip(wtex * (float(cfg.get("cliff_gain", 1.55)) * strata * (0.30 + 0.70 * s))[..., None], 0, 255)
+            k = (s ** 1.4)[..., None]
+        del d
         chasm = vfill + (cl - vfill) * k
         img = img * (1 - ca[..., None]) + np.clip(chasm, 0, 255) * ca[..., None]
         del cl, chasm, strata, k, s, vfill
@@ -813,7 +1066,7 @@ def paint(plan, mats, cfg):
         del ring, ec, hz, ca
 
     if "lava" in kinds and (kinds["lava"] & present):
-        hz = organic(hazard_cells(plan, kinds["lava"], wrows), cyi, cxi, xx, yy, px, 223, amp=0.38)
+        hz = hzf(kinds["lava"], 223, amp=0.38)
         la = np.clip((hz - 0.5) * 34.0 + 0.5, 0.0, 1.0) * a
         ltex, _ = R.sample_patched(mats["accent"].astype(np.float32), xx, yy, px, 73, patch=3.0)
         flow = 0.86 + 0.34 * R.fbm(xx, yy, px * 1.7, 75)
@@ -829,7 +1082,7 @@ def paint(plan, mats, cfg):
         del g, hz, la
 
     if "water" in kinds and (kinds["water"] & present):            # still, deep, cold: a blocker, not a glow
-        hz = organic(hazard_cells(plan, kinds["water"], wrows), cyi, cxi, xx, yy, px, 227, amp=0.30)
+        hz = hzf(kinds["water"], 227, amp=0.30)
         wa = np.clip((hz - 0.5) * 34.0 + 0.5, 0.0, 1.0) * a
         wt, _ = R.sample_patched(mats["accent"].astype(np.float32), xx, yy, px, 83, patch=6.0)
         tint = np.array(cfg.get("water_tint", (0.30, 0.46, 0.66)), np.float32)
@@ -848,7 +1101,7 @@ def paint(plan, mats, cfg):
     for chr_, spec in cfg.get("surfaces", {}).items():
         if chr_ not in present:
             continue
-        hz = organic(hazard_cells(plan, {chr_}, wrows), cyi, cxi, xx, yy, px, 229, amp=0.30)
+        hz = hzf({chr_}, 229, amp=0.30)
         sa = np.clip((hz - 0.5) * 34.0 + 0.5, 0.0, 1.0) * a
         st, _ = R.sample_patched(mats[spec.get("tex", "accent")].astype(np.float32), xx, yy, px, 87, patch=7.0)
         smean = st.reshape(-1, 3).mean(axis=0)[None, None, :]
@@ -939,7 +1192,7 @@ def paint(plan, mats, cfg):
                 x0, x1 = max(0, int(fx0 - 0.3 * px)), min(W, int(fx1 + 0.8 * px) + 1)
                 y0, y1 = max(0, int(fy0 - hg - 0.2 * px)), min(H, int(fy1 + 0.5 * px) + 1)
                 X, Y = xx[y0:y1, x0:x1], yy[y0:y1, x0:x1]
-                wob = (R.fbm(X, Y, px * 0.45, 301) - 0.5) * 0.10 * px
+                wob = 0.0 if built else (R.fbm(X, Y, px * 0.45, 301) - 0.5) * 0.10 * px
                 inx = (X + wob >= fx0) & (X + wob <= fx1)
                 topf = inx & (Y + wob >= fy0 - hg) & (Y + wob <= fy1 - hg)
                 front = inx & (Y > fy1 - hg) & (Y + wob <= fy1)
@@ -989,7 +1242,7 @@ def paint(plan, mats, cfg):
             x0, x1 = max(0, int(bx - rx * 1.9)), min(W, int(bx + rx * 1.9) + 1)
             y0, y1 = max(0, int(by - hg - ry - 6)), min(H, int(by + ry * 2.2) + 1)
             X, Y = xx[y0:y1, x0:x1], yy[y0:y1, x0:x1]
-            wob = (R.fbm(X, Y, px * 0.45, 301) - 0.5) * 0.20 * px
+            wob = 0.0 if built else (R.fbm(X, Y, px * 0.45, 301) - 0.5) * 0.20 * px
             u = (X + wob - bx) / rx
             ins = np.abs(u) <= 1.0
             cur = np.sqrt(np.clip(1.0 - u * u, 0.0, 1.0))
@@ -1224,6 +1477,8 @@ def main():
     ap.add_argument("--out", default=C.ART)
     ap.add_argument("--q", type=int, default=85)
     ap.add_argument("--skip-existing", action="store_true")
+    ap.add_argument("--style", choices=("auto", "organic", "built"), default="auto",
+                    help="auto: d2common.style_of(dungeon) (the BUILT set); organic/built: force one")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     for fid in a.floors:
@@ -1236,8 +1491,15 @@ def main():
         if a.crop:
             plan = crop_plan(plan, [int(v) for v in a.crop.split(",")])
         mats = R.load_materials(os.path.join(C.MATROOT, did))
+        for n in BUILT_TILES:                                      # optional painted tiles (built mode only)
+            tp = os.path.join(C.MATROOT, did, f"mat-{n}.png")
+            if os.path.exists(tp):
+                mats[n] = np.asarray(Image.open(tp).convert("RGB"))
         pad = 0 if a.crop else needs_pad(plan)
-        img, walk, over, info, seal = paint(pad_plan(plan, pad) if pad else plan, mats, cfg)
+        style = C.style_of(did) if a.style == "auto" else a.style
+        img, walk, over, info, seal = paint(pad_plan(plan, pad) if pad else plan, mats, cfg, built=style == "built")
+        if style == "built":
+            info["style"] = "built"
         if pad:
             img, walk, over, info, seal = unpad(img, walk, over, info, seal, pad)
         q, mb = save_webp(img, dst, a.q)
@@ -1259,7 +1521,7 @@ def main():
         elif os.path.exists(sp):
             os.remove(sp)
         json.dump(info, open(os.path.join(a.out, f"{fid}.art.json"), "w"), indent=1)
-        print(f"{fid} {plan['width']}x{plan['height']} -> {img.size} q{q} {mb:.2f} MB "
+        print(f"{fid} {plan['width']}x{plan['height']} {style} -> {img.size} q{q} {mb:.2f} MB "
               f"in {info['seconds']}s, peak {info['peakMB']} MB", flush=True)
 
 

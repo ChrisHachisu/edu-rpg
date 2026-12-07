@@ -153,6 +153,24 @@ DUNGEONS = {
 }
 
 
+# BUILT dungeons (owner, 7 Dec: "Storm Nest corridors and paths should be right angles since it is a
+# built structure, not an organic one. This needs to be applied to all non-organic structures";
+# Desert Tomb: "it is a built structure so it should have right angles and have brick walls").
+# render_plan.py paints these on the plan's cell grid: straight wall/floor and hazard edges with
+# square corners, laid-brick wall faces, straight cut ledges over a drop; the walk mask is cut from
+# that same straight field. Every other dungeon keeps the organic Act 1 cave boundary.
+# A dungeon's own table entry may also say `built=True`; `render_plan.py --style` overrides both.
+BUILT = frozenset({
+    "stormNest", "desertTomb", "scorchedRuins", "volcanicForge", "demonBarracks",
+    "stormreachSpire", "sunkenTempleDungeon", "twilightDungeon", "demonCastle",
+})
+
+
+def style_of(did):
+    """'built' (right angles on the cell grid) or 'organic' (Act 1's warped cave edge)."""
+    return "built" if (did in BUILT or DUNGEONS.get(did, {}).get("built")) else "organic"
+
+
 def plan_path(fid):
     return os.path.join(PLANS, f"{fid}.json")
 
