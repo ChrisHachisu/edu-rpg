@@ -43,20 +43,37 @@ const GUST = `(() => { const A = window.__A, T = 48;
       let g = null; for (const c2 of [c].concat(lane.cells)) { g = await ggo({ cell: c2, grow: -8 }); if (g.ok) break; if (g.why !== 'no-path') break; }
       await R.ev(() => window.__A.clearMsgs());
       const hit = await page.waitForFunction(() => { const s = window.__A.mstate(); return s && s.blown; }, { timeout: 15000 }).then(() => true).catch(() => false);
+      // SNFALL: from the gust on, hold the stick hard against the wind every frame and record the fall's stage and her soles
+      if (hit) await R.ev((dir) => { const A = window.__A, rec = window.__SNFALL = { samples: [], done: false };
+        const loop = () => { const m = A.mstate(), s = A.state(), w = window.__PHASER_GAME__.scene.getScene('WorldMapScene');
+          window.__DQ_STICK__ = { x: -dir[0] || 0.4, y: -dir[1] || 0.4, m: 1 };
+          rec.samples.push({ t: performance.now(), stage: m && m.blown ? m.blown.stage : 'none', floor: s.floor, sx: s.sx, sy: s.sy, log: (m && m.fallLog || []).join('>') });
+          if (w.showingMessage && A.msgs().length) { rec.done = true; window.__DQ_STICK__ = { x: 0, y: 0, m: 0 }; return; }
+          if (rec.samples.length < 4000) requestAnimationFrame(loop); };
+        requestAnimationFrame(loop); }, (P.zones.find(z => z.kind === 'gustLane') || {}).dir || [1, 0]);
       if (hit) { await page.waitForTimeout(180); await R.shot(`f${f}-blown-off`); }
       await page.waitForFunction(() => { const w = window.__PHASER_GAME__.scene.getScene('WorldMapScene'); return w.showingMessage && window.__A.msgs().length > 0; }, { timeout: 20000 }).catch(() => {});
+      // a move while a stage holds her is the stick getting through; 'gone' and 'arrive' are the engine's own floor change putting her on the landing
+      const rec = await R.ev(() => { const r = window.__SNFALL || { samples: [] }, S = r.samples, m = window.__A.mstate(); let moved = 0, t0 = null, t1 = null; const mv = [];
+        for (let i = 1; i < S.length; i++) { const a = S[i - 1], b = S[i], d = Math.abs(a.sx - b.sx) > 0.5 || Math.abs(a.sy - b.sy) > 0.5;
+          if (d) mv.push([a.stage, b.stage, a.floor, b.floor, Math.round(b.sx - a.sx), Math.round(b.sy - a.sy)]);
+          if (d && a.stage === b.stage && a.floor === b.floor && a.stage !== 'push' && a.stage !== 'none' && a.stage !== 'gone' && a.stage !== 'arrive') moved++; }
+        for (const x of S) { if (t0 === null && x.stage === 'tip') t0 = x.t; if (x.stage === 'none' && t0 !== null && t1 === null) t1 = x.t; }
+        return { n: S.length, moved, mv: mv.slice(-12), log: (m && m.fallLog || []).join('>'), ms: t0 !== null && t1 !== null ? Math.round(t1 - t0) : null, stages: [...new Set(S.map(x => x.stage))].join('>') }; });
       await page.waitForTimeout(500); await R.pilot(); await inject(); const msg = await R.ev(() => window.__A.msgs().slice(-1)[0] || null); const at = await cell();
       await R.shot(`f${f}-landed`); await R.dismiss(); await page.waitForTimeout(400);
-      return { hit, msg, at, g, lands: P.mechanic.fallLandings }; };
+      return { hit, msg, at, g, lands: P.mechanic.fallLandings, rec }; };
     let fell1 = false, fell2 = false, saved = false;
     for (let f = 1; f <= N; f++) {
       const P = plan(f); let s = await R.st(); await inject();
       if (!R.rec(`f${f}: on the authored floor with the gust-walkways module`, s.map === ID && s.floor === f && s.w === P.width && s.d2.mechanic === 'gust-walkways' && s.d2.module, s)) break;
       await R.shot(`f${f}-arrive`);
       if (f === 1 && !fell1) { fell1 = true; const r = await fall(1);
-        R.rec('f1: standing on the walkway when the window gusts blows her off; she comes to back at the door, on this floor', r.hit && r.at[2] === 1 && r.lands.some(l => l.landsAt[0] === r.at[0] && l.landsAt[1] === r.at[1]) && /swept you off/.test(r.msg || ''), { msg: r.msg, at: r.at, g: r.g }); }
+        R.rec('f1: standing on the walkway when the window gusts blows her off; she comes to back at the door, on this floor', r.hit && r.at[2] === 1 && r.lands.some(l => l.landsAt[0] === r.at[0] && l.landsAt[1] === r.at[1]) && /swept you off/.test(r.msg || ''), { msg: r.msg, at: r.at, g: r.g });
+        R.rec(`f1: the fall plays tip > drop > dark > land in order (${r.rec.log}, ${r.rec.ms} ms) and the stick held against the wind moves her not at all (${r.rec.moved} moved frames of ${r.rec.n})`, r.rec.log === 'tip>drop>dark>land>done' && r.rec.moved === 0 && r.rec.ms >= 1100 && r.rec.ms <= 2000, r.rec); }
       if (f === 2 && !fell2) { fell2 = true; const r = await fall(2); await R.settle();
         R.rec('f2: blown off higher up she lands on the floor below, on the plan\'s landing', r.hit && r.at[2] === 1 && r.lands.some(l => l.landsOnFloor === 1 && l.landsAt[0] === r.at[0] && l.landsAt[1] === r.at[1]) && /floor below/.test(r.msg || ''), { msg: r.msg, at: r.at });
+        R.rec(`f2: the fall plays tip > drop > dark > gone > arrive > land in order across the floor change (${r.rec.log}) and the stick moves her not at all (${r.rec.moved} moved frames of ${r.rec.n})`, r.rec.log === 'tip>drop>dark>gone>arrive>land>done' && r.rec.moved === 0, r.rec);
         f = 0; continue; }                                                     // climb floor 1 again
       const stairs = P.assets.find(a => a.kind === 'stairsNext'), target = stairs || bossAsset;
       if (f === 3 && !saved) { saved = true; const sv = P.assets.find(a => a.kind === 'save');

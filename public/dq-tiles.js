@@ -8721,7 +8721,7 @@
     var F=dngState.FOGF, fw=dngState.fw, fh=dngState.fh, z=f2Old('fogzoom')?(cam.zoom||1):1;
     var hx=((hero.x-cam.scrollX)*z)/F, hy=((hero.y-cam.scrollY)*z)/F;            // hero in fog-pixel space
     var R=(typeof window.__DQ_FOG_R__==='number')?window.__DQ_FOG_R__:34, soft=16; // radius + falloff (fog px)
-    if(a1L && typeof a1L.R==='number' && a1L.R>R) R=a1L.R;                     /* A1MECH light: misty torches grow her light, never below today's */
+    if(a1L && typeof a1L.R==='number' && a1L.R>0) R=a1L.R;                     /* A1MECH light: Misty Grotto sets her light (starts near pitch black, torches grow it; Chris 7 Dec) */
     var ctx=dngState.fogCt.context, img=ctx.createImageData(fw,fh), d=img.data;
     for (var y=0;y<fh;y++) for (var x=0;x<fw;x++){
       var dx=x-hx, dy=y-hy, t=(Math.sqrt(dx*dx+dy*dy)-(R-soft))/(2*soft); t=t<0?0:(t>1?1:t);

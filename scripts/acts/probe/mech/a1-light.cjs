@@ -3,7 +3,8 @@
 //   WOODS  Whispering Woods Cave: a firefly pulse runs from the middle of the cave to the stairs down
 //          (last floor: the boss) on a fixed 3.2 s beat, above the fog, with no trigger.
 //   MISTY  Misty Grotto: torches lying on the floor are picked up by walking over them; each grows her
-//          light radius by 8 fog px (34 -> 42 -> 50 -> 58, capped at three steps).
+//          light (Chris 7 Dec: start near pitch black): 8 fog px with no torch, 20 after the first, +4 per
+//          torch after that, cap 46; torches count across the grotto; f2+ never below 20.
 // A seeded save inside each floor (continued from the title), then the real stick: every floor is
 // walked to its stairs (or to the boss) with the mechanic on. Kill switches qok-a1mech-woods / -misty = '0'.
 //   NODE_PATH=/opt/node-tools/node_modules PROBE_URL=http://127.0.0.1:5611/ PROBE_OUT=<dir> \
@@ -129,6 +130,7 @@ async function woods(page) {
   await shot(page, 'woods', 'f1-switch-off');
 }
 
+const rf = (n, f) => { let r = n <= 0 ? 8 : Math.min(46, 20 + 4 * (n - 1)); if (f > 1) r = Math.max(r, 20); return r; };
 async function misty(page) {
   const on = FORCE_OFF ? { 'qok-a1mech-misty': '0' } : {};
   for (const f of [1, 2, 3]) {
@@ -136,7 +138,7 @@ async function misty(page) {
     const tgt = fl.assets.find(a => a.kind === 'stairsDown') || fl.assets.find(a => a.kind === 'boss');
     const ready = await boot(page, 'mistyGrotto', f, on);
     let s = await st(page), M = s && s.misty;
-    rec(`misty f${f}: ${torches.length} torches lie on the floor, light starts at today's 34`, ready && !!M && M.torches.length === torches.length && torches.length >= 3 && s.R === 34 && s.base === 34, M ? { torches: M.torches.length, R: s.R } : s);
+    rec(`misty f${f}: ${torches.length} torches lie on the floor, light starts dark at ${rf(0, f)}`, ready && !!M && M.torches.length === torches.length && torches.length >= 3 && s.R === rf(0, f) && s.base === 34, M ? { torches: M.torches.length, R: s.R } : s);
     if (!M) continue;
     const bad = await page.evaluate(([ts, rws]) => { const sc = window.__PHASER_GAME__.scene.getScene('WorldMapScene'), L1 = window.__A1LIGHT__;
       return ts.filter(t => rws[t.y][t.x] === '#' || !L1.walkable(sc, t.x, t.y)).map(t => [t.x, t.y]); }, [torches, fl.rows]);
@@ -158,15 +160,15 @@ async function misty(page) {
       if (f === 1 && picked === 0) await shot(page, 'misty', `f${f}-picked-first`);
       await page.waitForTimeout(1500);
       s = await st(page); picked++;
-      const want = 34 + 8 * Math.min(picked, 3);
+      const want = rf(picked, f);
       const tr = s.misty.torches.find(q => q.x === t.x && q.y === t.y);
-      rec(`misty f${f}: torch ${picked} (${t.x},${t.y}) picked up by walking over it, light ${R0} -> ${want} (+8)`,
-        r.ok && tr && tr.picked && tr.covered && s.misty.picked === picked && s.misty.want === want && Math.abs(s.R - want) < 0.1 && want - R0 === 8 && !!toast && sfx.includes('treasure_open'),
+      rec(`misty f${f}: torch ${picked} (${t.x},${t.y}) picked up by walking over it, light ${R0} -> ${want}`,
+        r.ok && tr && tr.picked && tr.covered && s.misty.picked === picked && s.misty.want === want && Math.abs(s.R - want) < 0.1 && (want > R0 || (f > 1 && picked === 1 && want === R0)) && !!toast && sfx.includes('treasure_open'),
         { walk: r.why, R: +s.R.toFixed(2), toast, sfx, covered: tr && tr.covered });
     }
-    const capv = await page.evaluate(() => [3, 4, 5, 10].map(n => window.__A1LIGHT__.radiusFor(n)));
+    const capv = await page.evaluate(() => [8, 9, 10, 20].map(n => window.__A1LIGHT__.radiusFor(n)));
     const flags = await page.evaluate(() => Object.keys(window.__GAME_STATE__.player.state.storyFlags).filter(k => k.startsWith('a1mech.torch.')));
-    rec(`misty f${f}: the cap holds at 58 (3 steps) and the torches stay picked (story flags)`, capv.every(v => v === 58) && s.R === 58 && flags.filter(k => k.includes(`.f${f}.`)).length === torches.length, { radiusFor_3_4_5_10: capv, R: s.R, flags: flags.length });
+    rec(`misty f${f}: the cap holds at 46 and the torches stay picked (story flags)`, capv.every(v => v === 46) && s.R === rf(torches.length, f) && flags.filter(k => k.includes(`.f${f}.`)).length === torches.length, { radiusFor_8_9_10_20: capv, R: s.R, flags: flags.length });
     if (f === 1) await shot(page, 'misty', `f${f}-three-torches`);
     const r = tgt.kind === 'stairsDown' ? await go(page, { centre: [tgt.x, tgt.y] }, { hold: 900, maxMs: 150000 }) : await go(page, { beside: [tgt.x, tgt.y], reach: 16 }, { maxMs: 150000 });
     await page.waitForTimeout(1500); const p = await L.pos(page);
@@ -180,7 +182,7 @@ async function misty(page) {
     const r = await go(page, { centre: [tgt.x, tgt.y] }, { hold: 900, maxMs: 150000, avoid });
     await page.waitForTimeout(1500); const p = await L.pos(page);
     const fl3 = await page.evaluate(() => Object.keys(window.__GAME_STATE__.player.state.storyFlags).filter(k => k.startsWith('a1mech.torch.')).length);
-    rec('misty f2: finishable with no torch picked (light stays at today\'s 34)', ready && p.floor === 3 && fl3 === 0, { walk: r.why, floor: p.floor, torchesPicked: fl3 });
+    rec('misty f2: finishable with no torch picked (light stays at the floor minimum, 20)', ready && p.floor === 3 && fl3 === 0, { walk: r.why, floor: p.floor, torchesPicked: fl3 });
   }
   // kill switch: no torches, today's light, walking over a torch does nothing
   await boot(page, 'mistyGrotto', 1, { 'qok-a1mech-misty': '0' });

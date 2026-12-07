@@ -13,7 +13,7 @@
 (function boot(){
   'use strict';
   var K=window.__QOK_D2KIT_A__; if(!K){ setTimeout(boot,40); return; }
-  var TILE=K.TILE, TICK=K.TICK, pendingNote=null;
+  var TILE=K.TILE, TICK=K.TICK;
   // Kid timing (owner P9; day-2 kid-timing pass, 2026-11-24; day-3 grades 3-4, 2026-11-26). Shared by storm-terrace.js and
   // gust-walkways.js (whichever loads first defines it; both copies are identical). The warning before a strike / gust
   // lasts about twice the age group's reaction time and the cycle grows with it (the calm stretches grow so a child who
@@ -122,14 +122,120 @@
     return drawn;
   }
   function open(ctx,x,y){ var c=ctx.terrain(x,y); return c==='.'||c==='q'; }
-  function land(ctx,L){                                      // put her down on this floor
-    var sc=ctx.scene, st=ctx.state, h=sc.hero;
-    try{ sc.tweens.killTweensOf(h); h.setScale(st.heroScale||h.scaleX); h.setAlpha(1); h.setAngle(0); }catch(e){}
-    K.placeSoles(ctx,L.landsAt[0]*TILE+TILE/2,L.landsAt[1]*TILE+TILE/2,0);
-    try{ sc.cameras.main.fadeIn(350,0,0,0); }catch(e){}
-    st.blown=null; st.falls=(st.falls||0)+1; st.grace=600;
-    ctx.say(K.S('gust.blown'));
+  /* SNFALL BEGIN (Storm Nest fall redesign, owner 2026-12-07: "The falling effect looks cheap.")
+     Blown over the edge she now falls in stages, all on a stand-in sprite (her own texture and frame)
+     so the camera, her soles and the walk rules never move while it plays:
+       tip  (200 ms)  a gust whoosh; she tips over the edge with a little hop and a quarter turn
+       drop (640 ms)  she tumbles into the gap, spinning, shrinking and darkening; her shadow is left
+                      on the edge and fades; wind streaks rush up past her and chips of stone fall with her;
+                      a falling whistle; the screen darkens
+       dark (140 ms)  black; she is moved to the landing (this floor) or the floor change starts
+       land (600 ms)  the screen opens (the camera is put on her at once, no pan); she drops in from above onto her growing shadow, lands with a
+                      thud, a short shake, a squash and a puff of dust, then the message
+     About 1.6 s in all. Input, free and step are refused for the whole of it (st.blown is set). */
+  var FALL={tip:200, drop:640, dark:140, land:600, hit:300}, pendingLand=null;
+  function fallGfx(ctx){ var st=ctx.state, sc=ctx.scene;
+    if(!st.fg){ st.fg=ctx.own(sc.add.graphics().setDepth(10.3)); st.fsh=ctx.own(sc.add.graphics().setDepth(7.95)); }
+    if(!st.veil){ var cam=sc.cameras.main; st.veil=ctx.own(sc.add.rectangle(cam.width/2,cam.height/2,cam.width*3,cam.height*3,0x05070c)); try{ st.veil.setScrollFactor(0).setDepth(190).setAlpha(0); }catch(e){} }
+    return st.fg; }
+  function veil(ctx,a){ try{ ctx.state.veil.setAlpha(a); }catch(e){} }
+  function heroShow(ctx,on){ var h=ctx.scene.hero; if(!h) return; try{ h.setAlpha(on?1:0); }catch(e){ h.alpha=on?1:0; } }
+  function stand(ctx,b){                                    // the stand-in: her own picture, free to tumble
+    var sc=ctx.scene, h=sc.hero, st=ctx.state; if(!h||!h.texture||!h.texture.key||b.dbl) return b.dbl;
+    try{ b.dbl=ctx.own(sc.add.sprite(0,0,h.texture.key,h.frame?h.frame.name:undefined)); b.dbl.setDepth(h.depth||10).setFlipX(!!h.flipX); }catch(e){ b.dbl=null; }
+    return b.dbl; }
+  function heroBox(h){ var ox=h.originX===undefined?0.5:h.originX, oy=h.originY===undefined?0.5:h.originY, w=h.displayWidth||48, hh=h.displayHeight||48;
+    return {cx:h.x+(0.5-ox)*w, cy:h.y+(0.5-oy)*hh, bx:h.x+(0.5-ox)*w, by:h.y+(1-oy)*hh}; }
+  function lerpCol(a,b,u){ var r=((a>>16)&255)+(((b>>16)&255)-((a>>16)&255))*u, g=((a>>8)&255)+(((b>>8)&255)-((a>>8)&255))*u, bl=(a&255)+((b&255)-(a&255))*u; return ((r|0)<<16)|((g|0)<<8)|(bl|0); }
+  function stage(ctx,b,name){ b.stage=name; b.t=0; (b.log=b.log||[]).push(name); ctx.state.fallLog=b.log; }
+  function startFall(ctx,b,cx,cy){
+    var sc=ctx.scene, h=sc.hero, s=K.soles(ctx); fallGfx(ctx);
+    b.at=[cx,cy]; b.sx=h&&h.scaleX||1; b.sy=h&&h.scaleY||1; b.sole=[s.x,s.y]; b.box=h?heroBox(h):{cx:s.x,cy:s.y-24};
+    b.edge=b.edge||[s.x,s.y]; b.sg=(b.L.dir[0]||b.L.dir[1])>0?1:-1; b.seed=(cx*31+cy*17)%97;
+    stage(ctx,b,'tip'); var d=stand(ctx,b); if(d){ heroShow(ctx,false); d.setOrigin(0.5,0.5).setPosition(b.box.cx,b.box.cy).setScale(b.sx,b.sy); }
+    K.sfx('attack_miss');                                   // the gust's whoosh as she goes over
   }
+  function drawFall(ctx,b){                                 // the tip and the drop, one frame
+    var st=ctx.state, g=st.fg, sh=st.fsh, d=b.dbl, dx=b.L.dir[0], dy=b.L.dir[1], u, e, x, y, i;
+    g.clear(); sh.clear();
+    if(b.stage==='tip'){ u=Math.min(1,b.t/FALL.tip);
+      x=b.box.cx+dx*10*u; y=b.box.cy+dy*10*u-7*Math.sin(Math.PI*u);
+      if(d){ d.setPosition(x,y).setAngle(32*b.sg*u*u).setScale(b.sx*(1+0.06*Math.sin(Math.PI*u)),b.sy*(1+0.06*Math.sin(Math.PI*u))).setAlpha(1); }
+      sh.fillStyle(0x000000,0.34); sh.fillEllipse(b.edge[0],b.edge[1],30,10);
+      veil(ctx,0); return; }
+    u=Math.min(1,b.t/FALL.drop); e=u*u;                      // the drop: gravity's ease-in
+    var k=1-0.80*e, x0=b.box.cx+dx*10, y0=b.box.cy+dy*10;
+    x=x0+dx*24*u+Math.sin(u*7+b.seed)*2; y=y0+dy*24*u+30*e;
+    if(d){ d.setPosition(x,y).setAngle(b.sg*(32+470*(u*0.6+e*0.4))).setScale(b.sx*k,b.sy*k).setAlpha(u<0.62?1:Math.max(0,1-(u-0.62)/0.38));
+      try{ d.setTint(lerpCol(0xffffff,0x2a3242,Math.min(1,u*1.25))); }catch(err){} }
+    sh.fillStyle(0x000000,0.34*(1-u)); sh.fillEllipse(b.edge[0],b.edge[1],30*(1-0.5*u),10*(1-0.5*u));   // her shadow, left on the edge
+    var R=46*k+14, fade=u<0.8?1:(1-u)/0.2;                  // air rushing up past her
+    for(i=0;i<12;i++){ var a=i*2.399+b.seed, rr=R*(0.55+0.45*((i*0.37)%1)), sx2=x+Math.cos(a)*rr, ph=((b.t/150+i*0.29)%1), sy2=y+Math.sin(a)*rr*0.6+30-ph*70, L=14+12*((i*0.53)%1);
+      g.lineStyle(i%3===0?2.4:1.6,0xeaf3ff,0.55*Math.sin(Math.PI*ph)*fade); g.beginPath(); g.moveTo(sx2,sy2); g.lineTo(sx2-dx*4,sy2-L); g.strokePath(); }
+    for(i=0;i<5;i++){ var p=((b.t/220+i*0.2)%1), wx=x-dx*60+dx*120*p+(dy?(i-2)*14:0), wy=y-dy*60+dy*120*p+(dx?(i-2)*12-6:0);   // the gust still blowing across
+      g.lineStyle(2,0xdbe9f7,0.45*Math.sin(Math.PI*p)*fade); g.beginPath(); g.moveTo(wx,wy); g.lineTo(wx+dx*26,wy+dy*26); g.strokePath(); }
+    for(i=0;i<7;i++){ var q=(i*0.618+b.seed*0.01)%1, ang=q*6.283+b.t/90*(i%2?1:-1), dist=10+i*4+u*20, kk=k*(1-0.3*u),   // chips of the edge falling with her
+      px=b.edge[0]+(x-b.box.cx)*(0.7+0.1*i/7)+Math.cos(q*6.283)*dist, py=b.edge[1]-20+(y-b.box.cy)*(0.8+0.05*i)+Math.sin(q*6.283)*dist*0.5, sz=(2.2+(i%3))*kk;
+      g.fillStyle(i%2?0x7d7262:0xa89a84,(1-e)*0.95); g.fillTriangle(px+Math.cos(ang)*sz,py+Math.sin(ang)*sz,px+Math.cos(ang+2.2)*sz,py+Math.sin(ang+2.2)*sz,px+Math.cos(ang+4.2)*sz*0.8,py+Math.sin(ang+4.2)*sz*0.8); }
+    veil(ctx,0.92*Math.pow(u,1.6));
+  }
+  function startLand(ctx,b){                                // she is on the landing (soles placed), hidden; the screen opens
+    var sc=ctx.scene, h=sc.hero; fallGfx(ctx); stage(ctx,b,'land'); heroShow(ctx,false); veil(ctx,1);
+    try{ if(h) sc.cameras.main.centerOn(h.x,h.y); }catch(e){}   // no pan from the edge to the landing
+    b.sole=(function(){ var s=K.soles(ctx); return [s.x,s.y]; })(); b.box=h?heroBox(h):{bx:b.sole[0],by:b.sole[1]};
+    b.sx=h&&h.scaleX||b.sx||1; b.sy=h&&h.scaleY||b.sy||1; b.puff=null; b.dbl=null; var d=stand(ctx,b);
+    if(d){ try{ d.clearTint(); }catch(e){} d.setOrigin(0.5,1).setAngle(0).setAlpha(1).setPosition(b.box.bx,b.box.by-120); }
+    K.sfx('flee');                                          // the falling whistle, as she comes down
+  }
+  function drawLand(ctx,b){
+    var st=ctx.state, g=st.fg, sh=st.fsh, d=b.dbl, u, i, sc=ctx.scene; g.clear(); sh.clear();
+    var fx=b.sole[0], fy=b.sole[1];
+    veil(ctx,Math.max(0,1-b.t/170));
+    if(b.t<FALL.hit){ u=b.t/FALL.hit; var e=u*u;
+      sh.fillStyle(0x000000,0.12+0.26*e); sh.fillEllipse(fx,fy,10+22*e,4+7*e);
+      if(d){ d.setPosition(b.box.bx,b.box.by-120*(1-e)).setScale(b.sx*(1.22-0.22*e),b.sy*(1.22-0.22*e)); try{ d.setTint(lerpCol(0x6c7688,0xffffff,Math.min(1,u*1.6))); }catch(err){} }
+      return; }
+    if(!b.puff){ b.puff=true;                               // touchdown
+      try{ sc.cameras.main.shake(160,0.008); }catch(e){} K.sfx('damage_taken');
+      if(d){ try{ d.clearTint(); }catch(e){} } }
+    u=Math.min(1,(b.t-FALL.hit)/(FALL.land-FALL.hit));
+    var amt=0.3*(1-u)*(1-u)*Math.cos(u*Math.PI*2.4);        // squash, then a little spring back
+    if(d){ d.setPosition(b.box.bx,b.box.by).setScale(b.sx*(1+amt),b.sy*(1-amt)); }
+    sh.fillStyle(0x000000,0.38); sh.fillEllipse(fx,fy,32,11);
+    var pu=Math.min(1,(b.t-FALL.hit)/300), r=10+30*(1-(1-pu)*(1-pu));   // the dust puff
+    for(i=0;i<12;i++){ var a=i/12*6.283+0.26, px=fx+Math.cos(a)*r, py=fy+Math.sin(a)*r*0.42-4*pu*((i%3)+1)*0.6, rad=(4.2+(i%3)*1.6)*(1+0.8*pu);
+      g.fillStyle(0x5e5444,0.40*(1-pu)); g.fillCircle(px,py+2,rad*1.05);   // a darker underside so it reads on pale stone
+      g.fillStyle(0xcfc2a6,0.80*(1-pu)); g.fillCircle(px,py,rad*0.85); }
+  }
+  function endFall(ctx,b){                                  // she stands, the message
+    var st=ctx.state, sc=ctx.scene, h=sc.hero;
+    try{ if(b.dbl){ b.dbl.setVisible(false); b.dbl.destroy(); } }catch(e){} b.dbl=null;
+    try{ st.fg.clear(); st.fsh.clear(); }catch(e){} veil(ctx,0); heroShow(ctx,true);
+    (b.log=b.log||[]).push('done'); st.fallLog=b.log;
+    st.blown=null; st.grace=600;
+    if(b.note){ ctx.say(K.S(b.note)); } else { st.falls=(st.falls||0)+1; ctx.say(K.S('gust.blown')); }
+  }
+  // the whole fall, one frame (called while st.blown is set)
+  function fallTick(ctx,dt){
+    var st=ctx.state, b=st.blown, sc=ctx.scene; b.t+=dt;
+    if(b.stage==='arrive'){                                 // a new floor: wait for the engine's floor change to settle
+      heroShow(ctx,false); b.wait=(b.wait||0)+dt;
+      var sa=K.soles(ctx), on=!b.land || (sa && sa.tx===b.land[0] && sa.ty===b.land[1]), still=sa && b.last && sa.x===b.last[0] && sa.y===b.last[1]; b.last=sa?[sa.x,sa.y]:null;
+      // the engine puts her on the landing a frame or two after the floor loads: start once she is there and still
+      if((on && still && !ctx.busy() && !sc.isMoving && !sc.showingMessage) || b.wait>4000) startLand(ctx,b); return; }
+    if(b.stage==='tip'){ drawFall(ctx,b); if(b.t>=FALL.tip){ stage(ctx,b,'drop'); K.sfx('flee'); } return; }
+    if(b.stage==='drop'){ drawFall(ctx,b); if(b.t>=FALL.drop){ stage(ctx,b,'dark'); veil(ctx,1); try{ st.fg.clear(); st.fsh.clear(); if(b.dbl) b.dbl.setAlpha(0); }catch(e){} } return; }
+    if(b.stage==='dark'){ veil(ctx,1); if(b.t<FALL.dark) return;
+      var Ld=nearestLanding(ctx,b.L.id,b.at[0],b.at[1]); if(!Ld) Ld={landsOnFloor:ctx.floor,landsAt:b.from};
+      try{ if(b.dbl){ b.dbl.destroy(); } }catch(e){} b.dbl=null;
+      if(Ld.landsOnFloor===ctx.floor){ K.placeSoles(ctx,Ld.landsAt[0]*TILE+TILE/2,Ld.landsAt[1]*TILE+TILE/2,0); startLand(ctx,b); return; }
+      stage(ctx,b,'gone'); pendingLand={log:b.log, note:'gust.blownDown', L:b.L, sx:b.sx, sy:b.sy, at:Ld.landsAt};
+      if(!ctx.toFloor(Ld.landsOnFloor,{x:Ld.landsAt[0],y:Ld.landsAt[1],dir:0})){ pendingLand=null; K.placeSoles(ctx,b.from[0]*TILE+TILE/2,b.from[1]*TILE+TILE/2,0); startLand(ctx,b); }
+      return; }
+    if(b.stage==='land'){ drawLand(ctx,b); if(b.t>=FALL.land) endFall(ctx,b); return; }
+    if(b.stage==='gone'){ heroShow(ctx,false); veil(ctx,1); }
+  }
+  /* SNFALL END */
   K.ready(function(K,D){ D.register('gust-walkways',{
     load:function(ctx){
       var sc=ctx.scene, st=ctx.state, z=ctx.plan.zones||[], mech=ctx.plan.mech||[], i, j;
@@ -160,7 +266,7 @@
         st.wins.push(w); }
       loadWindow(sc);
       try{ st.heroScale=sc.hero?sc.hero.scaleX:1; }catch(e){ st.heroScale=1; }
-      if(pendingNote){ st.note=pendingNote; pendingNote=null; }
+      if(pendingLand){ var pl=pendingLand; pendingLand=null; st.blown={L:pl.L,stage:'arrive',t:0,log:pl.log.concat(['arrive']),note:pl.note,sx:pl.sx,sy:pl.sy,from:[0,0],land:pl.at}; st.fallLog=st.blown.log; heroShow(ctx,false); }   // SNFALL: she arrives from the floor above
     },
     tick:function(ctx,dt){
       var sc=ctx.scene, st=ctx.state, i, j; if(!st.lanes) return;
@@ -230,25 +336,19 @@
         if(b.stage==='push'){
           var s2=K.soles(ctx), nx=s2.x+b.L.dir[0]*560*dt/1000, ny=s2.y+b.L.dir[1]*560*dt/1000, cx=(nx/TILE)|0, cy=(ny/TILE)|0;
           K.placeSoles(ctx,nx,ny,K.dirOf(-b.L.dir[0],-b.L.dir[1])); b.dist+=560*dt/1000;
-          if(!open(ctx,cx,cy)) b.over+=560*dt/1000;
-          if(b.over>TILE*0.7 || b.dist>TILE*8){ b.stage='fall'; b.t=0; b.at=[cx,cy];
-            try{ sc.tweens.add({targets:sc.hero,scaleX:st.heroScale*0.25,scaleY:st.heroScale*0.25,alpha:0,angle:200,duration:520}); sc.cameras.main.fadeOut(520,0,0,0); }catch(e){} K.sfx('menu_cancel'); }
-        } else if(b.stage==='fall'){ b.t+=dt;
-          if(b.t>=560){ var Ld=nearestLanding(ctx,b.L.id,b.at[0],b.at[1]);
-            if(!Ld){ Ld={landsOnFloor:ctx.floor,landsAt:b.from}; }
-            if(Ld.landsOnFloor===ctx.floor) land(ctx,Ld);
-            else { b.stage='gone'; try{ sc.tweens.killTweensOf(sc.hero); sc.cameras.main.fadeIn(1,0,0,0); }catch(e){}
-              pendingNote='gust.blownDown';
-              if(!ctx.toFloor(Ld.landsOnFloor,{x:Ld.landsAt[0],y:Ld.landsAt[1],dir:0})){ pendingNote=null; land(ctx,{landsAt:b.from}); } } } }
+          if(!open(ctx,cx,cy)) b.over+=560*dt/1000; else b.edge=[nx,ny];
+          if(b.over>TILE*0.7 || b.dist>TILE*8) startFall(ctx,b,cx,cy);   // SNFALL: was a shrink-and-fade tween
+        } else fallTick(ctx,dt);
         return;
       }
       if(st.grace>0 || ctx.busy()) return;
       var so=K.soles(ctx), Lc=st.cell[so.tx+','+so.ty];
       if(Lc && Lc.state==='gust'){ st.blown={L:Lc,stage:'push',dist:0,over:0,from:[so.tx,so.ty]}; try{ sc.cameras.main.shake(120,0.006); }catch(e){} }
     },
+    unload:function(ctx){ var b=ctx.state.blown; if(b && b.stage!=='gone') heroShow(ctx,true); if(b&&b.dbl){ try{ b.dbl.destroy(); }catch(e){} } },   // SNFALL: never leave her hidden
     input:function(ctx){ if(ctx.state.blown) return null; },
     free:function(ctx){ if(ctx.state.blown) return true; },
     step:function(ctx){ if(ctx.state.blown) return false; },
-    _debug:{ kidLane:kidLane, phaseOf:phaseOf, nearestLanding:nearestLanding }
+    _debug:{ kidLane:kidLane, phaseOf:phaseOf, nearestLanding:nearestLanding, FALL:FALL }
   }); });
 })();

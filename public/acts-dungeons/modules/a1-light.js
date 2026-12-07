@@ -12,17 +12,22 @@
    MISTY  Misty Grotto: "torches are pickups that grow the light." Each floor already has three
           torches painted lying on the floor (the 'torch' assets of act1-dungeon-floors.json, on
           walkable cells). Walking over one picks it up (sound + message), the painted torch is
-          covered with nearby floor, and her light radius grows by STEP fog px (6 screen px each):
-          34 -> 42 -> 50 -> 58, capped at MAX_STEPS steps. A picked torch stays picked (story flag
-          a1mech.torch.<map>.f<n>.<x>.<y>), so the floor keeps the light she earned there; every
-          floor starts at today's 34 and is lit by its own torches. The radius never drops below
-          today's, so the stairs are as findable as before. Off: qok-a1mech-misty='0'. */
+          covered with nearby floor, and her light grows (numbers and Chris's 7 Dec ruling at MISTY below:
+         start near pitch black, carried through the grotto, cap 46 fog px).
+          Off: qok-a1mech-misty='0'. */
 (function(){
   'use strict';
   if(window.__A1LIGHT__) return;
   var T=48;
   var WOODS={ beat:3.2, run:1.5, fade:1.5, perCell:0.75, minFlies:13 };
-  var MISTY={ step:8, maxSteps:3, ease:0.6 };                // fog px per torch; 1 fog px = 6 screen px
+  // Chris 7 Dec (review kit comment): "The darkness area is not set or way too wide. The dungeon can
+  // start pitch black if the first torch is nearby." So the grotto starts almost pitch black (a small
+  // glow around her body: dark fog px), the first torch (2 cells from the f1 mouth, on the only way in)
+  // lifts it to a playable first light, and every further torch adds a step. The light she earns is
+  // CARRIED through the whole grotto (torches picked on any floor count), because the first torch on
+  // f2 and f3 is 33-37 cells from the stairs: those floors must not start pitch black.
+  // 1 fog px = 6 screen px. today's dungeon light is 34.
+  var MISTY={ dark:8, first:20, step:4, cap:46, floorMin:20, ease:0.6 };
   var STR={ en:'You picked up a torch! Your light grows.',
             ja:'たいまつを ひろった！ あかりが ひろがった。',
             jaKanji:'たいまつを 拾った！ 明かりが 広がった。' };
@@ -137,9 +142,15 @@
     M2.shown=radiusFor(countPicked(M2));
     return M2;
   }
-  function countPicked(M2){ var n=0; for(var i=0;i<M2.torches.length;i++) if(M2.torches[i].picked) n++; return n; }
+  function countPicked(M2){                                   // every torch picked in the grotto, any floor
+    var F=flags()||{}, n=0, pre='a1mech.torch.'+S.map+'.'; for(var k in F) if(F[k] && k.indexOf(pre)===0) n++;
+    for(var i=0;i<M2.torches.length;i++) if(M2.torches[i].picked && !F[M2.torches[i].flag]) n++;   // picked, flag not yet stored
+    return n; }
   function baseR(){ var h=H(); return h&&h.baseR?h.baseR():34; }
-  function radiusFor(n){ return baseR()+MISTY.step*Math.max(0,Math.min(n,MISTY.maxSteps)); }
+  function radiusFor(n,fl){                                   // n torches picked in the grotto; fl = floor (f2+ never below floorMin)
+    var r = n<=0 ? MISTY.dark : Math.min(MISTY.cap, MISTY.first + MISTY.step*(n-1));
+    if((fl||S.floor||1)>1) r=Math.max(r,MISTY.floorMin);
+    return r; }
   // Hide the painted torch under a feathered patch of the floor beside it (the picture is the
   // floor's own art, so the cover is the same stone in the same light).
   function cover(sc,t){
@@ -174,7 +185,7 @@
       var fl=0.8+0.2*Math.sin(t*11+j*2.3)*Math.sin(t*7+j), gl=0.5+0.5*Math.sin(t*2.4+j);
       o.glow.setVisible(true).setScale(26/32*fl).setAlpha(0.32+0.12*gl);
       o.spark.setVisible(true).setScale(7/32*fl).setAlpha(0.75);
-      lights.push({ x:o.cx+4, y:o.cy-4, r:26, a:0.8 });   // the item peeks through the fog
+      lights.push({ x:o.cx+4, y:o.cy-4, r:7, a:0.8 });    // only the flame peeks through the fog (r 26 lit a whole room: Chris 7 Dec "darkness way too wide")
     }
     return lights;
   }
