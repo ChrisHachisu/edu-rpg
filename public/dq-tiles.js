@@ -4623,6 +4623,26 @@
     try{ var sv=JSON.parse(localStorage.getItem('edu-rpg-save')||'null'), p=sv&&sv.player&&sv.player.position;   // same early ask as Act 1's, below
          if(p&&a2dIs(p.mapId)){ var pk=p.mapId+'-f'+(p.floor||1); a1dArtFor(pk); a1mMaskFor(pk); } }catch(e){}
   }
+  /* A1MECH crystal BEGIN -- Crystal Cave crystal order (owner ruling 3 Nov). The whole mechanic lives in
+     acts-dungeons/modules/a1-crystal-order.js (it retires the old colored-keys puzzle at runtime and never
+     touches Crystal Cave generation); this only loads it, independent of the Acts 2-5 manifest.
+     localStorage 'qok-a1mech-crystal' = '0': not loaded, the old puzzle plays as before. */
+  (function(){
+    try{ if(window.localStorage.getItem('qok-a1mech-crystal')==='0') return; }catch(e){}
+    try{ var sc=document.createElement('script'); sc.src='acts-dungeons/modules/a1-crystal-order.js'; sc.async=true;
+         (document.head||document.documentElement).appendChild(sc); }catch(e){}
+  })();
+  /* A1MECH crystal END */
+  /* A1MECH tide BEGIN -- Coastal Reef tide (owner ruling 3 Nov: water never walkable; the rising tide blocks
+     and nudges her back). The mechanic lives in acts-dungeons/modules/a1-tide.js + its baked zones
+     a1-tide-zones.js; this loads them. Its kill switch ('qok-a1mech-tide' = '0') is read live by the module. */
+  (function(){
+    ['acts-dungeons/modules/a1-tide-zones.js','acts-dungeons/modules/a1-tide.js'].forEach(function(u){
+      try{ var sc=document.createElement('script'); sc.src=u; sc.async=false; (document.head||document.documentElement).appendChild(sc); }catch(e){} });
+  })();
+  var a1tSkip=false;                                                         // a1mFree with the tide ignored (the nudge's own test)
+  function a1tFreeDry(scene,m,x,y){ a1tSkip=true; try{ return a1mFree(scene,m,x,y); } finally { a1tSkip=false; } }
+  /* A1MECH tide END */
   function a2dFetch(){
     if(a2dAsked||A2D_OFF) return; a2dAsked=true;
     try{ var r=new XMLHttpRequest(); r.open('GET','acts-dungeons/manifest.json',true);
@@ -6143,6 +6163,7 @@
     var wx=x, wy=y+a1mFootDy(scene,m);                                       // solver-space px: canonical on overworld
     var fx=wx-m.ox, fy=wy-m.oy;                                              // FIELD px: 0 offset for a dungeon mask
     if(fx<1||fy<1||fx>=m.W-1||fy>=m.H-1) return false;
+    if(!m.ow && !a2dCtx && !a1tSkip && window.__QOK_A1TIDE__ && window.__QOK_A1TIDE__.wet(scene,wx,wy)) return false;   /* A1MECH tide (one line): water is never walkable */
     var gx=fx|0, gy=fy|0;
     var t=a1mTileAt(scene,wx,wy);
     if(t===undefined) return false;
@@ -7242,6 +7263,7 @@
       for(var tx=cx-span; tx<=cx+span; tx++){
         var t=row[tx]; if(t===undefined || !A1M_PROMPT_TILE[t]) continue;
         if(t===14 && a1mCrystalDormant(scene)) continue;                    // dormant entrance crystal: not interactable at all
+        if(t===4 && window.__QOK_A1TIDE__ && window.__QOK_A1TIDE__.wetCell(scene,tx,ty)) continue;   /* A1MECH tide (one line): a chest under the tide waits for low water */
         var ccx=tx*TILE+TILE/2, ccy=ty*TILE+TILE/2;
         var ddx=ccx-x, ddy=ccy-gy;
         // Distance to the tile RECT, not to its centre: 0 anywhere inside the cell, and the same
@@ -7776,6 +7798,11 @@
     var key=a1mStateKey(scene);
     if(!a1mState || a1mState.scene!==scene || a1mState.key!==key)
       a1mState={ scene:scene, key:key, phase:0, bump:0 };
+    /* A1MECH tide BEGIN: the tide's clock and water, and its nudge, which owns the frame while she is in the water */
+    if(!a2dCtx && window.__QOK_A1TIDE__){ var a1tN=false;
+      try{ a1tN=window.__QOK_A1TIDE__.step(scene,m.ow?null:m,dtms,m.ow||a1mHalted(scene),function(x,y){ return a1tFreeDry(scene,m,x,y); },m.ow?0:a1mFootDy(scene,m)); }catch(e){ if(window.__DQ_DEBUG__) console.log('a1 tide '+e); }
+      if(a1tN) return; }
+    /* A1MECH tide END */
     if(a1mHalted(scene)) return;
 
     // The hero SPRITE is the position of record. performTransition destroys and recreates it,
@@ -8662,8 +8689,30 @@
   // region behind her whenever she walks north, and it would visibly drift off the thing the
   // player is looking at. The engine's own tile-level explored fog (updateFogVisibility) keys off
   // heroTileX/Y and is likewise untouched. [checked against the foot-contact fix, 2026-08-05]
+  /* A1MECH light BEGIN -- Act 1 light mechanics (woods firefly pulse, misty torch pickups), 2026-12-07.
+     The mechanics live in acts-dungeons/modules/a1-light.js, loaded the first time she stands in an
+     Act 1 cave. This block hands it what only this file knows (the walk mask, the floor plan, the
+     floor art) and asks it, from updateFog, for her light radius and the extra lights that cut the
+     darkness. Kill switches (read by the module): localStorage qok-a1mech-woods / qok-a1mech-misty = '0'. */
+  var a1mechAsked=false;
+  window.__A1MECH_HOST__={
+    free:function(sc,x,y){ var m=a1mFor(sc); return !!(m&&a1mFree(sc,m,x,y)); },
+    ready:function(sc){ return !!a1mFor(sc) && !!a1dArt[sc.currentMapId+'-f'+(sc.currentFloor||1)]; },
+    footDy:function(sc){ return a1mFootDy(sc,a1mFor(sc)); },
+    floor:function(sc){ return a1dFloorFor(sc); },
+    art:function(sc){ return a1dArt[sc.currentMapId+'-f'+(sc.currentFloor||1)]||null; },
+    baseR:function(){ return (typeof window.__DQ_FOG_R__==='number')?window.__DQ_FOG_R__:34; } };
+  function a1mechLight(scene){
+    if(A1D_MAPS[scene.currentMapId]!==1) return null;
+    var L=window.__A1LIGHT__;
+    if(!L){ if(!a1mechAsked){ a1mechAsked=true; try{ var sc=document.createElement('script'); sc.src='acts-dungeons/modules/a1-light.js'; sc.async=true;
+      sc.onerror=function(){ setTimeout(function(){ a1mechAsked=false; },3000); }; document.head.appendChild(sc); }catch(e){} } return null; }
+    try{ return L.fog(scene); }catch(e){ return null; }
+  }
+  /* A1MECH light END */
   function updateFog(scene){
     if (!dngState || dngState.scene!==scene) return; var cam=scene.cameras.main, hero=dngHero(scene); if(!hero) return;
+    var a1L=a1mechLight(scene);                                                 /* A1MECH light (one line) */
     // VP-19 (2026-11-28): the fog image is setScrollFactor(0) but the camera's zoom still scales it about the
     // screen centre, exactly as it scales the floor. So fog pixel = (world - scroll) / F at any zoom; the old
     // "* zoom" put her light z times as far from the screen's top-left, off screen on every iPad (zoom 2 or 3),
@@ -8672,11 +8721,20 @@
     var F=dngState.FOGF, fw=dngState.fw, fh=dngState.fh, z=f2Old('fogzoom')?(cam.zoom||1):1;
     var hx=((hero.x-cam.scrollX)*z)/F, hy=((hero.y-cam.scrollY)*z)/F;            // hero in fog-pixel space
     var R=(typeof window.__DQ_FOG_R__==='number')?window.__DQ_FOG_R__:34, soft=16; // radius + falloff (fog px)
+    if(a1L && typeof a1L.R==='number' && a1L.R>R) R=a1L.R;                     /* A1MECH light: misty torches grow her light, never below today's */
     var ctx=dngState.fogCt.context, img=ctx.createImageData(fw,fh), d=img.data;
     for (var y=0;y<fh;y++) for (var x=0;x<fw;x++){
       var dx=x-hx, dy=y-hy, t=(Math.sqrt(dx*dx+dy*dy)-(R-soft))/(2*soft); t=t<0?0:(t>1?1:t);
       var i=(y*fw+x)*4; d[i]=5; d[i+1]=5; d[i+2]=9; d[i+3]=Math.round((t*t*(3-2*t))*250); // smooth radial darkness
     }
+    /* A1MECH light BEGIN: small lights (fireflies, a torch on the floor) thin the darkness around them */
+    if(a1L && a1L.lights && a1L.lights.length){ for(var li=0;li<a1L.lights.length;li++){ var Lq=a1L.lights[li];
+      var lx=((Lq.x-cam.scrollX)*z)/F, ly=((Lq.y-cam.scrollY)*z)/F, lr=Lq.r*z/F, la=Math.max(0,Math.min(1,Lq.a));
+      if(lx<-lr||ly<-lr||lx>fw+lr||ly>fh+lr||!(la>0)) continue;
+      var x0=Math.max(0,Math.floor(lx-lr)), x1=Math.min(fw-1,Math.ceil(lx+lr)), y0=Math.max(0,Math.floor(ly-lr)), y1=Math.min(fh-1,Math.ceil(ly+lr));
+      for(var ly2=y0;ly2<=y1;ly2++) for(var lx2=x0;lx2<=x1;lx2++){ var q=Math.hypot(lx2-lx,ly2-ly)/lr; if(q>=1) continue;
+        var w=1-q*q; w=w*w*la; var ii=(ly2*fw+lx2)*4+3; d[ii]=Math.round(d[ii]*(1-w)); } } }
+    /* A1MECH light END */
     ctx.putImageData(img,0,0); dngState.fogCt.refresh();
     // m9: refresh() re-uploads through the renderer, which applies the game's pixel-art (NEAREST)
     // filter again; put the soft filter back after every upload.

@@ -59,6 +59,7 @@ async function seed(page, key, ls) {
   const live = await page.evaluate(() => { const d = window.__QOK_DNG2__, c = d && d.ctx && d.ctx(), m = c && c.mod, sn = window.__QOK_SNAG__, a1 = window.__QOK_SNAG_A1__;
     if (m && c.mechanic.id !== 'slide-ice') { if (m.__snag) m.__snag.tick = null; else if (!m.__quiet) { m.__quiet = true; m.tick = function () {}; } }
     try { window.__GAME_STATE__.encounterManager.onStep = () => null; } catch (e) {}
+    try { const T = window.__QOK_A1TIDE__; if (T) { T.freeze(true); T.setT(0); } } catch (e) {}   /* A1MECH tide: the Coastal Reef tide stands still at low water */
     // steady frames, as on a device that holds 60 fps: the game clock advances 1/60 s per drawn frame. On a loaded test box
     // the frame time jitters, her step length with it, and a lip that stops her for good at a steady 4.33 px a frame is
     // sometimes stepped over by luck (day 4: 7 of 113 lips on the build before the fix).
