@@ -153,6 +153,19 @@
     g.fillStyle='#f2e3b3'; g.beginPath(); g.arc(11,11,9.5,0,Math.PI*2); g.fill();
     g.fillStyle='#2b6b3a'; g.beginPath(); g.moveTo(11,2); g.lineTo(19,11); g.lineTo(14,11); g.lineTo(14,19); g.lineTo(8,19); g.lineTo(8,11); g.lineTo(3,11); g.closePath(); g.fill();
   }); }
+  // Painted props (review2, Chris 2026-12-07): the cart (side and end views), the buffer stop and the lever in both
+  // positions, shipped at 2x in r2-art/ and shown at the drawn sizes; the switch blade stays drawn. The drawn pictures
+  // stand in until the PNGs have loaded. localStorage 'qok-r2-sprites' = '0': the drawn pictures only.
+  var R2=(function(){ var on=true, I={}; try{ on=window.localStorage.getItem('qok-r2-sprites')!=='0'; }catch(e){}
+    function im(f){ var o=I[f]; if(!o&&on&&typeof Image==='function'){ o=I[f]=new Image(); o.onload=function(){ o.__ok=true; }; o.src='acts-dungeons/modules/r2-art/'+f; } return o; }
+    return { pre:function(l){ for(var i=0;i<l.length;i++) im(l[i]); },
+      key:function(sc,f){ var o=im(f); if(!o||!o.__ok) return null; var k='r2_'+f; try{ if(!sc.textures.exists(k)) sc.textures.addImage(k,o); }catch(e){ return null; } return k; } }; })();
+  var R2SZ={'cart-side':[52,44], 'cart-end':[44,46], 'buffer':[48,52], 'lever0':[48,52], 'lever1':[48,52]};
+  R2.pre(['cart-side.png','cart-end.png','buffer.png','lever0.png','lever1.png']);
+  function drawn(sc,n){ return n==='cart-side'?texCartSide(sc):n==='cart-end'?texCartEnd(sc):n==='buffer'?texBuffer(sc):texLever(sc,n==='lever1'?1:0); }
+  function mineLook(sc,o,n){                                 // o shows prop n: the painted one once loaded, else the drawn one
+    if(!o) return; o.__r2=n; var k=R2.key(sc,n+'.png'); if(!k){ o.setTexture(drawn(sc,n)); return; }
+    if(o.texture.key!==k){ o.setTexture(k); o.setDisplaySize(R2SZ[n][0],R2SZ[n][1]); } }
   var ROT=[0,Math.PI/2,Math.PI,-Math.PI/2];                                     // arm index n,e,s,w -> rotation of an up arrow
   var GLINT_MS=420;
 
@@ -173,7 +186,7 @@
   }
   function leverLook(ctx,J){
     var st=ctx.state, o=st.leverImg[J.name], d=J.arm[branchOf(ctx,st.N,J)], second=K.get(ctx,'sw.'+J.name);
-    if(o) o.setTexture(texLever(ctx.scene,second?1:0));
+    mineLook(ctx.scene,o,second?'lever1':'lever0');
     var a=st.arrowImg[J.name]; if(a&&d!==undefined) a.setRotation(ROT[d]);
     drawBlade(ctx,J);
   }
@@ -181,7 +194,7 @@
   function parkCart(ctx,c){                                                     // sprite at its stop, upright
     var st=ctx.state, S=st.N.stops[c.at]; if(!S) return;
     var vertical=(S.out===0||S.out===2);                                        // the buffer is north or south of it: the track runs north-south
-    c.x=S.x; c.y=S.y; c.img.setTexture(vertical?texCartEnd(ctx.scene):texCartSide(ctx.scene));
+    c.x=S.x; c.y=S.y; mineLook(ctx.scene,c.img,vertical?'cart-end':'cart-side');
     c.img.setPosition(S.x*TILE+TILE/2, S.y*TILE+TILE/2-2); c.img.__by=S.y*TILE+TILE-6;
   }
   function stepOff(ctx,c){                                                      // a free cell beside the parked cart
@@ -221,7 +234,7 @@
       var sc=ctx.scene, st=ctx.state, N=build(ctx), i;
       st.N=N; st.solid=[]; st.sort=[]; st.carts=[]; st.blades={}; st.leverImg={}; st.arrowImg={}; st.glint={}; st.looks=LOOKS; st.ride=null; st.ride_cart=null; st.fix=null;
       for(i=0;i<N.buffers.length;i++){ var b=N.buffers[i], o=K.img(ctx,texBuffer(sc),b.x*TILE+TILE/2,b.y*TILE+TILE/2-4,9.4);
-        o.__by=b.y*TILE+TILE-6; st.sort.push(o); st.solid.push({x:b.x,y:b.y}); }
+        o.__by=b.y*TILE+TILE-6; mineLook(sc,o,'buffer'); st.sort.push(o); st.solid.push({x:b.x,y:b.y}); }
       for(var jn in N.junc){ var J=N.junc[jn], L=J.lever;
         st.blades[jn]=ctx.own(sc.add.graphics().setDepth(2.4));
         var lo=K.img(ctx,texLever(sc,0),L.x*TILE+TILE/2,L.y*TILE+TILE/2-4,9.4); lo.__by=L.y*TILE+TILE-8; st.sort.push(lo); st.leverImg[jn]=lo;
@@ -244,10 +257,11 @@
         else {
           var p=r.pts[r.seg], q=r.pts[r.seg+1], f=r.t/((Math.abs(q[0]-p[0])+Math.abs(q[1]-p[1]))||1), x=p[0]+(q[0]-p[0])*f, y=p[1]+(q[1]-p[1])*f;
           var horiz=(q[0]!==p[0]), dir=horiz?(q[0]>p[0]?2:1):(q[1]>p[1]?0:3), c=r.cart, bob=Math.sin((x+y)/7)*1.2;
-          c.img.setTexture(horiz?texCartSide(ctx.scene):texCartEnd(ctx.scene)); c.img.setPosition(x,y-2+bob); c.x=(x/TILE)|0; c.y=(y/TILE)|0;
+          mineLook(ctx.scene,c.img,horiz?'cart-side':'cart-end'); c.img.setPosition(x,y-2+bob); c.x=(x/TILE)|0; c.y=(y/TILE)|0;
           ctx.place(x,y-20+bob,dir);                                             // she stands in the cart; its front hides her legs
         }
       }
+      for(var ri=0;ri<st.sort.length;ri++) if(st.sort[ri]&&st.sort[ri].__r2) mineLook(ctx.scene,st.sort[ri],st.sort[ri].__r2);   // a PNG that arrived late takes over
       K.ysort(st.sort,h.footY);
       if(st.ride) st.ride.cart.img.setDepth(10.2);
       if(LOOKS){

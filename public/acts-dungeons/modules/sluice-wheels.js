@@ -185,6 +185,22 @@
     g.fillStyle='#2a1a0c'; g.fillRect(23,4,10,14);                     // the shaft the wheel turns on
     g.fillStyle='#55555e'; g.fillRect(24,4,8,14); g.fillStyle='#7c7c86'; g.fillRect(24,4,2,14);
     g.fillStyle='#3a2612'; g.fillRect(12,22,32,4); g.fillStyle='#1c120a'; g.fillRect(13,23,30,2); }); }  // the sluice slot
+  // Painted device (review2, Chris 2026-12-07): the three wheels and the housing with its gate shut / open (open while
+  // the wheel stands turned), shipped at 2x in r2-art/ and shown at the drawn sizes. The painted housing carries the axle
+  // boss on its top, so the painted wheel sits 8 px higher, its hub on the boss. The drawn pictures stand in until the
+  // PNGs have loaded. The painted wheel's frame leaves room for the handle, so it is shown at 56 px (rim ~42, as the
+  // drawn wheel's). localStorage 'qok-r2-sprites' = '0' (or the old look, 'qok-d4-looks' = '0'): the drawn pictures.
+  var R2=(function(){ var on=LOOKS, I={}; try{ if(window.localStorage.getItem('qok-r2-sprites')==='0') on=false; }catch(e){}
+    function im(f){ var o=I[f]; if(!o&&on&&typeof Image==='function'){ o=I[f]=new Image(); o.onload=function(){ o.__ok=true; }; o.src='acts-dungeons/modules/r2-art/'+f; } return o; }
+    return { pre:function(l){ for(var i=0;i<l.length;i++) im(l[i]); },
+      key:function(sc,f){ var o=im(f); if(!o||!o.__ok) return null; var k='r2_'+f; try{ if(!sc.textures.exists(k)) sc.textures.addImage(k,o); }catch(e){ return null; } return k; } }; })();
+  R2.pre(['wheel1.png','wheel2.png','wheel3.png','housing-closed.png','housing-open.png']);
+  function wheelLook(ctx,W){
+    var sc=ctx.scene, hk=R2.key(sc,turned(ctx,W.id)?'housing-open.png':'housing-closed.png'), wk=hk&&R2.key(sc,'wheel'+(W.id>=1&&W.id<=3?W.id:1)+'.png');
+    if(!hk||!wk) return;
+    if(W.base.texture.key!==hk){ W.base.setTexture(hk); W.base.setDisplaySize(56,46); }
+    if(W.img.texture.key!==wk){ W.img.setTexture(wk); W.img.setDisplaySize(56,56); W.img.y=W.base.y-40; }
+  }
   function chestTex(sc,name){                               // the engine's own chest art, so a mimic looks like any chest
     var key='a1dasset_'+name; if(sc.textures.exists(key)) return key;
     var req=chestTex.req||(chestTex.req={}); if(req[key]) return null; req[key]=true;
@@ -320,7 +336,7 @@
       for(i=0;i<ws.length;i++){ var w=ws[i], px=w.at[0]*TILE+TILE/2, by=(w.at[1]+1)*TILE-4;
         var base=K.img(ctx,texHousing(sc),px,by+2,9.4); try{ base.setOrigin(0.5,1); }catch(e){} base.__by=by;
         var wi=K.img(ctx,(LOOKS?texWheel2:texWheel)(sc,w.id),px,by-30,9.41); wi.__by=by; try{ wi.setRotation(turned(ctx,w.id)?Math.PI:0); }catch(e){}
-        st.wheels.push({id:w.id, x:w.at[0], y:w.at[1], channels:w.channels||[], base:base, img:wi}); st.sort.push(base, wi); }
+        st.wheels.push({id:w.id, x:w.at[0], y:w.at[1], channels:w.channels||[], base:base, img:wi}); st.sort.push(base, wi); wheelLook(ctx,st.wheels[st.wheels.length-1]); }
       var mm=ctx.plan.mech||[];
       for(i=0;i<mm.length;i++){ if(mm[i].kind!=='mimic') continue; var a=mm[i];
         st.mimics.push({x:a.x, y:a.y, sprung:K.get(ctx,'mimic.'+a.x+'.'+a.y), img:null, shade:null}); }
@@ -370,6 +386,7 @@
       dt=Math.min(dt||16,100); st.age+=dt;
       if(!st.painted && art(sc)){ st.painted=true;                 // the painted set has arrived: beds and water take it
         for(i=0;i<st.ch.length;i++){ var Cp=st.ch[i]; try{ Cp.bed.setTexture(bedTex(sc,ctx,Cp)); Cp.bed.setOrigin(0,0); }catch(e){} Cp.pp=null; paintWater(sc,Cp); } }
+      for(i=0;i<st.wheels.length;i++) wheelLook(ctx,st.wheels[i]);
       var h=ctx.hero(); if(h) K.ysort(st.sort,h.footY,10.2,9.4);
       if(LOOKS) shade(sc,st,st.sort);
       // the mimics: the engine's own chest picture (shut until sprung, then open and empty)

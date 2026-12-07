@@ -15,6 +15,21 @@
   var K=window.__QOK_D2KIT_A__; if(!K){ setTimeout(boot,40); return; }
   var TILE=K.TILE, CUT_REACH=2*TILE, END_ALONG=1.0*TILE, END_SIDE=1.8*TILE, WIRE_HIT=0.10, GLINT_EVERY=3200, GLINT_MS=520, BAND=7, THROW=2*TILE, THROW_MS=260, SPIKE_HIT=0.06;
   var AMBUSH=['banditArcher','bruiser','knifeSneak','bandit'];
+  // Painted pictures (review2, Chris 2026-12-07): the wire-end peg and the sprung spikes, shipped at 2x in r2-art/ and
+  // shown at the drawn size. The drawn pictures below stand in until a PNG has loaded (and for the hidden patch, which
+  // stays drawn). localStorage 'qok-r2-sprites' = '0': the drawn pictures only.
+  var R2=(function(){ var on=true, I={}; try{ on=window.localStorage.getItem('qok-r2-sprites')!=='0'; }catch(e){}
+    function im(f){ var o=I[f]; if(!o&&on&&typeof Image==='function'){ o=I[f]=new Image(); o.onload=function(){ o.__ok=true; }; o.src='acts-dungeons/modules/r2-art/'+f; } return o; }
+    return { pre:function(l){ for(var i=0;i<l.length;i++) im(l[i]); },
+      key:function(sc,f){ var o=im(f); if(!o||!o.__ok) return null; var k='r2_'+f; try{ if(!sc.textures.exists(k)) sc.textures.addImage(k,o); }catch(e){ return null; } return k; } }; })();
+  R2.pre(['peg.png','spikes-up.png']);
+  var PEG_W=20, PEG_H=26, PEG_OY=0.46;                      // the painted peg (a touch bigger than the drawn 14x20, which was a bare post): the cord's cut end (where the wire starts) at its right edge, 46% down
+  function pegLook(sc,o,x,y,flip){                          // the painted peg once loaded, its cord end on the wire's end point; else the drawn one
+    var k=R2.key(sc,'peg.png'); if(!k){ return; } if(o.__r2) return;
+    o.__r2=true; o.setTexture(k); o.setFlipX(!!flip); o.setOrigin(flip?0:1,PEG_OY); o.setDisplaySize(PEG_W,PEG_H); o.setPosition(x,y); }
+  function spikeLook(sc,r){                                 // sprung: the painted patch once loaded
+    var k=r.up&&R2.key(sc,'spikes-up.png'); if(!k){ r.img.setTexture(texSpikes(sc,r.up)); return; }
+    if(r.img.texture.key!==k){ r.img.setTexture(k); r.img.setDisplaySize(96,96); } }
   function texPeg(sc){ return K.tex(sc,'d2a_peg',14,20,function(g){
     K.shadow(g,7,17,6,2.5,0.4);
     g.fillStyle='#17161a'; g.fillRect(4,3,6,14); g.fillStyle='#4a4a54'; g.fillRect(5,4,4,12); g.fillStyle='#7c7c8a'; g.fillRect(5,4,1,12);
@@ -50,12 +65,15 @@
       for(i=0;i<ws.length;i++){ var G=wireGeom(ws[i]); G.live=!(K.get(ctx,'wire'+G.id+'.cut')||K.get(ctx,'wire'+G.id+'.spent')); G.show=0;
         var ex=G.vert?[G.line,G.a0+5,G.line,G.a1-5]:[G.a0+5,G.line,G.a1-5,G.line];
         G.p=ex; G.pegs=[K.img(ctx,texPeg(sc),ex[0],ex[1]-5,2.7), K.img(ctx,texPeg(sc),ex[2],ex[3]-5,2.7)];
+        pegLook(sc,G.pegs[0],ex[0],ex[1],false); pegLook(sc,G.pegs[1],ex[2],ex[3],true);
         st.wires.push(G); }
       for(i=0;i<ps.length;i++){ var r=patchRect(ps[i]); r.id=i; r.up=K.get(ctx,'spike'+i+'.sprung');
-        r.img=K.img(ctx,texSpikes(sc,r.up),(r.x0+r.x1)/2,(r.y0+r.y1)/2,2.5); st.patches.push(r); }
+        r.img=K.img(ctx,texSpikes(sc,r.up),(r.x0+r.x1)/2,(r.y0+r.y1)/2,2.5); spikeLook(sc,r); st.patches.push(r); }
     },
     _draw:function(ctx,so){
       var st=ctx.state, g=st.gfx, i; g.clear();
+      for(i=0;i<st.wires.length;i++){ var Gp=st.wires[i]; if(!Gp.pegs[1].__r2){ pegLook(ctx.scene,Gp.pegs[0],Gp.p[0],Gp.p[1],false); pegLook(ctx.scene,Gp.pegs[1],Gp.p[2],Gp.p[3],true); } }
+      for(i=0;i<st.patches.length;i++) if(st.patches[i].up) spikeLook(ctx.scene,st.patches[i]);
       for(i=0;i<st.wires.length;i++){ var G=st.wires[i], p=G.p;
         if(!G.live){                                         // cut or sprung: two limp ends at the pegs
           g.lineStyle(1,0xc9a45a,0.45); var dx=(p[2]-p[0]), dy=(p[3]-p[1]), l=Math.sqrt(dx*dx+dy*dy)||1, ux=dx/l, uy=dy/l;
@@ -112,7 +130,7 @@
           var gain=d-depth; if(!best || gain>best.gain+1){ best={gain:gain,x:so.x+bx*d,y:so.y+by*d}; }
           if(gain>=THROW-6) break; }
         var x=so.x, y=so.y; if(best && best.gain>0){ x=best.x; y=best.y; } else { x=prev.x; y=prev.y; }
-        if(!r.up){ r.up=true; K.set(ctx,'spike'+r.id+'.sprung',true); r.img.setTexture(texSpikes(sc,true)); }
+        if(!r.up){ r.up=true; K.set(ctx,'spike'+r.id+'.sprung',true); spikeLook(sc,r); }
         st.hits=(st.hits||0)+1; K.hurt(ctx,SPIKE_HIT); K.sfx('hit');
         st.push={fx:so.x,fy:so.y,tx:x,ty:y,t:0,dir:so.dir}; return; }
     },

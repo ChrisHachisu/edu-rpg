@@ -81,6 +81,16 @@
     if(frozen){ g.fillStyle='rgba(255,255,255,0.75)'; g.fillRect(12,12,2,6); g.fillRect(34,30,2,7); g.fillRect(22,38,5,2); g.fillRect(30,10,3,2); }
     else K.speck(g,10,10,28,36,['#3b2360','#120a1c'],34,3);
   }); }
+  // Painted shadow (review2, Chris 2026-12-07): the battle monster's own look, prowling and frozen, shipped at 2x in
+  // r2-art/ and shown at the drawn 48x60. Its eyes are painted out: the red eye glow above stays the game's own. The
+  // drawn picture stands in until the PNG has loaded. localStorage 'qok-r2-sprites' = '0': the drawn picture only.
+  var R2=(function(){ var on=true, I={}; try{ on=window.localStorage.getItem('qok-r2-sprites')!=='0'; }catch(e){}
+    function im(f){ var o=I[f]; if(!o&&on&&typeof Image==='function'){ o=I[f]=new Image(); o.onload=function(){ o.__ok=true; }; o.src='acts-dungeons/modules/r2-art/'+f; } return o; }
+    return { pre:function(l){ for(var i=0;i<l.length;i++) im(l[i]); },
+      key:function(sc,f){ var o=im(f); if(!o||!o.__ok) return null; var k='r2_'+f; try{ if(!sc.textures.exists(k)) sc.textures.addImage(k,o); }catch(e){ return null; } return k; } }; })();
+  R2.pre(['shadow-prowl.png','shadow-frozen.png']);
+  function shadowLook(sc,o,frozen){ var k=R2.key(sc,frozen?'shadow-frozen.png':'shadow-prowl.png'); if(!k){ o.setTexture(texShadow(sc,frozen)); return; }
+    if(o.texture.key!==k){ o.setTexture(k); o.setDisplaySize(48,60); } }
   function texCrystal(sc,lit){ return K.tex(sc,'d2a_crystal_'+(lit?'l':'d'),48,60,function(g){
     K.shadow(g,24,54,16,4,0.4);
     var base=lit?'#bff3ff':'#3f5876', hi=lit?'#ffffff':'#7f9dbd', dk=lit?'#58bfe6':'#22324a', rim='#101824';
@@ -123,7 +133,7 @@
         if(ctx.terrain(a.x,a.y)!=='#') st.solid.push({x:a.x,y:a.y}); }
       for(i=0;i<sh.length;i++){ if(K.get(ctx,'shadow'+sh[i].id+'.gone')) continue;
         var c=sh[i].track[pingpong(sh[i].track.length,sh[i].startIndex||0)];
-        var im=K.img(ctx,texShadow(sc,false),c[0]*TILE+TILE/2,c[1]*TILE+TILE/2-10,9.4);
+        var im=K.img(ctx,texShadow(sc,false),c[0]*TILE+TILE/2,c[1]*TILE+TILE/2-10,9.4); shadowLook(sc,im,false);
         var ey=K.img(ctx,texGlow(sc),c[0]*TILE+TILE/2,c[1]*TILE+TILE/2-14,45.5); try{ ey.setBlendMode('ADD'); }catch(e){} ey.setTint(0xff3355).setScale(0.32).setAlpha(0);
         var pool=null, arim=null;
         if(LOOKS){ pool=K.img(ctx,texAura(sc,'pool'),im.x,im.y+10,2.5); pool.setAlpha(0); arim=K.img(ctx,texAura(sc,'rim'),im.x,im.y+10,2.55); arim.setAlpha(0); try{ arim.setBlendMode('ADD'); }catch(e){} }
@@ -156,7 +166,7 @@
         var tx=cell[0]*TILE+TILE/2, ty=cell[1]*TILE+TILE/2-10, k=Math.min(1,dt/140);
         s.x+=(tx-s.x)*k; s.y+=(ty-s.y)*k;                    // glide to the cell it stands on
         var bob=c.dim?Math.sin(st.t/160+i)*3:0;
-        s.img.setPosition(s.x,s.y+bob); s.img.setTexture(texShadow(sc,!c.dim)); s.img.__by=cell[1]*TILE+TILE-4;
+        s.img.setPosition(s.x,s.y+bob); shadowLook(sc,s.img,!c.dim); s.img.__by=cell[1]*TILE+TILE-4;
         s.eye.setPosition(s.x,s.y-6+bob).setAlpha(c.dim?0.8:0);
         if(s.pool){                                           // the reach, as a breathing pool of dark: over the cell it holds AND the spot it is gliding from
           var zx=cell[0]*TILE+TILE/2, zy=cell[1]*TILE+TILE/2, gx=s.x, gy=s.y+10, br=1.045+0.03*Math.sin(st.t/520+i*2.1);

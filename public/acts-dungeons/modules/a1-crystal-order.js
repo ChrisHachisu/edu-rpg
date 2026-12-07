@@ -29,9 +29,11 @@
    State (storyFlags): a1crystal.crystalCave.f<N>.solved, a1crystal.crystalCave.f<N>.read.
    Kill switch: localStorage 'qok-a1mech-crystal' = '0' -> this file does nothing (dq-tiles does not
    even load it), which is today's game with the old colored-keys puzzle.
-   Art: acts-dungeons/modules/a1-art/crystal/ -- the demo art the owner approved on 3 Nov (crystals on
-   pedestals, the crystal wall, the plaque with its gems cut out), plus a gold star crystal recoloured
-   from the red one for the 4-crystal floors. */
+   Art: acts-dungeons/modules/a1-art/crystal/ -- repainted 7 Dec 2026 (review2, Codex sheets the owner
+   tapped "Looks right" on: crystal-pillars try3, crystal-plaque-barrier try1): crystals on cave-stone
+   pedestals (dim and lit line up pixel for pixel), blank plaques (the wide one sits low in its frame, so
+   plaqueTex places its gems lower), the crystal wall (fitted to the 229:128 frame) and the four gems.
+   Same file names and frames as the 3 Nov demo art. */
 (function boot(){
   'use strict';
   try{ if(window.localStorage.getItem('qok-a1mech-crystal')==='0') return; }catch(e){}
@@ -91,12 +93,15 @@
     var key='a1c_plaque_'+kinds.join(''); if(scene.textures.exists(key)) return key;
     var wide=kinds.length>3, base=IMG[wide?'plaque-blank-wide':'plaque-blank'], W=base.width, H=base.height;
     var t=scene.textures.createCanvas(key,W,H), g=t.getContext(); g.drawImage(base,0,0);
-    var x0=24, x1=W-24, n=kinds.length, pitch=(x1-x0)/n;
-    for(var i=0;i<n;i++){ var cx=x0+pitch*(i+0.5), gem=IMG['gem'+kinds[i]], s=34;
-      g.save(); g.globalAlpha=0.45; g.fillStyle='#2a2c33'; g.beginPath(); g.ellipse(cx+1,44,s/2+1,s/2+1,0,0,Math.PI*2); g.fill(); g.restore();
-      g.drawImage(gem,cx-s/2,44-s/2,s,s);
-      for(var d=0;d<=i;d++){ var dx=cx+(d-i/2)*9; g.fillStyle='#3a3c44'; g.beginPath(); g.arc(dx,69,3.4,0,Math.PI*2); g.fill();
-        g.fillStyle='#8d8e94'; g.beginPath(); g.arc(dx+0.6,69.8,1.6,0,Math.PI*2); g.fill(); } }
+    // the plain face of each blank (review2 art, 7 Dec): gems across x0..x1 centred at gy (size s), order dots at dy.
+    // The wide blank sits low in its frame (its art is wider than the frame's aspect), so its face is lower.
+    var F=wide?{x0:26,x1:W-26,gy:55,dy:79,s:31}:{x0:24,x1:W-24,gy:44,dy:69,s:34};
+    var x0=F.x0, x1=F.x1, n=kinds.length, pitch=(x1-x0)/n, gy=F.gy, dy=F.dy;
+    for(var i=0;i<n;i++){ var cx=x0+pitch*(i+0.5), gem=IMG['gem'+kinds[i]], s=F.s;
+      g.save(); g.globalAlpha=0.45; g.fillStyle='#2a2c33'; g.beginPath(); g.ellipse(cx+1,gy,s/2+1,s/2+1,0,0,Math.PI*2); g.fill(); g.restore();
+      g.drawImage(gem,cx-s/2,gy-s/2,s,s);
+      for(var d=0;d<=i;d++){ var dx=cx+(d-i/2)*9; g.fillStyle='#3a3c44'; g.beginPath(); g.arc(dx,dy,3.4,0,Math.PI*2); g.fill();
+        g.fillStyle='#8d8e94'; g.beginPath(); g.arc(dx+0.6,dy+0.8,1.6,0,Math.PI*2); g.fill(); } }
     t.refresh(); return key;
   }
 
