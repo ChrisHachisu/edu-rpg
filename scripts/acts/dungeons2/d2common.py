@@ -61,7 +61,8 @@ DUNGEONS = {
         act=2, sheet="mat-tower-sky", theme="sky tower",
         target={"floor": (160, 150, 128), "wall": (86, 94, 112)},
         hazards={"_": "chasm", "^": "chasm"}, void_style="sky", sky=((112, 152, 200), (228, 238, 248)),
-        cliff=0.95, cliff_gain=1.9, top_accent=0.0, floor_calm=0.60, floor_soft=0.6),
+        cliff=0.95, cliff_gain=1.9, top_accent=0.0, floor_calm=0.60, floor_soft=0.6,
+        built_diag=True),                            # owner 7 Dec: the octagon ring keeps 8 sides, straight 45 degree walls
     "shadowCave": dict(
         act=2, sheet="mat-shadow-cave", theme="shadow cave",
         target={"floor": (98, 84, 120), "wall": (30, 24, 44)},
@@ -114,7 +115,8 @@ DUNGEONS = {
         act=5, sheet="mat-tower-storm", theme="storm spire",
         target={"floor": (122, 116, 108), "wall": (40, 46, 56)},
         hazards={"_": "chasm", "^": "chasm"}, void_style="sky", sky=((30, 36, 54), (104, 112, 134)),
-        cliff=0.95, cliff_gain=1.9, top_accent=0.0, floor_calm=0.50, floor_soft=0.7),
+        cliff=0.95, cliff_gain=1.9, top_accent=0.0, floor_calm=0.50, floor_soft=0.7,
+        built_diag=True),                            # the same octagon ring as Storm Nest
     "sunkenTempleDungeon": dict(
         act=5, sheet="mat-sunken-temple", theme="sunken temple",
         target={"floor": (98, 114, 92), "wall": (32, 50, 46)},
@@ -160,6 +162,9 @@ DUNGEONS = {
 # square corners, laid-brick wall faces, straight cut ledges over a drop; the walk mask is cut from
 # that same straight field. Every other dungeon keeps the organic Act 1 cave boundary.
 # A dungeon's own table entry may also say `built=True`; `render_plan.py --style` overrides both.
+# `built_diag=True` (built mode only): a wall or hazard staircase of single-cell steps at least
+# render_plan.DIAG_MIN long is drawn as ONE straight 45 degree edge (an octagonal tower ring);
+# shorter notches stay square.
 BUILT = frozenset({
     "stormNest", "desertTomb", "scorchedRuins", "volcanicForge", "demonBarracks",
     "stormreachSpire", "sunkenTempleDungeon", "twilightDungeon", "demonCastle",

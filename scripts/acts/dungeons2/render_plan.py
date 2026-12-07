@@ -226,6 +226,7 @@ SLAB_W, SLAB_H = 1.0, 0.5     # the cut blocks of a wall top, cells (alternate r
 BLOCK_CALM = 0.45      # rock grain left inside a dressed block or brick
 CAP = 0.28             # a wall top keeps at least this much cap above its face (one-cell walls)
 SUB = 16               # chessboard-distance sampling, per cell
+DIAG_MIN = 3           # built_diag: a staircase of at least this many single-cell steps is one 45 degree wall
 
 
 def grid_mask(cells, W, H, px):
@@ -235,24 +236,101 @@ def grid_mask(cells, W, H, px):
     return cells[cy[:, None], cx[None, :]]
 
 
-def grid_sd(cells, W, H, px):
+# ── built_diag (d2common table, owner 7 Dec "Keep 8 sides, straight 45 degree walls") ─────────────
+# A tower ring drawn as an octagon is a staircase of single cells on its diagonals. Where such a
+# staircase runs at least DIAG_MIN steps, each step's protruding corner ("tooth") of the SOLID side
+# is cut off along the line through the other side's step corners: the edge becomes one straight
+# 45 degree line, and the solid side only ever loses ground (walls / hazards shrink, floor never
+# does). Shorter notches keep their square corners. The cut is made on the cell set before any
+# field is taken, so the picture, the coping, the faces and the walk mask all see the same line.
+CORNERS = ((-1, -1), (1, -1), (-1, 1), (1, 1))      # the exposed corner of a tooth: TL TR BL BR
+
+
+def diag_teeth(solid, min_run=DIAG_MIN):
+    """{corner: bool cells} of solid cells whose `corner` is cut off: teeth of a 45 degree
+    staircase at least `min_run` steps long. Off the plan counts as not solid."""
+    ch, cw = solid.shape
+    S = np.pad(solid, 1, constant_values=False)
+    at = lambda c, r: S[r + 1, c + 1]
+    out = {}
+    for dx, dy in CORNERS:
+        tooth = np.zeros((ch, cw), bool)
+        for r in range(ch):
+            for c in range(cw):
+                tooth[r, c] = at(c, r) and not at(c + dx, r) and not at(c, r + dy) and not at(c + dx, r + dy)
+        # the next step along the staircase sits one cell across, one cell back: (c - dx, r + dy),
+        # with the cell (c - dx, r) solid between them (a staircase, not a chain of loose corners)
+        link = lambda c, r: (0 <= c - dx < cw and 0 <= r + dy < ch and tooth[r + dy, c - dx] and at(c - dx, r))
+        keep = np.zeros((ch, cw), bool)
+        for r in range(ch):
+            for c in range(cw):
+                if not tooth[r, c]:
+                    continue
+                pc, pr = c + dx, r - dy                      # the step before this one
+                if 0 <= pc < cw and 0 <= pr < ch and tooth[pr, pc] and at(c, pr):
+                    continue                                 # not the head of its run
+                run = [(c, r)]
+                while link(*run[-1]):
+                    run.append((run[-1][0] - dx, run[-1][1] + dy))
+                if len(run) >= min_run:
+                    for (c_, r_) in run:
+                        keep[r_, c_] = True
+        out[(dx, dy)] = keep
+    tot = sum(v.astype(np.int32) for v in out.values())
+    for k in out:                                            # a cell cut from two corners would vanish: keep it square
+        out[k] &= tot < 2
+    return out
+
+
+def diag_px(teeth, W, H, px):
+    """The cut-off triangles as a pixel mask (W x H, px per cell): the half of a tooth cell on the
+    far side of the line through the two cell corners next to its exposed corner."""
+    any_ = next(iter(teeth.values()))
+    ch, cw = any_.shape
+    cx = np.minimum((np.arange(W) / px).astype(np.int64), cw - 1)
+    cy = np.minimum((np.arange(H) / px).astype(np.int64), ch - 1)
+    u = (np.arange(W) + 0.5) / px - cx
+    v = (np.arange(H) + 0.5) / px - cy
+    tri = np.zeros((H, W), bool)
+    for (dx, dy), t in teeth.items():
+        if not t.any():
+            continue
+        du = np.abs(u - (dx + 1) * 0.5)
+        dv = np.abs(v - (dy + 1) * 0.5)
+        tri |= t[cy[:, None], cx[None, :]] & ((du[None, :] + dv[:, None]) < 1.0)
+    return tri
+
+
+def diag_apply(m, diag, W, H, px):
+    """diag = (teeth, shrink): shrink True when the teeth are cells of the mask's own set (it loses
+    them), False when they are cells of its complement (the mask gains them)."""
+    teeth, shrink = diag
+    tri = diag_px(teeth, W, H, px)
+    return (m & ~tri) if shrink else (m | tri)
+
+
+def grid_sd(cells, W, H, px, diag=None):
     """Signed Euclidean distance in master px to the edge of a set of plan cells (+ inside). The
-    zero line is the cell grid itself: straight edges, square corners."""
+    zero line is the cell grid itself: straight edges, square corners (45 degree runs with `diag`)."""
     m = grid_mask(cells, W, H, px)
+    if diag is not None:
+        m = diag_apply(m, diag, W, H, px)
     big = float(W + H)
     din = ndimage.distance_transform_edt(m).astype(np.float32) if (~m).any() else np.full(m.shape, big, np.float32)
     dout = ndimage.distance_transform_edt(~m).astype(np.float32) if m.any() else np.full(m.shape, big, np.float32)
     return np.where(m, din - 0.5, 0.5 - dout).astype(np.float32)
 
 
-def grid_ramp(cells, W, H, px, slope):
-    return np.clip(0.5 + grid_sd(cells, W, H, px) * (slope / px), 0.0, 1.0).astype(np.float32)
+def grid_ramp(cells, W, H, px, slope, diag=None):
+    return np.clip(0.5 + grid_sd(cells, W, H, px, diag) * (slope / px), 0.0, 1.0).astype(np.float32)
 
 
-def chess_sd(cells, W, H):
+def chess_sd(cells, W, H, diag=None):
     """Signed chessboard distance in cells to the edge of a set of plan cells (+ inside), sampled
     SUB times a cell and brought up to the master bilinearly. Its level sets are squares."""
     m = np.repeat(np.repeat(cells, SUB, axis=0), SUB, axis=1)
+    if diag is not None:
+        m = diag_apply(m, diag, m.shape[1], m.shape[0], SUB)
     big = float(m.shape[0] + m.shape[1])
     din = ndimage.distance_transform_cdt(m, metric="chessboard").astype(np.float32) if (~m).any() else np.full(m.shape, big, np.float32)
     dout = ndimage.distance_transform_cdt(~m, metric="chessboard").astype(np.float32) if m.any() else np.full(m.shape, big, np.float32)
@@ -260,9 +338,10 @@ def chess_sd(cells, W, H):
     return np.asarray(Image.fromarray(sd.astype(np.float32), "F").resize((W, H), Image.Resampling.BILINEAR)).copy()
 
 
-def built_field(wrows):
+def built_field(wrows, diag=False):
     """floor_field() for a built dungeon: the wall/floor boundary is the plan's cell grid. No
-    pruning, warping, neck trimming or prop pockets: the plan is the building."""
+    pruning, warping, neck trimming or prop pockets: the plan is the building. `diag`: long
+    staircases of wall become 45 degree walls (built_diag)."""
     import types
     cw, ch = len(wrows[0]), len(wrows)
     Ww, Hw = cw * R.PX, ch * R.PX
@@ -270,10 +349,12 @@ def built_field(wrows):
     px = W / cw
     opn = np.array([[c != "#" for c in r] for r in wrows], bool)
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-    sd = grid_sd(opn, W, H, px)
+    dg = (diag_teeth(~opn), False) if diag else None              # the wall's teeth: the open side gains them
+    sd = grid_sd(opn, W, H, px, dg)
     fw = np.clip(0.5 + sd * (SD_SLOPE / px), 0.0, 1.0).astype(np.float32)
     return types.SimpleNamespace(fw=fw, sd=sd, prot=np.zeros((H, W), np.float32), xx=xx, yy=yy, px=px,
-                                 W=W, H=H, Ww=Ww, Hw=Hw, cw=cw, ch=ch, sdc=chess_sd(opn, W, H), open=opn)
+                                 W=W, H=H, Ww=Ww, Hw=Hw, cw=cw, ch=ch, sdc=chess_sd(opn, W, H, dg), open=opn,
+                                 diag=int(sum(v.sum() for v in dg[0].values())) if dg else 0, teeth=dg[0] if dg else None)
 
 
 def _phi(x):
@@ -722,7 +803,10 @@ def paint(plan, mats, cfg, built=False):
     stray = set("".join(plan["rows"])) - known
     assert not stray, f"{plan['dungeonId']}: the dungeon table does not say how to paint {sorted(stray)}"
     f_assets = [a for a in assets if a["kind"] in POCKET]
-    fld = built_field(wrows) if built else R.floor_field(wrows, 1, f_assets)
+    diag = built and bool(cfg.get("built_diag"))
+    fld = built_field(wrows, diag) if built else R.floor_field(wrows, 1, f_assets)
+    if diag:
+        print(f"  built_diag: {fld.diag} wall step(s) cut to 45 degree runs")
     fw, prot, xx, yy = fld.fw, fld.prot, fld.xx, fld.yy
     px, W, H, Ww, Hw = fld.px, fld.W, fld.H, fld.Ww, fld.Hw
     cw, ch = fld.cw, fld.ch
@@ -831,6 +915,13 @@ def paint(plan, mats, cfg, built=False):
         fi = np.nonzero(bface)
         cyf = (yy[fi] / px).astype(np.int64)
         up_ = ((cyf + 1) * px - yy[fi]) / px
+        if diag:                                                   # a 45 degree face: courses run along its own foot
+            idx_ = np.arange(H, dtype=np.int32)[:, None]
+            yf = np.minimum.accumulate(np.where(a >= 0.5, idx_, H)[::-1], axis=0)[::-1][fi]
+            slant = np.abs(yf - (cyf + 1) * px) > 1.5              # the foot is not this cell row's own bottom edge
+            up_ = np.where(slant, (yf - yy[fi]) / px, up_)
+            cyf = np.where(slant, 0, cyf)                          # one bond along the whole run
+            del idx_, yf, slant
         if "wallface" in tiles_:                                   # a painted face: its own courses, none drawn
             wtex[fi] = face_tile(tiles_["wallface"], xx[fi], up_, px)
             bmul = np.ones(len(fi[0]), np.float32)
@@ -1016,8 +1107,8 @@ def paint(plan, mats, cfg, built=False):
 
     def hzf(chars, seed, **kw):                      # a hazard's edge field: organic, or the cell grid
         cells = hazard_cells(plan, chars, wrows)
-        if built:
-            return grid_ramp(cells, W, H, px, HZ_SLOPE)
+        if built:                                    # built_diag: the hazard's own teeth go (it only shrinks)
+            return grid_ramp(cells, W, H, px, HZ_SLOPE, (diag_teeth(cells), True) if diag else None)
         return organic(cells, cyi, cxi, xx, yy, px, seed, **kw)
     kinds = {}
     for chr_, kind in cfg.get("hazards", {}).items():
@@ -1304,6 +1395,20 @@ def paint(plan, mats, cfg, built=False):
         return np.asarray(Image.fromarray(f, "F").resize((Ww, Hw), Image.Resampling.BOX))
     walk = (small(fw) >= 0.5) & (small(block) < 0.5)
     walk = walk.copy()
+    if diag and fld.teeth is not None:
+        # A runtime pixel straddling a 45 degree line reads the floor ramp and the hazard cut a hair
+        # apart, leaving 1 px crumbs of "walkable" in the sky along a cut tower wall. Crumbs smaller
+        # than half a cell that touch a cut line go (nothing that small is standable anyway).
+        near = ndimage.binary_dilation(diag_px(fld.teeth, Ww, Hw, C.CELL), iterations=2)
+        cl_, cn_ = ndimage.label(walk, np.ones((3, 3), bool))
+        if cn_:
+            sz = ndimage.sum_labels(np.ones_like(cl_), cl_, np.arange(1, cn_ + 1))
+            hit = np.zeros(cn_ + 1, bool)
+            hit[np.unique(cl_[near & walk])] = True
+            hit[0] = False
+            drop_ = hit & np.concatenate([[False], sz < 0.5 * C.CELL * C.CELL])
+            walk &= ~drop_[cl_]
+        del near, cl_
     for (rx0, ry0, rx1, ry1) in solid_rects:
         walk[max(0, int(ry0 * C.CELL)):int(np.ceil(ry1 * C.CELL)), max(0, int(rx0 * C.CELL)):int(np.ceil(rx1 * C.CELL))] = False
     for p in pillars:                                             # the base a hero cannot stand in
