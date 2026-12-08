@@ -4136,6 +4136,30 @@
     lineP(ctx,[cx-w,my],[cx,cy+h],edge);
     px(ctx,cx,cy-h,[242,254,255]); if(cy-h+1<my) px(ctx,cx,cy-h+1,edge); // crisp white tip
   }
+  /* R3 CRYSTAL MATERIAL BEGIN (8 Dec, owner picked mat-crystalCave-v2 try2). Crystal Cave stays the
+     engine's procedural map; only its PICTURE changes: drawDungeon fills the same floor / wall-top /
+     wall-face areas with tileable painted tiles (quilted from the sheet like the other Act 1 materials,
+     then graded darker for walls and shrunk to 398 px floor / 292 px wall so the crystals read at
+     gameplay zoom), anchored to world px so they never swim. Files: acts-dungeons/modules/a1-art/crystal-mat/. Generation is
+     untouched (AGENTS.md rule 6). Until the three tiles have decoded, and with localStorage
+     'qok-r3-crystalmat'='0', the old code-drawn crystal look is drawn instead. */
+  var CMAT={req:false,ready:false,on:false,im:{},ctx:null,pat:{},ox:0,oy:0};
+  function crystalMat(){                                                    // true while the painted tiles are in use
+    CMAT.on=false;
+    if (TH.wall!=='crystal') return false;
+    if (!CMAT.req){ CMAT.req=true; var off=false; try{ off=window.localStorage.getItem('qok-r3-crystalmat')==='0'; }catch(e){}
+      if (!off){ var names=['floor','wall-top','wall-face'], left=names.length;
+        names.forEach(function(n){ var im=new Image();
+          im.onload=function(){ CMAT.im[n]=im; if(--left===0){ CMAT.ready=true; a1dChanged=true; } };   // a1dChanged forces the redraw
+          im.src='acts-dungeons/modules/a1-art/crystal-mat/crystal-'+n+'.webp'; }); } }
+    return (CMAT.on=CMAT.ready);
+  }
+  function crystalFill(ctx,n,x,y,w,h){                                      // fill a canvas rect with tile n, anchored to world px
+    if (CMAT.ctx!==ctx){ CMAT.ctx=ctx; CMAT.pat={}; }
+    var p=CMAT.pat[n]||(CMAT.pat[n]=ctx.createPattern(CMAT.im[n],'repeat'));
+    ctx.save(); ctx.translate(-CMAT.ox,-CMAT.oy); ctx.fillStyle=p; ctx.fillRect(x+CMAT.ox,y+CMAT.oy,w,h); ctx.restore();
+  }
+  /* R3 CRYSTAL MATERIAL END */
   function crystalBand(gx,gy){ var e=vnoise(gx,gy,2.85,71)*0.74+vnoise(gx,gy,5.55,317)*0.26; return e<0.34?0:(e<0.57?1:(e<0.78?2:3)); }
   function crystalWallTop(ctx,bx,by,TX,TY){                              // CLEAN light-blue crystal: large flat facets + crisp edges + sparse glints (no messy prism tangle)
     var T=[SW.dk,SW.base,SW.mortar,SW.lt];
@@ -4192,6 +4216,10 @@
     } else if (TH.wall==='tree'){                                          // FOREST: foliage skirt + tree trunk
       for (var fy2=0;fy2<FH;fy2++) for (var fx2=0;fx2<N;fx2++){ var e2=vnoise(TX*N+fx2,TY*9+fy2,6,71); px(ctx,bx+fx2,by+N+fy2,(e2<0.45?SW.dk:SW.base)); }
       if (_h(TX,TY,41)<0.6){ var rt=RNG(TX*7+TY*13), tx=ri(rt,8,14); for(var t=0;t<FH;t++){ px(ctx,bx+tx,by+N+t,[74,52,30]); px(ctx,bx+tx+1,by+N+t,[52,36,20]); } }
+    } else if (TH.wall==='crystal' && CMAT.on){                            // R3: painted crystal-column face (see crystalMat)
+      crystalFill(ctx,'wall-face',bx,by+N,N,FH);
+      ctx.fillStyle='rgba(190,226,255,0.35)'; ctx.fillRect(bx,by+N,N,1);  // thin lit lip where the top meets the face
+      ctx.fillStyle='rgba(6,8,24,0.45)'; ctx.fillRect(bx,by+N+FH-2,N,2);   // dark foot, as the brick face has
     } else if (TH.wall==='crystal'){                                       // CRYSTAL: light-blue faceted front + 1-2 CLEAN hanging spikes (soft edges, not noisy)
       var CT=[SW.dk,SW.base,SW.mortar,SW.lt];
       for (var fy4=0;fy4<FH;fy4++) for (var fx4=0;fx4<N;fx4++){ var gy4=TY*N+N+fy4, b4=crystalBand(TX*N+fx4,gy4);
@@ -4242,7 +4270,7 @@
     if (fN) hline(ctx,bx,bx+N-1,by,litT);                  // top edge highlight (faces light)
     if (fW) vline(ctx,bx,by,by+N-1,litT);                  // left edge highlight
     if (fE) vline(ctx,bx+N-1,by,by+N-1,SW.dk);             // right edge shaded
-    function bevel(cx,cy,sx,sy){ for(var u=0;u<4;u++) for(var v=0;v<4;v++) if(u+v<4) px(ctx,cx+sx*u,cy+sy*v,(u+v<3?FLOOR_R[1]:FLOOR_R[2])); } // round outer corners
+    function bevel(cx,cy,sx,sy){ for(var u=0;u<4;u++) for(var v=0;v<4;v++) if(u+v<4){ if(CMAT.on) crystalFill(ctx,'floor',cx+sx*u,cy+sy*v,1,1); else px(ctx,cx+sx*u,cy+sy*v,(u+v<3?FLOOR_R[1]:FLOOR_R[2])); } } // round outer corners (R3: painted crystal floor)
     if (fN&&fW) bevel(bx,by,1,1); if (fN&&fE) bevel(bx+N-1,by,-1,1); if (fS&&fW) bevel(bx,by+N-1,1,-1); if (fS&&fE) bevel(bx+N-1,by+N-1,-1,-1);
   }
   // contact AMBIENT-OCCLUSION shadow on the floor where it meets a wall (sides + base) -> grounds the walls,
@@ -8257,11 +8285,13 @@
   function drawDungeon(ctx,map,X0,Y0,winW,winH){
     if (a1dBlit(ctx,X0,Y0,winW,winH)) return;                               // Act-1 baked render replaces the procedural pass
     var cw=winW*N, ch=winH*N; ctx.clearRect(0,0,cw,ch);
+    var cm=crystalMat(); CMAT.ox=X0*N; CMAT.oy=Y0*N;                          // R3: painted Crystal Cave tiles (see crystalMat)
     var img=ctx.createImageData(cw,ch), data=img.data;                       // 1. floor base
-    for (var ty=0;ty<winH;ty++){ var TY=Y0+ty; for (var tx=0;tx<winW;tx++){ var TX=X0+tx; var _t=nb(map,TX,TY); if(_t===5) floorLava(data,cw,tx*N,ty*N,TX,TY,map); else if(dngRole(_t)!==2) floorStoneInto(data,cw,tx*N,ty*N,TX,TY); } }
+    for (var ty=0;ty<winH;ty++){ var TY=Y0+ty; for (var tx=0;tx<winW;tx++){ var TX=X0+tx; var _t=nb(map,TX,TY); if(_t===5) floorLava(data,cw,tx*N,ty*N,TX,TY,map); else if(dngRole(_t)!==2 && !cm) floorStoneInto(data,cw,tx*N,ty*N,TX,TY); } }
     ctx.putImageData(img,0,0);
     var x,y,TXn,TYn;
-    for (y=0;y<winH;y++){ TYn=Y0+y; for (x=0;x<winW;x++){ TXn=X0+x; if(dngRole(nb(map,TXn,TYn))===2) wallTopInto(ctx,x*N,y*N,TXn,TYn); } }       // 2. wall tops
+    if (cm) for (y=0;y<winH;y++){ TYn=Y0+y; for (x=0;x<winW;x++){ TXn=X0+x; var _r=dngRole(nb(map,TXn,TYn)); if(nb(map,TXn,TYn)!==5) crystalFill(ctx,_r===2?'wall-top':'floor',x*N,y*N,N,N); } }   // 1b/2. R3 painted floor + wall tops
+    else for (y=0;y<winH;y++){ TYn=Y0+y; for (x=0;x<winW;x++){ TXn=X0+x; if(dngRole(nb(map,TXn,TYn))===2) wallTopInto(ctx,x*N,y*N,TXn,TYn); } }       // 2. wall tops
     for (y=0;y<winH;y++){ TYn=Y0+y; for (x=0;x<winW;x++){ TXn=X0+x; if(dngRole(nb(map,TXn,TYn))===2) wallEdges(ctx,map,TXn,TYn,x*N,y*N); } }      // 3. lit edges + bevel
     for (y=0;y<winH;y++){ TYn=Y0+y; for (x=0;x<winW;x++){ TXn=X0+x; if(dngRole(nb(map,TXn,TYn))===2) wallFrontShadow(ctx,map,TXn,TYn,x*N,y*N); } } // 4. height + drop shadow
     for (y=0;y<winH;y++){ TYn=Y0+y; for (x=0;x<winW;x++){ TXn=X0+x; if(dngRole(nb(map,TXn,TYn))===1) floorAO(ctx,map,TXn,TYn,x*N,y*N); } }         // 5. floor contact shadows

@@ -84,6 +84,35 @@
     var rows=[[13,17,22],[12,24,24],[12,31,24],[12,38,24],[14,45,20]], i;      // chiselled lines, no glyph of its own
     for(i=0;i<rows.length;i++){ g.fillStyle='#e8cf9c'; g.fillRect(rows[i][0],rows[i][1]+1,rows[i][2],1); g.fillStyle='#6b4f29'; g.fillRect(rows[i][0],rows[i][1],rows[i][2],1);
       g.fillStyle='#c4a06a'; g.fillRect(rows[i][0]+5+i*3,rows[i][1],2,2); g.fillRect(rows[i][0]+15-i,rows[i][1],1,2); } }); }
+  // Painted stele and order slab (round 3, Desert Tomb hint tablet, review2 tomb-tablet try1), shipped at 2x in
+  // r2-art/ and shown at the drawn size: the stele replaces texTablet2 (48x64), the slab's end caps are kept and its
+  // plain middle is stretched to the order's length, then the glyphs are cut in exactly as on the drawn slab. The
+  // drawn pictures stand in until a PNG has loaded. localStorage 'qok-r2-sprites' = '0': the drawn pictures only.
+  var R2=(function(){ var on=true, I={}; try{ on=window.localStorage.getItem('qok-r2-sprites')!=='0'; }catch(e){}
+    function im(f){ var o=I[f]; if(!o&&on&&typeof Image==='function'){ o=I[f]=new Image(); o.onload=function(){ o.__ok=true; }; o.src='acts-dungeons/modules/r2-art/'+f; } return o; }
+    return { pre:function(l){ for(var i=0;i<l.length;i++) im(l[i]); }, img:function(f){ var o=im(f); return o&&o.__ok?o:null; },
+      key:function(sc,f){ var o=im(f); if(!o||!o.__ok) return null; var k='r2_'+f; try{ if(!sc.textures.exists(k)) sc.textures.addImage(k,o); }catch(e){ return null; } return k; } }; })();
+  R2.pre(['tomb-stele.png','tomb-slab.png']);
+  var SLAB_CAP=48;                                          // px of tomb-slab.png (124 high) kept unstretched at each end
+  function steleLook(sc,o){                                 // the painted stele once loaded (same centre, same 48x64 box)
+    if(o.__r2) return; var k=R2.key(sc,'tomb-stele.png'); if(!k) return; o.__r2=true; o.setTexture(k); o.setDisplaySize(48,64); }
+  function slabDims2(n){ var d=slabDims(n), off=Math.round(22*d.h/62); d.off=off; d.w=n*d.pitch+2*off; return d; }
+  function texSlab2(sc,ord){ var P=R2.img('tomb-slab.png'); if(!P) return null; var d=slabDims2(ord.length);
+    return K.tex(sc,'r2_slab_'+ord.join('.'),d.w*2,d.h*2,function(g,w,h){
+      g.imageSmoothingEnabled=true; var cap=Math.round(SLAB_CAP*h/P.height), sw=P.width-2*SLAB_CAP;
+      g.drawImage(P,0,0,SLAB_CAP,P.height,0,0,cap,h);                                      // left cap
+      g.drawImage(P,SLAB_CAP,0,sw,P.height,cap,0,w-2*cap,h);                                // the plain middle, stretched
+      g.drawImage(P,P.width-SLAB_CAP,0,SLAB_CAP,P.height,w-cap,0,cap,h);                    // right cap
+      g.save(); g.scale(2,2);
+      for(var i=0;i<ord.length;i++){ var cx=d.off+d.pitch/2+i*d.pitch, cy=d.h/2-1;
+        glyph(g,ord[i],cx+1.3,cy+1.4,d.size,'rgba(255,240,205,0.85)');                       // the cut's lit lower edge
+        glyph(g,ord[i],cx,cy,d.size,'#4a3318');                                              // the cut itself, in shade
+        if(i){ var x=d.off+i*d.pitch; g.fillStyle='rgba(255,240,205,0.85)'; g.beginPath(); g.moveTo(x-1,cy-3); g.lineTo(x+3,cy+1); g.lineTo(x-1,cy+5); g.closePath(); g.fill();
+          g.fillStyle='#5a4020'; g.beginPath(); g.moveTo(x-2,cy-4); g.lineTo(x+2,cy); g.lineTo(x-2,cy+4); g.closePath(); g.fill(); } }
+      g.restore(); }); }
+  function slabLook(sc,T){                                  // the painted slab once loaded (same bottom edge over the stele)
+    if(T.slab.__r2) return; var k=texSlab2(sc,T.ord); if(!k) return; var d=slabDims2(T.ord.length);
+    T.slab.__r2=true; T.slab.setTexture(k); T.slab.setDisplaySize(d.w,d.h); T.slabW=d.w; }
   function slabDims(n){ var pitch=n<=5?40:n<=7?36:33; return {pitch:pitch, w:n*pitch+22, h:pitch+22, size:pitch-8}; }
   function texSlab(sc,ord){ var d=slabDims(ord.length);
     return K.tex(sc,'d2a_slab_'+ord.join('.'),d.w,d.h,function(g,w,h){
@@ -181,7 +210,7 @@
         var o=K.img(ctx,(LOOKS?texTablet2:texTablet)(sc),a.x*TILE+TILE/2,a.y*TILE+TILE/2-10,9.4); o.__by=a.y*TILE+TILE-6; st.sort.push(o);
         // the row of glyphs the tablet shows, over it while she stands close
         var ord=T.V.R.order, w=ord.length*40+16;
-        if(LOOKS){ var sd=slabDims(ord.length); T.slab=K.img(ctx,texSlab(sc,ord),a.x*TILE+TILE/2,a.y*TILE-20-sd.h/2,45).setAlpha(0); T.slabX=a.x*TILE+TILE/2; T.slabW=sd.w; T.panel=[T.slab]; }
+        if(LOOKS){ var sd=slabDims(ord.length); T.slab=K.img(ctx,texSlab(sc,ord),a.x*TILE+TILE/2,a.y*TILE-20-sd.h/2,45).setAlpha(0); T.slabX=a.x*TILE+TILE/2; T.slabW=sd.w; T.panel=[T.slab]; T.ord=ord; T.stele=o; steleLook(sc,o); slabLook(sc,T); }
         else { T.panel=[K.img(ctx,texPanel(sc,ord.length),a.x*TILE+TILE/2,a.y*TILE-52,45).setAlpha(0)];
         for(j=0;j<ord.length;j++) T.panel.push(K.img(ctx,texGlyph(sc,ord[j]),a.x*TILE+TILE/2-w/2+28+j*40,a.y*TILE-52,45.1).setScale(0.36).setTint(0xffd35a).setAlpha(0)); }
         T.show=0; st.tablets.push(T); st.solid.push({x:a.x,y:a.y}); }
@@ -212,6 +241,7 @@
       // the tablet's row of glyphs
             for(i=0;i<st.tablets.length;i++){ var T=st.tablets[i], want=(K.cellDist(so.x,so.y,T.x,T.y)<TILE*1.6)?1:0;
         T.show+=(want-T.show)*Math.min(1,dt/120); if(Math.abs(T.show-want)<0.03) T.show=want;
+        if(T.stele){ steleLook(sc,T.stele); slabLook(sc,T); }                         // painted pictures once their PNGs are in
         for(var j=0;j<T.panel.length;j++) T.panel[j].setAlpha(T.show);
         if(T.slab && T.show>0){ try{ var wv=sc.cameras.main.worldView, hw=T.slabW/2+4;    // a long row stays on screen
           T.slab.x=Math.round(Math.max(wv.x+hw,Math.min(wv.right-hw,T.slabX))); }catch(e){} }
