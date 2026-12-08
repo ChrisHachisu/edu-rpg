@@ -1,0 +1,54 @@
+2026-12-08T09:01:45Z START shadow-crystals try1
+2026-12-08T09:04:05Z END   shadow-crystals try1 rc=0 secs=140 files=0
+2026-12-08T09:04:05Z START shadow-crystals try2
+2026-12-08T09:05:42Z END   shadow-crystals try2 rc=0 secs=97 files=0
+2026-12-08T09:05:42Z START shadow-crystals try3
+2026-12-08T09:07:47Z END   shadow-crystals try3 rc=0 secs=125 files=0
+2026-12-08T09:07:47Z START frost-bell try1
+2026-12-08T09:09:04Z END   frost-bell try1 rc=0 secs=77 files=0
+2026-12-08T09:09:05Z START frost-bell try2
+2026-12-08T09:10:46Z END   frost-bell try2 rc=0 secs=101 files=0
+2026-12-08T09:10:46Z START frost-bell try3
+2026-12-08T09:12:19Z END   frost-bell try3 rc=0 secs=93 files=0
+2026-12-08T09:12:19Z START forge-lever try1
+2026-12-08T09:13:35Z END   forge-lever try1 rc=0 secs=76 files=0
+2026-12-08T09:13:36Z START forge-lever try2
+2026-12-08T09:14:59Z END   forge-lever try2 rc=0 secs=84 files=0
+2026-12-08T09:14:59Z START forge-lever try3
+2026-12-08T09:16:38Z END   forge-lever try3 rc=0 secs=99 files=0
+2026-12-08T09:16:39Z START void-block try1
+2026-12-08T09:17:56Z END   void-block try1 rc=0 secs=78 files=0
+2026-12-08T09:17:56Z START void-block try2
+2026-12-08T09:19:21Z END   void-block try2 rc=0 secs=85 files=0
+2026-12-08T09:19:21Z START void-block try3
+2026-12-08T09:20:31Z END   void-block try3 rc=0 secs=70 files=0
+2026-12-08T09:20:31Z START tomb-glyphs-1 try1
+2026-12-08T09:22:29Z END   tomb-glyphs-1 try1 rc=0 secs=118 files=0
+2026-12-08T09:22:29Z START tomb-glyphs-1 try2
+2026-12-08T09:24:10Z END   tomb-glyphs-1 try2 rc=0 secs=101 files=0
+2026-12-08T09:24:10Z START tomb-glyphs-1 try3
+2026-12-08T09:25:32Z END   tomb-glyphs-1 try3 rc=0 secs=82 files=0
+2026-12-08T09:25:32Z START tomb-glyphs-2 try1
+2026-12-08T09:26:51Z END   tomb-glyphs-2 try1 rc=0 secs=79 files=0
+2026-12-08T09:26:51Z START tomb-glyphs-2 try2
+2026-12-08T09:28:06Z END   tomb-glyphs-2 try2 rc=0 secs=75 files=0
+2026-12-08T09:28:06Z START tomb-glyphs-2 try3
+2026-12-08T09:30:05Z END   tomb-glyphs-2 try3 rc=0 secs=119 files=0
+2026-12-08T09:30:05Z START tomb-door try1
+2026-12-08T09:31:43Z END   tomb-door try1 rc=0 secs=98 files=0
+2026-12-08T09:31:43Z START tomb-door try2
+2026-12-08T09:33:45Z END   tomb-door try2 rc=0 secs=122 files=0
+2026-12-08T09:33:45Z START tomb-door try3
+2026-12-08T09:35:02Z END   tomb-door try3 rc=0 secs=77 files=0
+2026-12-08T09:35:02Z START ruins-hints try1
+2026-12-08T09:36:32Z END   ruins-hints try1 rc=0 secs=90 files=0
+2026-12-08T09:36:32Z START ruins-hints try2
+2026-12-08T09:37:50Z END   ruins-hints try2 rc=0 secs=78 files=0
+2026-12-08T09:37:50Z START ruins-hints try3
+2026-12-08T09:39:05Z END   ruins-hints try3 rc=0 secs=75 files=0
+2026-12-08T09:39:05Z START forge-troughs try1
+2026-12-08T09:40:35Z END   forge-troughs try1 rc=0 secs=90 files=0
+2026-12-08T09:40:35Z START forge-troughs try2
+2026-12-08T09:41:49Z END   forge-troughs try2 rc=0 secs=74 files=0
+2026-12-08T09:41:49Z START forge-troughs try3
+2026-12-08T09:43:19Z END   forge-troughs try3 rc=0 secs=90 files=0
