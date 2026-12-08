@@ -91,6 +91,17 @@
   R2.pre(['shadow-prowl.png','shadow-frozen.png']);
   function shadowLook(sc,o,frozen){ var k=R2.key(sc,frozen?'shadow-frozen.png':'shadow-prowl.png'); if(!k){ o.setTexture(texShadow(sc,frozen)); return; }
     if(o.texture.key!==k){ o.setTexture(k); o.setDisplaySize(48,60); } }
+  // Painted crystals (review3 shadow-crystals try2, Chris 2026-12-08): dormant and shining, pixel-aligned, shipped at 2x in
+  // r3-art/ and shown at the drawn 48x60; the rim overlay (qok-d4-looks) is traced from the painted shards. The drawn
+  // pictures stand in until the PNGs have loaded. localStorage 'qok-r2-sprites' = '0': the drawn pictures only.
+  var R3=(function(){ var on=true, I={}; try{ on=window.localStorage.getItem('qok-r2-sprites')!=='0'; }catch(e){}
+    function im(f){ var o=I[f]; if(!o&&on&&typeof Image==='function'){ o=I[f]=new Image(); o.onload=function(){ o.__ok=true; }; o.src='acts-dungeons/modules/r3-art/'+f; } return o; }
+    return { pre:function(l){ for(var i=0;i<l.length;i++) im(l[i]); },
+      key:function(sc,f){ var o=im(f); if(!o||!o.__ok) return null; var k='r3_'+f; try{ if(!sc.textures.exists(k)) sc.textures.addImage(k,o); }catch(e){ return null; } return k; } }; })();
+  R3.pre(['shadow-crystal-dim.png','shadow-crystal-lit.png','shadow-crystal-rim.png']);
+  function look(o,k,dk){ if(k){ if(o.texture.key!==k){ o.setTexture(k); o.setDisplaySize(48,60); } } else if(o.texture.key!==dk){ o.setTexture(dk); o.setScale(1); } }
+  function crystalLook(sc,o,lit){ look(o,R3.key(sc,lit?'shadow-crystal-lit.png':'shadow-crystal-dim.png'),texCrystal(sc,lit)); }
+  function rimLook(sc,o){ look(o,R3.key(sc,'shadow-crystal-rim.png'),texCrystalRim(sc)); }
   function texCrystal(sc,lit){ return K.tex(sc,'d2a_crystal_'+(lit?'l':'d'),48,60,function(g){
     K.shadow(g,24,54,16,4,0.4);
     var base=lit?'#bff3ff':'#3f5876', hi=lit?'#ffffff':'#7f9dbd', dk=lit?'#58bfe6':'#22324a', rim='#101824';
@@ -150,8 +161,8 @@
       st.dim=c.dim;
       var lit=c.dim?(c.left*TICK<st.fm?0.25*flick:0):(0.55+0.45*flick);
       st.dark.setAlpha(c.dim?0.5-0.18*(c.left*TICK<st.fm?flick:0):0.12+0.2*(1-flick));
-      for(i=0;i<st.crystals.length;i++){ var cr=st.crystals[i]; cr.glow.setAlpha(lit); cr.img.setTexture(texCrystal(sc,lit>0.4));
-        if(cr.rim){ var ra=lit>0.4?0:(0.46+0.10*Math.sin(st.t/700+i*1.7)), rd=RIM_OVER;
+      for(i=0;i<st.crystals.length;i++){ var cr=st.crystals[i]; cr.glow.setAlpha(lit); crystalLook(sc,cr.img,lit>0.4);
+        if(cr.rim){ rimLook(sc,cr.rim); var ra=lit>0.4?0:(0.46+0.10*Math.sin(st.t/700+i*1.7)), rd=RIM_OVER;
           // The rim is drawn over the dim (depth 45), her sprite at 10: with her soles south of the crystal's base she is
           // in FRONT of it, and the rim's lines would cross her head. While her picture's box meets the rim's, the rim
           // takes the crystal's own place in the sorting (just above it, under her) and is made stronger by what the

@@ -98,6 +98,16 @@
       g.putImageData(im, 0, 0);
     });
   }
+  // Painted platform (review3 void-block try2, Chris 2026-12-08): dressed-stone 3x3 flags over a torn rock underside,
+  // shipped at 2x in r3-art/ and shown at the old picture's 144x166 (top 144x144, 22 px front). The b-art picture stands
+  // in until the PNG has loaded. localStorage 'qok-r2-sprites' = '0': the b-art picture only.
+  var R3 = (function () { var on = true, I = {}; try { on = window.localStorage.getItem('qok-r2-sprites') !== '0'; } catch (e) {}
+    function im(f) { var o = I[f]; if (!o && on && typeof Image === 'function') { o = I[f] = new Image(); o.onload = function () { o.__ok = true; }; o.src = 'acts-dungeons/modules/r3-art/' + f; } return o; }
+    return { pre: function (l) { for (var i = 0; i < l.length; i++) im(l[i]); },
+      key: function (sc, f) { var o = im(f); if (!o || !o.__ok) return null; var k = 'r3_' + f; try { if (!sc.textures.exists(k)) sc.textures.addImage(k, o); } catch (e) { return null; } return k; } }; })();
+  R3.pre(['void-block.png']);
+  function blockLook(ctx) { var S = ctx.state; if (S.spr.r3) return; var k = R3.key(ctx.scene, 'void-block.png'); if (!k) return; S.spr.r3 = true;
+    for (var i = 0; i < S.spr.blocks.length; i++) for (var j = 0; j < S.spr.blocks[i].length; j++) S.spr.blocks[i][j].setTexture(k).setDisplaySize(144, 166); }
   function build(ctx) {
     var S = ctx.state, K = S.K, sc = ctx.scene, kb = K.art(sc, 'void-block'); if (!kb) return;
     var dg = ctx.depth.ground, rails = ctx.own(sc.add.graphics().setDepth(dg + 0.1)), i, j;
@@ -113,6 +123,7 @@
   }
   function paint(ctx) {
     var S = ctx.state; if (!S.spr) { build(ctx); if (!S.spr) return; }
+    blockLook(ctx);
     var i, j, n = 0, pulse = 0.55 + 0.35 * Math.sin(S.tick * 2.6), open = S.open || (S.open = {}), live = {}, k;
     for (i = 0; i < S.gates.length; i++) { var G = S.gates[i];
       for (j = 0; j < G.lanes.length; j++) S.spr.blocks[i][j].setPosition(G.lanes[j].x0, G.lanes[j].y0);

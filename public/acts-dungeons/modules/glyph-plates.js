@@ -93,26 +93,56 @@
     return { pre:function(l){ for(var i=0;i<l.length;i++) im(l[i]); }, img:function(f){ var o=im(f); return o&&o.__ok?o:null; },
       key:function(sc,f){ var o=im(f); if(!o||!o.__ok) return null; var k='r2_'+f; try{ if(!sc.textures.exists(k)) sc.textures.addImage(k,o); }catch(e){ return null; } return k; } }; })();
   R2.pre(['tomb-stele.png','tomb-slab.png']);
+  // Painted glyphs (review3 tomb-glyphs-1 try2 + tomb-glyphs-2 try1, Chris 2026-12-08): the nine glyphs as carved
+  // sandstone reliefs, dormant and gold-lit, pixel-aligned, 192x192 each in r3-art/ and shown at the drawn 96x96 with
+  // no tint. The lit ones also stand in the order HUD strip and are inlaid in the painted order slab. The drawn glyphs
+  // stand in until the PNGs have loaded. localStorage 'qok-r2-sprites' = '0': the drawn glyphs only.
+  var GLYPHS=['sun','moon','snake','ankh','eye','bird','scarab','reed','hand'];
+  var R3=(function(){ var on=true, I={}; try{ on=window.localStorage.getItem('qok-r2-sprites')!=='0'; }catch(e){}
+    function im(f){ var o=I[f]; if(!o&&on&&typeof Image==='function'){ o=I[f]=new Image(); o.onload=function(){ o.__ok=true; }; o.src='acts-dungeons/modules/r3-art/'+f; } return o; }
+    return { on:on, pre:function(l){ for(var i=0;i<l.length;i++) im(l[i]); }, img:function(f){ var o=im(f); return o&&o.__ok?o:null; },
+      key:function(sc,f){ var o=im(f); if(!o||!o.__ok) return null; var k='r3_'+f; try{ if(!sc.textures.exists(k)) sc.textures.addImage(k,o); }catch(e){ return null; } return k; } }; })();
+  (function(){ var l=[]; for(var i=0;i<GLYPHS.length;i++) l.push('glyph-'+GLYPHS[i]+'-d.png','glyph-'+GLYPHS[i]+'-l.png'); R3.pre(l); })();
+  function glyphFile(name,lit){ return GLYPHS.indexOf(name)<0?null:'glyph-'+name+'-'+(lit?'l':'d')+'.png'; }
+  function glyphImg(name,lit){ var f=glyphFile(name,lit); return f?R3.img(f):null; }
+  function glyphsDim(){ for(var i=0;i<GLYPHS.length;i++) if(!glyphImg(GLYPHS[i],false)) return false; return true; }
+  function glyphsIn(ord){ for(var i=0;i<ord.length;i++) if(!glyphImg(ord[i],true)) return false; return true; }
+  function glyphLook(sc,o,name,lit){                        // a plate's glyph: painted per state, or the drawn one tinted
+    var f=glyphFile(name,lit), k=f?R3.key(sc,f):null;
+    if(k){ if(o.texture.key!==k){ o.setTexture(k); o.__s=96/192; o.setScale(o.__s); } o.clearTint(); o.setAlpha(1); return true; }
+    if(o.__s){ o.setTexture(texGlyph(sc,name)); o.__s=0; o.setScale(1); }
+    o.setTint(lit?0xffd35a:0x4a3620).setAlpha(lit?1:0.8); return false; }
+  // Painted door (review3 tomb-door try1): one sandstone slab with a carved Eye of Horus over the whole 3-cell run,
+  // 96x320 in r3-art/ shown at 48x160 (top at the first cell's top -16, y-sorted at the last cell's bottom -2). It
+  // replaces the three drawn boxes once the PNG has loaded; same switch as above.
+  R3.pre(['tomb-door.png']);
+  function doorLook(ctx,V){ var st=ctx.state; if(V.doorR3 || !V.door.length || V.doorCells.length<2) return; var k=R3.key(ctx.scene,'tomb-door.png'); if(!k) return;
+    var c=V.doorCells, x0=c[0][0], y0=c[0][1], y1=c[0][1], i;
+    for(i=1;i<c.length;i++){ if(c[i][0]!==x0) return; y0=Math.min(y0,c[i][1]); y1=Math.max(y1,c[i][1]); }   // a vertical run only
+    var h=(y1-y0+1)*TILE+16, d=K.img(ctx,k,x0*TILE+TILE/2,y0*TILE-16+h/2,9.4).setDisplaySize(48,h); d.__by=(y1+1)*TILE-2;
+    for(i=0;i<V.door.length;i++){ var ix=st.sort.indexOf(V.door[i]); if(ix>=0) st.sort.splice(ix,1); try{ V.door[i].destroy(); }catch(e){} }
+    V.door=[d]; st.sort.push(d); V.doorR3=true; }
   var SLAB_CAP=48;                                          // px of tomb-slab.png (124 high) kept unstretched at each end
   function steleLook(sc,o){                                 // the painted stele once loaded (same centre, same 48x64 box)
     if(o.__r2) return; var k=R2.key(sc,'tomb-stele.png'); if(!k) return; o.__r2=true; o.setTexture(k); o.setDisplaySize(48,64); }
   function slabDims2(n){ var d=slabDims(n), off=Math.round(22*d.h/62); d.off=off; d.w=n*d.pitch+2*off; return d; }
-  function texSlab2(sc,ord){ var P=R2.img('tomb-slab.png'); if(!P) return null; var d=slabDims2(ord.length);
-    return K.tex(sc,'r2_slab_'+ord.join('.'),d.w*2,d.h*2,function(g,w,h){
+  function texSlab2(sc,ord){ var P=R2.img('tomb-slab.png'); if(!P) return null; var d=slabDims2(ord.length), pg=glyphsIn(ord);
+    return K.tex(sc,'r2_slab_'+ord.join('.')+(pg?'.g':''),d.w*2,d.h*2,function(g,w,h){
       g.imageSmoothingEnabled=true; var cap=Math.round(SLAB_CAP*h/P.height), sw=P.width-2*SLAB_CAP;
       g.drawImage(P,0,0,SLAB_CAP,P.height,0,0,cap,h);                                      // left cap
       g.drawImage(P,SLAB_CAP,0,sw,P.height,cap,0,w-2*cap,h);                                // the plain middle, stretched
       g.drawImage(P,P.width-SLAB_CAP,0,SLAB_CAP,P.height,w-cap,0,cap,h);                    // right cap
       g.save(); g.scale(2,2);
       for(var i=0;i<ord.length;i++){ var cx=d.off+d.pitch/2+i*d.pitch, cy=d.h/2-1;
-        glyph(g,ord[i],cx+1.3,cy+1.4,d.size,'rgba(255,240,205,0.85)');                       // the cut's lit lower edge
-        glyph(g,ord[i],cx,cy,d.size,'#4a3318');                                              // the cut itself, in shade
+        if(pg){ var gs=d.size*1.08*192/168; g.drawImage(glyphImg(ord[i],true),cx-gs/2,cy-gs/2,gs,gs); }   // the painted glyph, gold-inlaid
+        else { glyph(g,ord[i],cx+1.3,cy+1.4,d.size,'rgba(255,240,205,0.85)');                // the cut's lit lower edge
+        glyph(g,ord[i],cx,cy,d.size,'#4a3318'); }                                            // the cut itself, in shade
         if(i){ var x=d.off+i*d.pitch; g.fillStyle='rgba(255,240,205,0.85)'; g.beginPath(); g.moveTo(x-1,cy-3); g.lineTo(x+3,cy+1); g.lineTo(x-1,cy+5); g.closePath(); g.fill();
           g.fillStyle='#5a4020'; g.beginPath(); g.moveTo(x-2,cy-4); g.lineTo(x+2,cy); g.lineTo(x-2,cy+4); g.closePath(); g.fill(); } }
       g.restore(); }); }
   function slabLook(sc,T){                                  // the painted slab once loaded (same bottom edge over the stele)
-    if(T.slab.__r2) return; var k=texSlab2(sc,T.ord); if(!k) return; var d=slabDims2(T.ord.length);
-    T.slab.__r2=true; T.slab.setTexture(k); T.slab.setDisplaySize(d.w,d.h); T.slabW=d.w; }
+    if(T.slab.__r2 && (T.slab.__g || !glyphsIn(T.ord))) return; var k=texSlab2(sc,T.ord); if(!k) return; var d=slabDims2(T.ord.length);
+    T.slab.__r2=true; T.slab.__g=glyphsIn(T.ord); T.slab.setTexture(k); T.slab.setDisplaySize(d.w,d.h); T.slabW=d.w; }
   function slabDims(n){ var pitch=n<=5?40:n<=7?36:33; return {pitch:pitch, w:n*pitch+22, h:pitch+22, size:pitch-8}; }
   function texSlab(sc,ord){ var d=slabDims(ord.length);
     return K.tex(sc,'d2a_slab_'+ord.join('.'),d.w,d.h,function(g,w,h){
@@ -184,7 +214,7 @@
     for(var i=0;i<R.order.length;i++){
       if(i){ var ar=document.createElement('span'); ar.textContent='›'; ar.style.cssText='opacity:.6;'; row.appendChild(ar); }
       var c=document.createElement('canvas'); c.width=56; c.height=56; c.style.cssText='width:28px;height:28px;'; c.title=K.S('glyph.'+R.order[i]);
-      try{ glyph(c.getContext('2d'),R.order[i],28,28,50,'#ffd35a'); }catch(e){}
+      try{ var gi=glyphImg(R.order[i],true); if(gi) c.getContext('2d').drawImage(gi,0,0,56,56); else glyph(c.getContext('2d'),R.order[i],28,28,50,'#ffd35a'); }catch(e){}
       row.appendChild(c); }
     function paint(){ head.textContent=K.S('tomb.hintTitle')+(st.hintOpen?' ▾':' ▸'); row.style.display=st.hintOpen?'inline-flex':'none'; }
     el.addEventListener('pointerdown',function(e){ e.preventDefault(); e.stopPropagation(); st.hintOpen=!st.hintOpen; paint(); });
@@ -219,7 +249,7 @@
     _paint:function(ctx,V){
       var R=V.R, k;
       for(k in V.imgs){ var li=litIndex(R,k), lit=li>=0 && li<V.n;
-        V.imgs[k].setTint(lit?0xffd35a:0x4a3620).setAlpha(lit?1:0.8); V.glows[k].setAlpha(lit?0.75:0); }
+        glyphLook(ctx.scene,V.imgs[k],V.B.plates[k].name,lit); V.glows[k].setAlpha(lit?0.75:0); }
     },
     _open:function(ctx,V,quiet){
       var sc=ctx.scene, st=ctx.state;
@@ -236,6 +266,8 @@
       var sc=ctx.scene, st=ctx.state, self=this, i; if(!st.rooms||!K.onField(ctx)) return;
       var h=ctx.hero(), so=K.soles(ctx); if(!so) return;
       K.ysort(st.sort,h.footY);
+      for(i=0;i<st.rooms.length;i++) doorLook(ctx,st.rooms[i]);
+      if(!st.r3g && R3.on && glyphsIn(GLYPHS) && glyphsDim()){ st.r3g=true; for(i=0;i<st.rooms.length;i++) self._paint(ctx,st.rooms[i]); }   // painted glyphs once their PNGs are in
       st.clock=(st.clock||0)+dt;
       for(i=0;i<st.rooms.length;i++){ var V0=st.rooms[i]; for(var gk in V0.glows){ var li=litIndex(V0.R,gk); if(li>=0&&li<V0.n) V0.glows[gk].setAlpha(0.62+0.16*Math.sin(st.clock/260+li)); } }
       // the tablet's row of glyphs
@@ -276,7 +308,7 @@
         if(ix>=0 && ix<W.n) continue;                        // already lit: safe
         if(ix===W.n){                                        // the next glyph of the order
           W.n++; setProgress(ctx,R,W.n); self._paint(ctx,W); K.sfx('confirm'); st.flash={p:pl,t:260,col:0xffd35a};
-          try{ sc.tweens.add({targets:W.imgs[pl.key],scale:{from:1.25,to:1},duration:260}); }catch(e){}
+          try{ var s0=W.imgs[pl.key].__s||1; sc.tweens.add({targets:W.imgs[pl.key],scale:{from:1.25*s0,to:s0},duration:260}); }catch(e){}
           if(W.n>=R.path.length){ self._open(ctx,W,false); ctx.say(K.S('tomb.solved')); }
         } else {
           st.flash={p:pl,t:700,col:0xff3b30}; st.pending={V:W,t:350}; try{ sc.cameras.main.shake(200,0.01); }catch(e){}

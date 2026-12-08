@@ -159,10 +159,27 @@
   function skinTile(ctx, e) {                                                 // the picture of a tile as it stands now, lit from the upper left
     var m = openOf(e.t); if (!m) return;
     try { ctx.scene.tweens.killTweensOf([e.tile, e.iron]); } catch (x) {}
-    e.tile.setTexture(ART, (e.t.turntable ? 'r' : 't') + m).setAngle(0); e.iron.setTexture(ART, 'i' + m).setAngle(0); e.wait = 0;
+    var tk = troughs(ctx.scene); e.r3 = !!tk;
+    if (tk) e.tile.setTexture(tk, (e.t.turntable ? 'r' : 't') + m).setDisplaySize(96, 96).setAngle(0); else e.tile.setTexture(ART, (e.t.turntable ? 'r' : 't') + m).setScale(1).setAngle(0); e.iron.setTexture(ART, 'i' + m).setAngle(0); e.wait = 0;
   }
-  function setLever(ctx, lv, on) { var S = ctx.state; lv.__on = !!on;
-    if (S.skinned) lv.setTexture(ART, 'lever' + (on ? 1 : 0)); else lv.setTexture(leverTex(ctx.scene, S.K, on)); }
+  // Painted lever (review3 forge-lever try3, Chris 2026-12-08): a cast-iron foundry lever, off (leaning left) and on
+  // (leaning right), bases pixel-aligned, shipped at 2x in r3-art/ and shown at the drawn 48x60 (the atlas frames
+  // lever0/1 carry the same picture at 1x). Until the PNGs have loaded the atlas or the drawn lever stands in.
+  // localStorage 'qok-r2-sprites' = '0': the atlas / drawn lever only.
+  var R3 = (function () { var on = true, I = {}; try { on = window.localStorage.getItem('qok-r2-sprites') !== '0'; } catch (e) {}
+    function im(f) { var o = I[f]; if (!o && on && typeof Image === 'function') { o = I[f] = new Image(); o.onload = function () { o.__ok = true; }; o.src = 'acts-dungeons/modules/r3-art/' + f; } return o; }
+    return { pre: function (l) { for (var i = 0; i < l.length; i++) im(l[i]); },
+      key: function (sc, f) { var o = im(f); if (!o || !o.__ok) return null; var k = 'r3_' + f; try { if (!sc.textures.exists(k)) sc.textures.addImage(k, o); } catch (e) { return null; } return k; } }; })();
+  R3.pre(['forge-lever0.png', 'forge-lever1.png', 'forge-troughs.webp']);
+  // Painted troughs (review3 forge-troughs try2): five carved iron plates x plain / turntable, the 15 masks made by
+  // rotating them (the light turns with them), 192 px frames t1..t15 / r1..r15 in r3-art/forge-troughs.webp, shown at
+  // 96x96. forge.webp carries the same pictures at 1x. The channel keeps the old width, so the molten iron (i*) sits in it.
+  function troughs(sc) { var k = R3.key(sc, 'forge-troughs.webp'); if (!k) return null; var t = sc.textures.get(k);
+    if (!t.has('t1')) for (var m = 1; m < 16; m++) { t.add('t' + m, 0, (m - 1) * 192, 0, 192, 192); t.add('r' + m, 0, (m - 1) * 192, 192, 192, 192); }
+    return k; }
+  function setLever(ctx, lv, on) { var S = ctx.state; lv.__on = !!on; var k = R3.key(ctx.scene, 'forge-lever' + (on ? 1 : 0) + '.png');
+    if (k) { lv.setTexture(k); lv.setDisplaySize(48, 60); lv.__r3 = true; return; }
+    if (S.skinned) lv.setTexture(ART, 'lever' + (on ? 1 : 0)); else lv.setTexture(leverTex(ctx.scene, S.K, on)); lv.setScale(1); }
   function skin(ctx) {                                                        // swap the stand-ins for the painted set, once
     var S = ctx.state, k; if (S.skinned || !S.spr || !atlas(ctx.scene, S.K)) return;
     S.skinned = true;
@@ -255,7 +272,8 @@
       S.t += dt; animate(ctx, dt);
       if (S.spr && !S.skinned) skin(ctx);
       if (S.spr && S.skinned) for (var tk in S.spr.tiles) { var e = S.spr.tiles[tk]; if (e.wait > 0) { e.wait -= dt; if (e.wait <= 0) skinTile(ctx, e); } }
-      if (S.spr) { var h = ctx.hero(); if (h) for (var k in S.spr.levers) { var lv = S.spr.levers[k], d = (h.footY < lv.y - 6) ? 10.5 : 9.5; if (lv.depth !== d) lv.setDepth(d); } }
+      if (S.spr && S.skinned && !S.r3t && troughs(ctx.scene)) { S.r3t = true; for (var tk0 in S.spr.tiles) { var e0 = S.spr.tiles[tk0]; if (!e0.r3 && !ctx.scene.tweens.isTweening(e0.tile)) skinTile(ctx, e0); else if (!e0.r3) S.r3t = false; } }
+      if (S.spr) { var h = ctx.hero(); if (h) for (var k in S.spr.levers) { var lv = S.spr.levers[k], d; if (!lv.__r3 && R3.key(ctx.scene, 'forge-lever1.png')) setLever(ctx, lv, lv.__on); d = (h.footY < lv.y - 6) ? 10.5 : 9.5; if (lv.depth !== d) lv.setDepth(d); } }
     },
     free: function (ctx, wx, wy) {
       if (!ready(ctx)) return undefined;
