@@ -2764,7 +2764,7 @@ window.__QOK_D4_UI__ = true;
       var kq = bs.quizQuestion;
       kpSync(bs);
       var kqtext = (kq.questionText && (kq.questionText[loc] || kq.questionText.en)) || '';
-      var ktimer = st.timerEnabled ? '<div class="qtimer" id="qok-qtimer"><i style="width:100%;"></i></div>' : '';
+      var ktimer = st.timerEnabled ? quizTimerHtml(bs) : '';
       var kPromptKey = bs.quizForPlayer ? 'quiz.answerToAttack' : 'quiz.answerToDefend';
       content = '<div class="qcard panel kp">' + ktimer +
         btQuizHead(bs, kPromptKey) +
@@ -2775,7 +2775,7 @@ window.__QOK_D4_UI__ = true;
       var q = bs.quizQuestion;
       var qtext = (q.questionText && (q.questionText[loc] || q.questionText.en)) || '';
       var ans = q.answers || [];
-      var timer = st.timerEnabled ? '<div class="qtimer" id="qok-qtimer"><i style="width:100%;"></i></div>' : '';
+      var timer = st.timerEnabled ? quizTimerHtml(bs) : '';
       var ah = '';
       for (var a = 0; a < ans.length; a++) {
         var at = (ans[a].text && (ans[a].text[loc] || ans[a].text.en)) || '';
@@ -2871,13 +2871,25 @@ window.__QOK_D4_UI__ = true;
     if (isQuiz) { updateQuizTimer(bs); npPlace(); }
     runBattleFx(bs); // spawn damage number / hit-flash / crit / shake (after paint, into the FX layer)
   }
+  // The quiz timer bar. Every keypad press repaints the quiz card, so the bar is born at the time left
+  // NOW (owner 2026-12-09: "the timer moves around when the player types"): it was born full and slid
+  // back down on each keystroke. check keypad.cjs k16.
+  function quizTimerRatio(bs) {
+    try { if (bs && bs.quizTimerBar && bs.quizTimerBarFullWidth) return Math.max(0, Math.min(1, bs.quizTimerBar.displayWidth / bs.quizTimerBarFullWidth)); } catch (e) {}
+    return 1;
+  }
+  function quizTimerFill(r) { return r > 0.5 ? 'linear-gradient(90deg,#5fd089,#2f9c5b)' : (r > 0.25 ? 'linear-gradient(90deg,#f0c969,#c79a3f)' : 'linear-gradient(90deg,#ef6a60,#bb3a32)'); }
+  function quizTimerHtml(bs) {
+    var r = quizTimerRatio(bs);
+    return '<div class="qtimer" id="qok-qtimer"><i style="width:' + (r * 100) + '%;background:' + quizTimerFill(r) + ';"></i></div>';
+  }
   function updateQuizTimer(bs) {
     try {
       var el = document.querySelector('#qok-qtimer i');
       if (el && bs.quizTimerBar && bs.quizTimerBarFullWidth) {
-        var r = Math.max(0, Math.min(1, bs.quizTimerBar.displayWidth / bs.quizTimerBarFullWidth));
+        var r = quizTimerRatio(bs);
         el.style.width = (r * 100) + '%';
-        el.style.background = r > 0.5 ? 'linear-gradient(90deg,#5fd089,#2f9c5b)' : (r > 0.25 ? 'linear-gradient(90deg,#f0c969,#c79a3f)' : 'linear-gradient(90deg,#ef6a60,#bb3a32)');
+        el.style.background = quizTimerFill(r);
       }
     } catch (e) {}
   }

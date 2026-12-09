@@ -27,7 +27,7 @@
 // groups: flow g6 g1 off. UI_SHOTS=<dir> writes JPEG screenshots.
 const U = require('./_uilib.cjs');
 const { L, rec, tap, shot } = U;
-const GROUP = U.runGroups(__filename, ['flow', 'g6', 'g1', 'off'], 'keypad');
+const GROUP = U.runGroups(__filename, ['flow', 'g6', 'g1', 'off', 'timer'], 'keypad');
 
 async function st(page) {
   return page.evaluate(() => { const g = window.__PHASER_GAME__, b = g.scene.getScene('BattleScene'), q = b && b.quizQuestion;
@@ -241,6 +241,28 @@ async function g1(page) {
   rec('k10 grade 1 has no ± key', s.kp && !pm1 && s.grade !== '6', { grade: s.grade, pm1 });
 }
 
+// k16 (owner 2026-12-09: "the timer moves around when the player types"): the timer bar keeps its place and keeps
+// draining while digits are typed; no keystroke may refill it or move it.
+async function timerPin(page) {
+  if (!(await start(page, '4'))) return;
+  await until(page, ['playerQuiz']);
+  await page.waitForTimeout(1500);
+  const probe = () => page.evaluate(() => { const t = document.querySelector('#qok-qtimer'), i = t && t.querySelector('i'); if (!t) return null;
+    const r = t.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), fill: i ? Math.round(i.getBoundingClientRect().width) : -1 }; });
+  const rows = []; let moved = 0, refill = 0, prev = await probe();
+  for (const k of ['1', '2', '3', 'del', '4', 'clr', '5']) {
+    await tap(page, `[data-act="kpKey"][data-k="${k}"]`, 2000);
+    for (let j = 0; j < 4; j++) {
+      const p = await probe(); if (!p || !prev) break;
+      if (p.x !== prev.x || p.y !== prev.y || p.w !== prev.w) moved++;
+      if (p.fill > prev.fill + 2) refill++;
+      rows.push(k + ':' + p.y + '/' + p.fill); prev = p; await page.waitForTimeout(60);
+    }
+  }
+  await shot(page, 'k16-timer-after-typing');
+  rec('k16 the timer bar stays put and never refills while digits are typed', moved === 0 && refill === 0 && rows.length > 10, { moved, refill, rows: rows.join(' ') });
+}
+
 async function off(page) {
   if (!(await start(page, '4', () => localStorage.setItem('qok-keypad', '0')))) return;
   const s = await until(page, ['playerQuiz']);
@@ -255,6 +277,7 @@ async function off(page) {
     else if (GROUP === 'g6') await g6(page);
     else if (GROUP === 'g1') await g1(page);
     else if (GROUP === 'off') await off(page);
+    else if (GROUP === 'timer') await timerPin(page);
     else rec('group ' + GROUP, false, 'unknown');
   } catch (e) { rec(`${GROUP}: ran to the end`, false, String(e && e.stack || e).slice(0, 400)); }
   await o.browser.close();
