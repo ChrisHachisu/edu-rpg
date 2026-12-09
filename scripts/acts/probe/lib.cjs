@@ -129,6 +129,9 @@ const quizTaps = (page, idx) => page.evaluate(i => {
   if (!document.querySelector('#qok-ui .kpad')) return [`[data-act="quizAns"][data-i="${i}"]`];
   const b = window.__PHASER_GAME__.scene.getScene('BattleScene'), a = ((b && b.quizQuestion && b.quizQuestion.answers) || [])[i];
   const v = String((a && a.text && a.text.en) || '0'), out = [];
+  // pick-one questions (2026-12-09) show their two numbers as buttons: tap the one asked for, or the other one for a wrong answer
+  const pk = [...document.querySelectorAll('#qok-ui [data-act="kpKey"][data-k^="pick"]')].map(e => e.getAttribute('data-k').slice(4));
+  if (pk.length) return [`[data-act="kpKey"][data-k="pick${pk.includes(v) ? v : pk[0] === v ? pk[1] : pk.find(x => x !== String(((b.quizQuestion.answers || []).find(z => z.isCorrect) || {}).text.en)) || pk[0]}"]`];
   for (const c of v.replace('-', '')) out.push(`[data-act="kpKey"][data-k="${c}"]`);
   if (v.startsWith('-')) out.push('[data-act="kpKey"][data-k="pm"]');
   out.push('[data-act="kpKey"][data-k="go"]');

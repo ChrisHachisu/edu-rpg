@@ -2070,8 +2070,29 @@ window.__QOK_D4_UI__ = true;
     };
     return '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + P[name] + '</svg>';
   }
+  /* Pick-one questions (owner 2026-12-09, mockup https://claude.ai/artifact/Hz5MRbdLFyP4wcVTBBxvj7): "Which is bigger:
+     15 or 19?" asks for a choice, not a sum, so its two numbers are big buttons in place of the keypad. Tapping one IS
+     the answer (Attack or Defend, as Enter on the keypad); a miss shows the tapped one red and the right one green for
+     the keypad's miss time. Same quizAns route, timer and critical window as the keypad. The bank tags them q.pick. */
+  function kpPick(q) {
+    var p = q && q.pick;
+    return (p && p.length === 2 && typeof p[0] === 'number' && typeof p[1] === 'number' && p[0] !== p[1]) ? p : null;
+  }
+  function kpPickHtml(bs, p) {
+    var atk = !!bs.quizForPlayer, right = kpRight(bs.quizQuestion), h = '<div class="kpad pick' + (_kp.miss ? ' miss' : '') + '">';
+    p.forEach(function (n) {
+      var cls = '';
+      if (_kp.miss) cls = String(n) === String(right) ? ' good' : (String(n) === String(_kp.miss.typed) ? ' bad' : '');
+      h += '<button class="kpk pk' + cls + '" data-act="kpKey" data-k="pick' + n + '"' + (_kp.busy ? ' disabled' : '') + '>' + n + '</button>';
+    });
+    var hint = _kp.miss ? T3('The answer was ' + right, 'こたえは ' + right, '答えは ' + right)
+      : (atk ? T3('Tap the answer to attack', 'こたえを タッチして こうげき', '答えを タッチして 攻撃') : T3('Tap the answer to defend', 'こたえを タッチして ぼうぎょ', '答えを タッチして 防御'));
+    return h + '<div class="pkhint ' + (atk ? 'atk' : 'def') + '">' + battleIcon(atk ? 0 : 1) + '<span>' + esc(hint) + '</span></div></div>';
+  }
   function kpHtml(bs) {
     var q = bs.quizQuestion, atk = !!bs.quizForPlayer;
+    var pk = kpPick(q);
+    if (pk) return kpPickHtml(bs, pk);
     var disp = _kp.miss
       ? '<span class="kpbad">' + esc(_kp.miss.typed) + '</span><span class="kparrow">→</span><span class="kpgood">' + esc(_kp.miss.right) + '</span>'
       : (_kp.v ? esc(_kp.v) : '<span class="kpph">' + esc(T3('Type your answer', 'こたえを いれてね', '答えを 入れてね')) + '</span>');
@@ -2094,6 +2115,7 @@ window.__QOK_D4_UI__ = true;
     else if (key === 'pm') { if (kpSigned(bs.quizQuestion)) v = v.charAt(0) === '-' ? v.slice(1) : '-' + v; }
     else if (key === 'note') { npToggle(); return; }
     else if (key === 'go') { kpSubmit(bs); return; }
+    else if (key.indexOf('pick') === 0) { var pk = kpPick(bs.quizQuestion), n = key.slice(4); if (pk && (String(pk[0]) === n || String(pk[1]) === n)) { _kp.v = n; kpSubmit(bs); } return; }
     _kp.v = v;
   }
   function kpSubmit(bs) {

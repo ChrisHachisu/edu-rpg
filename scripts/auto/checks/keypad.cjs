@@ -27,7 +27,7 @@
 // groups: flow g6 g1 off. UI_SHOTS=<dir> writes JPEG screenshots.
 const U = require('./_uilib.cjs');
 const { L, rec, tap, shot } = U;
-const GROUP = U.runGroups(__filename, ['flow', 'g6', 'g1', 'off', 'timer'], 'keypad');
+const GROUP = U.runGroups(__filename, ['flow', 'g6', 'g1', 'off', 'timer', 'pick'], 'keypad');
 
 async function st(page) {
   return page.evaluate(() => { const g = window.__PHASER_GAME__, b = g.scene.getScene('BattleScene'), q = b && b.quizQuestion;
@@ -263,6 +263,44 @@ async function timerPin(page) {
   rec('k16 the timer bar stays put and never refills while digits are typed', moved === 0 && refill === 0 && rows.length > 10, { moved, refill, rows: rows.join(' ') });
 }
 
+// k17 (owner 2026-12-09, mockup https://claude.ai/artifact/Hz5MRbdLFyP4wcVTBBxvj7): "Which is bigger/smaller" shows its two
+// numbers as buttons in place of the keypad; a tap is the answer; a miss marks the tapped one red and the right one green.
+async function pick(page) {
+  const force = (en, ja, a, b, right) => page.evaluate(([en, ja, a, b, right]) => {
+    const qm = window.__GAME_STATE__.quizManager, orig = qm.getQuestion;
+    qm.getQuestion = function () { qm.getQuestion = orig; return { questionText: { en, ja }, category: 'counting', gradeLevel: 'k', difficultyTier: 'easy', pick: [a, b],
+      answers: [right, a === right ? b : a, right + 2, right + 3].map(n => ({ text: { en: String(n), ja: String(n) }, isCorrect: n === right })) }; };
+  }, [en, ja, a, b, right]);
+  if (!(await start(page, 'k'))) return;
+  let s = await until(page, ['playerMenu']);
+  await force('Which is bigger: 15 or 19?', '15と 19、おおきいのは？', 15, 19, 19);
+  await tap(page, '[data-act="battleMenu"][data-i="0"]', 2000);
+  s = await until(page, ['playerQuiz']);
+  const ui = await page.evaluate(() => ({ picks: [...document.querySelectorAll('[data-act="kpKey"][data-k^="pick"]')].map(e => e.textContent), digits: document.querySelectorAll('[data-act="kpKey"][data-k="7"]').length,
+    hint: (document.querySelector('#qok-ui .pkhint') || {}).textContent || '', timer: !!document.querySelector('#qok-qtimer') }));
+  await shot(page, 'k17-pick-attack');
+  rec('k17 a pick-one question shows its two numbers as buttons, no number keys', ui.picks.join(',') === '15,19' && ui.digits === 0 && /attack/i.test(ui.hint) && ui.timer, ui);
+  const c0 = await page.evaluate(() => window.__GAME_STATE__.quizManager.getStats());
+  await tap(page, '[data-act="kpKey"][data-k="pick19"]', 2000); await page.waitForTimeout(300);
+  const c1 = await page.evaluate(() => window.__GAME_STATE__.quizManager.getStats());
+  rec('k17 tapping the right number counts as a correct answer', c1.totalCorrect === c0.totalCorrect + 1 && c1.totalAsked === c0.totalAsked + 1, { c0: c0.totalCorrect, c1: c1.totalCorrect });
+  // the enemy's turn asks next (its dodge quiz): it gets the second pick-one question, answered wrong
+  const c1b = await page.evaluate(() => window.__GAME_STATE__.quizManager.getStats());
+  await force('Which is smaller: 8 or 6?', '8と 6、ちいさいのは？', 8, 6, 6);
+  s = await until(page, ['playerQuiz', 'enemyQuiz']);
+  const defHint = await page.evaluate(() => (document.querySelector('#qok-ui .pkhint') || {}).textContent || '');
+  await tap(page, '[data-act="kpKey"][data-k="pick8"]', 2000); await page.waitForTimeout(150);
+  const miss = await page.evaluate(() => ({ bad: (document.querySelector('.kpk.pk.bad') || {}).textContent, good: (document.querySelector('.kpk.pk.good') || {}).textContent, hint: (document.querySelector('#qok-ui .pkhint') || {}).textContent }));
+  await shot(page, 'k17-pick-miss');
+  await page.waitForTimeout(1400);
+  const c2 = await page.evaluate(() => window.__GAME_STATE__.quizManager.getStats());
+  rec('k17 a wrong tap shows it red and the right one green, then counts as wrong', miss.bad === '8' && miss.good === '6' && c2.totalAsked === c1b.totalAsked + 1 && c2.totalCorrect === c1b.totalCorrect, { phase: s.phase, defHint, miss, asked: c2.totalAsked, correct: c2.totalCorrect });
+  const back = await page.evaluate(() => { const b = window.__PHASER_GAME__.scene.getScene('BattleScene'); return { phase: b.phase, kp: !!document.querySelector('#qok-ui .kpad:not(.pick)') }; });
+  s = await until(page, ['playerQuiz', 'enemyQuiz']);
+  const later = await page.evaluate(() => ({ kp: !!document.querySelector('#qok-ui .kpad:not(.pick)'), pick: !!document.querySelector('#qok-ui .kpad.pick') }));
+  rec('k17 the next ordinary question has the keypad again', later.kp && !later.pick, { back, later });
+}
+
 async function off(page) {
   if (!(await start(page, '4', () => localStorage.setItem('qok-keypad', '0')))) return;
   const s = await until(page, ['playerQuiz']);
@@ -278,6 +316,7 @@ async function off(page) {
     else if (GROUP === 'g1') await g1(page);
     else if (GROUP === 'off') await off(page);
     else if (GROUP === 'timer') await timerPin(page);
+    else if (GROUP === 'pick') await pick(page);
     else rec('group ' + GROUP, false, 'unknown');
   } catch (e) { rec(`${GROUP}: ran to the end`, false, String(e && e.stack || e).slice(0, 400)); }
   await o.browser.close();
