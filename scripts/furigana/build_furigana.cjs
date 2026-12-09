@@ -24,7 +24,7 @@ const kata2hira = s => s.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCo
 const HAND = {
   '一歩': 'いっぽ', '三角形': 'さんかくけい', '北南東西': 'きたみなみひがしにし', '声': 'こえ', '家': 'いえ', '本当': 'ほんとう', '章': 'しょう',
   '発掘中': 'はっくつちゅう', '盗賊': 'とうぞく', '獣': 'けもの', '茸': 'きのこ', '海星': 'ひとで', '捕食者': 'ほしょくしゃ', '館': 'やかた', '鉄鉱石': 'てっこうせき',
-  '分速': 'ふんそく', '鍛冶場': 'かじば', '鍛冶屋': 'かじや', '聖剣': 'せいけん', '聖物': 'せいぶつ', '水面': 'すいめん', '風車': 'ふうしゃ', '分': 'ふん',
+  '分速': 'ふんそく', '圧': 'あつ', '感圧': 'かんあつ', '鍛冶場': 'かじば', '鍛冶屋': 'かじや', '聖剣': 'せいけん', '聖物': 'せいぶつ', '水面': 'すいめん', '風車': 'ふうしゃ', '分': 'ふん',
 };
 // Context readings by hand (prev|run, run|next or prev|run|next). A HAND run keeps no generated context, only these.
 const HAND_CTX = {
@@ -187,7 +187,18 @@ function tokenRuns(surface, reading) {
   if (i0 < 0 || i1 < i0) throw new Error('FURI-DATA markers not found in ui-overhaul.js');
   const out = '  var FURI_DATA = ' + JSON.stringify(data) + ';\n';
   fs.writeFileSync(UI, ui.slice(0, i0 + A.length) + out + ui.slice(i1));
-  const msg = `lines: ${pairs.length} with a kana twin (${aligned} aligned), ${lone.size} kanji-only; runs ${Object.keys(w).length}, context keys ${Object.keys(c).length}, conflicts ${conflicts.length}; ${out.length} bytes`;
+  // coverage: every kanji of every collected line, looked up as the game will (ui-overhaul.js read/pieces)
+  const read = (run, p, n) => c[p + '|' + run + '|' + n] || c[run + '|' + n] || c[p + '|' + run] || w[run] || null;
+  const miss = {};
+  for (const s0 of [...pairs.map(x => x[0]), ...lone]) {
+    const t = s0; let m; const re = new RegExp(KJRUN.source, 'g');
+    while ((m = re.exec(t))) {
+      const run = m[0], p = t.charAt(m.index - 1), n = t.charAt(m.index + run.length); if (read(run, p, n)) continue;
+      let i = 0; while (i < run.length) { let j = run.length, got = null; for (; j > i; j--) { got = read(run.slice(i, j), i ? run.charAt(i - 1) : p, j < run.length ? run.charAt(j) : n); if (got) break; }
+        if (got) i = j; else { miss[run.charAt(i)] = (miss[run.charAt(i)] || 0) + 1; i++; } }
+    }
+  }
+  const msg = `lines: ${pairs.length} with a kana twin (${aligned} aligned), ${lone.size} kanji-only; runs ${Object.keys(w).length}, context keys ${Object.keys(c).length}, conflicts ${conflicts.length}; ${out.length} bytes; kanji with no reading: ${Object.keys(miss).length} ${Object.keys(miss).join('')}`;
   console.log(msg);
   if (REPORT) fs.writeFileSync(REPORT, msg + '\n\nCONFLICTS\n' + conflicts.join('\n') + '\n\nUNALIGNED PAIRS\n' + unaligned.join('\n') + '\n\nREADINGS\n' + Object.keys(w).sort().map(k => k + ' ' + w[k]).join('\n'));
 })().catch(e => { console.error(e); process.exit(1); });

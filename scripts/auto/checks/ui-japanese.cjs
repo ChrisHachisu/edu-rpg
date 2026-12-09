@@ -53,7 +53,7 @@ async function field(page) {
   await U.boot(page, { locale: 'ja', kanji: true, all: false, mapId: 'overworld', x: 69, y: 258, activeQuests: ['kikisChallenge', 'owlsLesson'] });
   await page.waitForTimeout(1500);
   const want = await page.evaluate(() => ['menu.status', 'menu.items', 'menu.equip', 'menu.settings'].map(k => window.__QOK.Z(k)));
-  const bar = async () => page.evaluate(() => [...document.querySelectorAll('#fieldTabs .ft span')].map(e => e.textContent));
+  const bar = async () => page.evaluate(() => [...document.querySelectorAll('#fieldTabs .ft span:not(.qfw)')].map(e => e.textContent));
   const b1 = await bar();
   rec('m7 field tab bar in kanji mode shows the kanji labels', JSON.stringify(b1) === JSON.stringify(want) && want[1] === '道具', { bar: b1, want });
   await tap(page, '#fieldTabs [data-fi="1"]'); await page.waitForTimeout(1500);
@@ -133,7 +133,7 @@ async function town(page, lang) {
   if (ja) rec(`M12 ${lang}: the talk pill is Japanese`, !!p && p.show === 'true' && JA.test(p.text) && !/[A-Za-z]/.test(p.text), { walk: g.why, pill: p });
   else rec(`M12 ${lang}: the talk pill is English`, !!p && p.show === 'true' && /^Talk to /.test(p.text), { walk: g.why, pill: p });
   if (LG.kanji) {
-    const tb = await page.evaluate(() => [...document.querySelectorAll('#fieldTabs .ft span')].map(e => e.textContent));
+    const tb = await page.evaluate(() => [...document.querySelectorAll('#fieldTabs .ft span:not(.qfw)')].map(e => e.textContent));
     rec('m7 kanji town: tab bar is kanji', tb.includes('道具') && !tb.includes('どうぐ'), tb);
   }
   // m6: the elder's own words in the box

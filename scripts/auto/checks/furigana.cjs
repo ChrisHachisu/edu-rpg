@@ -140,6 +140,7 @@ async function kana(page) {
     else if (GROUP === 'town') await town(page);
     else if (GROUP === 'kana') await kana(page);
     else rec('group ' + GROUP, false, 'unknown');
+    if (GROUP !== 'kana') { const miss = await page.evaluate(() => window.__QOK_FURI__.missing()); rec(`f1 ${GROUP}: no kanji met on these screens lacks a reading`, Object.keys(miss).length === 0, miss); }
   } catch (e) { rec(`${GROUP}: ran to the end`, false, String(e && e.stack || e).slice(0, 400)); }
   await o.browser.close();
   U.finish('furigana ' + GROUP);
