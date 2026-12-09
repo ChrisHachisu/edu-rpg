@@ -1045,3 +1045,10 @@ body.qok-dialogue #qok-field-hud #qfh-dialog{bottom:calc(env(safe-area-inset-bot
 #qok-amfull-floors{position:absolute;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);display:flex;flex-wrap:wrap;justify-content:center;gap:6px;}
 #qok-amfull-floors button{appearance:none;min-width:56px;min-height:48px;padding:0 12px;border:1px solid rgba(201,169,97,.45);border-radius:9px;background:#16171d;color:#e8e2d4;font:inherit;font-size:15px;font-weight:700;touch-action:manipulation;}
 #qok-amfull-floors button.on{background:#c9a961;color:#1a1712;border-color:#c9a961;}
+
+/* Furigana (owner 2026-12-09): readings over every kanji in kanji mode (ui-overhaul.js FURIGANA block). The reading is
+   about half the text size and sits inside the line's own leading where it can; ruby lines get a little more room. */
+ruby.qf{ ruby-position:over; ruby-align:center; }
+ruby.qf rt::before{ content:attr(data-r); }
+ruby.qf rt{ font-size:.5em; font-weight:700; line-height:1; letter-spacing:0; opacity:.92; text-transform:none; }
+:is(#qok-ui, #qok-field-hud, #qok-quest-completion) :is(p, div, button, li):has(> .qfw > ruby.qf){ line-height:1.75; }
