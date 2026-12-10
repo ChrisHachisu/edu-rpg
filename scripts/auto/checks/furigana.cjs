@@ -10,7 +10,7 @@
 // Not covered (said in the report): the compass dial's 北 南 東 西 (SVG letters too small to carry readings).
 //
 //   NODE_PATH=/opt/node-tools/node_modules PROBE_URL=http://127.0.0.1:5502/ node scripts/auto/checks/furigana.cjs [group ...]
-// groups: battle menu town kana. UI_SHOTS=<dir> writes JPEG screenshots.
+// groups: battle menu town kana (kana = the ふりがな setting and old kana saves). UI_SHOTS=<dir> writes JPEG screenshots.
 const U = require('./_uilib.cjs');
 const { L, rec, tap, shot, hOverflow } = U;
 const GROUP = U.runGroups(__filename, ['battle', 'menu', 'town', 'kana'], 'furigana');
@@ -125,12 +125,34 @@ async function town(page) {
   await judge(page, 'message');
 }
 async function kana(page) {
-  for (const [name, o] of [['ja-kana', U.LANGS['ja-kana']], ['en', U.LANGS.en]]) {
-    await U.boot(page, o);
-    await page.waitForTimeout(1200);
-    const n = await page.evaluate(() => document.querySelectorAll('ruby.qf').length);
-    rec(`f5 ${name}: no furigana`, n === 0, { ruby: n });
-  }
+  // f6 (owner 2026-12-10): the kana-only option is gone. An old kana save opens in kanji with furigana; the Settings row
+  // ふりがな turns the readings off and on again; the text stays kanji either way. English never has any.
+  await U.boot(page, { locale: 'ja', kanji: false, all: false, mapId: 'overworld', x: 69, y: 258 }, { extra: { 'qok-kana-mode': '0' } });
+  await page.waitForTimeout(1500);
+  const look = () => page.evaluate(() => ({ ruby: document.querySelectorAll('ruby.qf').length, km: window.__GAME_STATE__.player.state.kanjiMode, z: window.__QOK.Z('menu.settings'),
+    tabs: [...document.querySelectorAll('#fieldTabs .ft')].map(e => e.textContent.trim()), furi: window.__GAME_STATE__.player.state.furigana }));
+  const a = await look();
+  rec('f6 an old kana save opens in kanji, with furigana', a.km === true && a.z === '設定' && a.ruby > 0 && a.tabs.join() .includes('道具'), a);
+  await tap(page, '#fieldTabs [data-fi="3"]'); await page.waitForTimeout(1200);
+  await tap(page, '[data-act="tab"][data-i="3"]', 1500); await page.waitForTimeout(600);
+  const rowI = await page.evaluate(() => window.__PHASER_GAME__.scene.getScene('MenuScene').settingsList.indexOf('kanji'));
+  const label = await page.evaluate(i => { const r = document.querySelector(`[data-act="setting"][data-i="${i}"]`); return r ? r.textContent.trim() : null; }, rowI);
+  await shot(page, 'furigana-settings-on');
+  await tap(page, `[data-act="setting"][data-i="${rowI}"]`, 2000); await page.waitForTimeout(700);
+  const b = await look();
+  await shot(page, 'furigana-settings-off');
+  rec('f6 Settings shows a ふりがな row (no かんたん / 難しい), and tapping it turns the readings off; the text stays kanji', /ふりがな/.test(label || '') && !/かんたん|難しい/.test(label || '') && b.ruby === 0 && b.furi === false && b.z === '設定', { label, ruby: b.ruby, furi: b.furi });
+  await tap(page, `[data-act="setting"][data-i="${rowI}"]`, 2000); await page.waitForTimeout(700);
+  const c = await look();
+  rec('f6 tapping it again brings them back', c.ruby > 0 && c.furi === true, { ruby: c.ruby, furi: c.furi });
+  // the choice is kept in the save
+  await tap(page, `[data-act="setting"][data-i="${rowI}"]`, 2000); await page.waitForTimeout(400);
+  const saved = await page.evaluate(() => { try { window.__GAME_STATE__.saveGame && window.__GAME_STATE__.saveGame(); } catch (e) {} let best = null; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i) || ''; if (!/^(edu-rpg-(save|autosave)|qok-slot-\d+-(save|auto))$/.test(k)) continue; try { const sv = JSON.parse(localStorage.getItem(k)); if (sv && sv.player && (!best || sv.timestamp > best.timestamp)) best = sv; } catch (e) {} } return best ? best.player.furigana : 'no save'; });
+  rec('f6 the choice is kept in the save', saved === false, { saved });
+  await U.boot(page, U.LANGS.en);
+  await page.waitForTimeout(1200);
+  const n = await page.evaluate(() => document.querySelectorAll('ruby.qf').length);
+  rec('f5 en: no furigana', n === 0, { ruby: n });
 }
 (async () => {
   const o = await L.launch({ dpr: 2 }); const page = o.page;

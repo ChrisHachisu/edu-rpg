@@ -1052,3 +1052,6 @@ ruby.qf{ ruby-position:over; ruby-align:center; }
 ruby.qf rt::before{ content:attr(data-r); }
 ruby.qf rt{ font-size:.5em; font-weight:700; line-height:1; letter-spacing:0; opacity:.92; text-transform:none; }
 :is(#qok-ui, #qok-field-hud, #qok-quest-completion) :is(p, div, button, li):has(> .qfw > ruby.qf){ line-height:1.75; }
+/* furigana wrapper inside a pill toggle: not a pill itself (".toggle span" would pad and grey it) */
+#qok-ui .toggle span.qfw, #qok-ui .toggle[data-act] span.qfw{padding:0;color:inherit;background:none;border-radius:0;box-shadow:none;}
+#qok-ui .vic-stat span.qfw, #qok-ui .bvtile span.qfw{display:inline;margin-top:0;}

@@ -154,7 +154,8 @@ window.__QOK_D4_UI__ = true;
   function GS() { return window.__GAME_STATE__; }
   function Z(k, p) { var q = window.__QOK; return q && q.Z ? q.Z(k, p) : k; }
   function isJa() { var q = window.__QOK; try { return !!(q && q.loc && q.loc() === 'ja'); } catch (e) { return false; } }
-  function kanji() { var t = GS(); if (t && t.player && t.player.state) return !!t.player.state.kanjiMode; var h = window.__QOK_KANJI_HINT__; try { return !!(h && h()); } catch (e) { return false; } }   // no player yet: the title's slot hint (census m7)
+  function kanaLegacy() { try { return window.localStorage.getItem('qok-kana-mode') === '1'; } catch (e) { return false; } }
+  function kanji() { if (isJa() && !kanaLegacy()) return true; var t = GS(); if (t && t.player && t.player.state) return !!t.player.state.kanjiMode; var h = window.__QOK_KANJI_HINT__; try { return !!(h && h()); } catch (e) { return false; } }   // no player yet: the title's slot hint (census m7)
   // Kana by default (house style for ages 6-8); the kanji spelling when the player chose kanji mode.
   function J(kana, kj) { return kanji() ? kj : kana; }
   function T3(en, kana, kj) { return isJa() ? (kanji() && kj ? kj : kana) : en; }
@@ -561,7 +562,7 @@ window.__QOK_D4_UI__ = true;
   // true global locale (vi()) — matches what Z() renders; falls back to player state.
   function locale() { var q = QOK(); if (q && q.loc) { try { return q.loc(); } catch (e) {} } var s = pstate(); return (s && s.locale) || 'en'; }
   function isJa()   { return locale() === 'ja'; }
-  function kanji() { var s = pstate(); return s ? !!s.kanjiMode : titleKanji(); }
+  function kanji() { if (isJa() && !kanaLegacy()) return true; var s = pstate(); return s ? !!s.kanjiMode : titleKanji(); }
   /* KANJI MODE ON THE TITLE, BEFORE ANY GAME IS LOADED (census m7, 2026-11-23). On a cold launch
      there is no player yet, so kanji() read false and a kanji-mode player's slot screens came up in
      kana (さいごの セーブ, きょう, つよくてニューゲーム). Kanji mode lives in each save, so the slot
@@ -579,7 +580,46 @@ window.__QOK_D4_UI__ = true;
     try { var info = n ? SV.slotInfo(n) : null; v = !!(info && info.newest && info.newest.player && info.newest.player.kanjiMode); } catch (e) { v = false; }
     _tkKey = key; _tkAt = now; _tkVal = v; return v;
   }
-  window.__QOK_KANJI_HINT__ = titleKanji;   // the save-slot helpers at the top of this file read it too
+  window.__QOK_KANJI_HINT__ = function () { return (isJa() && !kanaLegacy()) || titleKanji(); };   // the save-slot helpers at the top of this file read it too
+  /* ---- JAPANESE IS ALWAYS KANJI; FURIGANA IS THE CHOICE (owner 2026-12-10: "lets have a choice where players can
+     choose to have furigana or not and remove the hiragana only option") ----
+     The old もじ row (かんたん = kana only / 難しい = kanji) is gone: Japanese text is the kanji text, always, and the row
+     is now ふりがな on/off (on by default, kept per save as player.state.furigana; the last choice made is the default
+     for a new game). ensureKanji() keeps the bundle's own kanji flag and the save's kanjiMode on in Japanese, so an
+     old kana save opens in kanji with furigana. Legacy: localStorage qok-kana-mode=1 brings the kana option back
+     (the harness's ja-kana runs use it; players have no way to set it). */
+  function kanaLegacy() { try { return window.localStorage.getItem('qok-kana-mode') === '1'; } catch (e) { return false; } }
+  function furiPref() {
+    var s = pstate(); if (s && typeof s.furigana === 'boolean') return s.furigana;
+    try { return window.localStorage.getItem('qok-furi-default') !== '0'; } catch (e) { return true; }
+  }
+  function setFuri(v) {
+    var s = pstate(); if (s) s.furigana = !!v;
+    try { window.localStorage.setItem('qok-furi-default', v ? '1' : '0'); } catch (e) {}
+    lastSig = null;
+  }
+  window.__QOK_FURI_PREF__ = furiPref;
+  var _menuToggle = null;
+  function ensureKanji() {
+    var ms = getScene('MenuScene'), proto = ms && Object.getPrototypeOf(ms);
+    // the bundle's settings step for the kanji row becomes the furigana switch (keyboard Enter and taps alike)
+    if (proto && proto.handleSettingToggle && !proto.__qokFuri) {
+      _menuToggle = proto.handleSettingToggle; proto.__qokFuri = true;
+      proto.handleSettingToggle = function () {
+        if (this.settingsList && this.settingsList[this.listIndex] === 'kanji' && !kanaLegacy()) { setFuri(!furiPref()); try { this.drawMenu(); } catch (e) {} return; }
+        return _menuToggle.apply(this, arguments);
+      };
+    }
+    if (!isJa() || kanaLegacy()) return;
+    var s = pstate(); if (s && !s.kanjiMode) s.kanjiMode = true;
+    var Q = window.__QOK;
+    if (_menuToggle && Q && Q.Z && Q.Z('menu.settings') === 'せってい') {
+      // the bundle's kanji flag is off (every launch starts it off): its own kanji step turns it on; with no hero yet
+      // that step stops after the flag, on the missing player, which is all that is wanted here
+      try { _menuToggle.call({ settingsList: ['kanji'], listIndex: 0, drawMenu: function () {} }, 1); } catch (e) {}
+      lastSig = null;
+    }
+  }
   function J(kana, kj) { return kanji() ? kj : kana; }
   function T3(en, kana, kj) { return isJa() ? (kanji() && kj ? kj : kana) : en; }
 
@@ -1354,7 +1394,8 @@ window.__QOK_D4_UI__ = true;
         lab = Z('settings.language');
         ctrl = '<div class="toggle" style="pointer-events:none;"><span class="' + (!isJa() ? 'on' : '') + '">English</span><span class="' + (isJa() ? 'on' : '') + '">日本語</span></div>';
       } else if (key === 'kanji') {
-        lab = st.kanjiMode ? '文字' : 'もじ'; ctrl = '<span class="val">' + (st.kanjiMode ? '難しい' : 'かんたん') + '</span>';
+        if (kanaLegacy()) { lab = st.kanjiMode ? '文字' : 'もじ'; ctrl = '<span class="val">' + (st.kanjiMode ? '難しい' : 'かんたん') + '</span>'; }
+        else { lab = 'ふりがな'; ctrl = '<div class="switch ' + (furiPref() ? 'on' : '') + '" style="pointer-events:none;"></div>'; }
       } else if (key === 'timer') {
         lab = Z('settings.timer'); ctrl = '<div class="switch ' + (st.timerEnabled ? 'on' : '') + '" style="pointer-events:none;"></div>';
       } else if (key === 'sound') {
@@ -1494,7 +1535,7 @@ window.__QOK_D4_UI__ = true;
     var qs = GS().quizManager ? GS().quizManager.getStats() : { totalAsked: 0, totalCorrect: 0 };
     var sig = 'menu|' + tab + '|' + ms.listIndex + '|' + ms.equipMode + '|' + ms.equipSlotIndex + '|' + ms.equipInventoryIndex + '|' + (ms.equipTypeFilter || '') +
       '|' + st.hp + '/' + p.totalMaxHp + '|atk' + p.totalAtk + '|def' + p.totalDef + '|spd' + st.spd + '|g' + st.gold + '|lv' + st.level + '|xp' + st.exp +
-      '|' + invSig + '|' + eqSig + '|up' + upgradeSig + '|' + locale() + '|t' + st.timerEnabled + '|s' + st.soundEnabled + '|v' + (draggingVolume ? 'drag' : st.masterVolume) + '|k' + st.kanjiMode + '|d' + st.quizDifficulty +
+      '|' + invSig + '|' + eqSig + '|up' + upgradeSig + '|' + locale() + '|t' + st.timerEnabled + '|s' + st.soundEnabled + '|v' + (draggingVolume ? 'drag' : st.masterVolume) + '|k' + st.kanjiMode + '|f' + furiPref() + '|d' + st.quizDifficulty +
       '|q' + qs.totalCorrect + '/' + qs.totalAsked + '|o' + ((window.localStorage && localStorage.getItem('eduControlOrientation')) || 'right') +
       '|psn' + (st.poisonedUntil && st.poisonedUntil > Date.now() ? 1 : 0) + '|qc' + (settingsQuitConfirm ? 1 : 0) + '|jv' + jumpSig();
 
@@ -1918,7 +1959,8 @@ window.__QOK_D4_UI__ = true;
     }
     chips += '<div class="gwheel-pad"></div></div>';
     var langCtrl = '<div class="toggle" data-act="introLang"><span class="' + (!ja ? 'on' : '') + '">English</span><span class="' + (ja ? 'on' : '') + '">日本語</span></div>';
-    var kanjiRow = ja ? ('<div class="panel" style="padding:9px 13px;display:flex;justify-content:space-between;align-items:center;gap:10px;"><span style="font-weight:800;color:var(--ink-soft);font-size:13px;">' + J('もじ', '文字') + '</span><div class="toggle" data-act="introKanji"><span class="' + (!pstate() || !pstate().kanjiMode ? 'on' : '') + '">かんたん</span><span class="' + (pstate() && pstate().kanjiMode ? 'on' : '') + '">むずかしい</span></div></div>') : '';
+    var kanjiRow = ja ? (kanaLegacy() ? ('<div class="panel" style="padding:9px 13px;display:flex;justify-content:space-between;align-items:center;gap:10px;"><span style="font-weight:800;color:var(--ink-soft);font-size:13px;">' + J('もじ', '文字') + '</span><div class="toggle" data-act="introKanji"><span class="' + (!pstate() || !pstate().kanjiMode ? 'on' : '') + '">かんたん</span><span class="' + (pstate() && pstate().kanjiMode ? 'on' : '') + '">むずかしい</span></div></div>')
+      : ('<div class="panel" style="padding:9px 13px;display:flex;justify-content:space-between;align-items:center;gap:10px;"><span style="font-weight:800;color:var(--ink-soft);font-size:13px;">ふりがな</span><div class="toggle" data-act="introFuri"><span class="' + (furiPref() ? 'on' : '') + '">あり</span><span class="' + (!furiPref() ? 'on' : '') + '">なし</span></div></div>')) : '';
 
     var h = '<div class="body"><div class="zc stack pad g8 grid2" style="padding-top:10px;padding-bottom:12px;">' +
       // UE-06 / UE-16 (day 4): Back was a 70 x 34 navy chip that matched no other Back button. It is
@@ -1960,7 +2002,7 @@ window.__QOK_D4_UI__ = true;
        screen is most of the time -- so the raw expression interpolated as "null", then as "false"
        the moment state appeared. That flipped the signature, rebuilt the screen mid-interaction and
        reset the wheel to the saved difficulty. Normalised, the term is only ever "true"/"false". */
-    var sig = 'intro|' + variant + '|' + ja + '|' + !!(pstate() && pstate().kanjiMode) + '|g' + grades.length + '|ng' + (ts.ngPlus ? 1 : 0) +
+    var sig = 'intro|' + variant + '|' + ja + '|' + !!(pstate() && pstate().kanjiMode) + '|f' + furiPref() + '|g' + grades.length + '|ng' + (ts.ngPlus ? 1 : 0) +
               '|e' + (nameErrShown ? 1 : 0);
     activate('intro', false);
     var rebuilt = (sig !== lastSig);
@@ -3347,6 +3389,7 @@ window.__QOK_D4_UI__ = true;
     else if (act === 'introGrade') { ts.difficultyIndex = i; }
     else if (act === 'introLang') { ts.createRow = 'language'; ts.toggleLanguage(); }
     else if (act === 'introKanji') { ts.createRow = 'kanji'; ts.toggleKanji(); }
+    else if (act === 'introFuri') { setFuri(!furiPref()); }
     else if (act === 'introBack') {
       // return to the title screen (overlay auto-switches to renderTitle when mode==='title')
       ts.mode = 'title';
@@ -4913,6 +4956,7 @@ window.__QOK_D4_UI__ = true;
     if (!ensure()) return;
     measureSafeArea();
     if (!QOK() || !GS()) { deactivate(); return; }
+    ensureKanji();
     hookScenes();
     syncFieldNav();
     flushFieldOpen();
@@ -4959,7 +5003,8 @@ window.__QOK_D4_UI__ = true;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startLoop);
   else startLoop();
 })();
-/* ---- FURIGANA (owner 2026-12-09: "furigana for all kanji"; locked: always on in kanji mode, no Settings switch;
+/* ---- FURIGANA (owner 2026-12-09: "furigana for all kanji"; 2026-12-10: Japanese is always kanji and the Settings row
+   ふりがな turns these on or off, see JAPANESE IS ALWAYS KANJI above;
    mockup https://claude.ai/artifact/Hz5MRbdLFyP4wcVTBBxvj7) ----
    Every kanji run in the DOM UI gets its reading in a <ruby> above it while the game is in Japanese with the
    kanji text setting on. One MutationObserver annotates text as the overlay paints it, so every screen (battle,
@@ -4978,9 +5023,9 @@ window.__QOK_D4_UI__ = true;
   function on() {
     try {
       if (window.localStorage.getItem('qok-furigana') === '0') return false;   // developer switch only (no Settings row, by the owner's choice)
-      var gs = window.__GAME_STATE__, st = gs && gs.player && gs.player.state, q = window.__QOK, loc = q && q.loc ? q.loc() : (st && st.locale);
-      if (st) return loc === 'ja' && !!st.kanjiMode;
-      var h = window.__QOK_KANJI_HINT__; return loc === 'ja' && !!(h && h());   // the title, before a hero exists
+      var q = window.__QOK, loc = q && q.loc ? q.loc() : 'en';
+      if (loc !== 'ja' || window.localStorage.getItem('qok-kana-mode') === '1') return false;
+      var p = window.__QOK_FURI_PREF__; return p ? !!p() : true;   // the player's ふりがな setting (owner 2026-12-10)
     } catch (e) { return false; }
   }
   function ctx(ch) { return ch === ' ' ? ' ' : ch; }
@@ -5045,11 +5090,16 @@ window.__QOK_D4_UI__ = true;
     for (var i = 0; i < list.length; i++) annotate(list[i]);
   }
   var live = false;
+  // turned off (the ふりがな switch): put the plain text back everywhere at once
+  function unwrapAll() {
+    var list = document.querySelectorAll('span.qfw');
+    for (var i = 0; i < list.length; i++) { var sp = list[i]; if (sp.parentNode) sp.parentNode.replaceChild(document.createTextNode(sp.textContent), sp); }
+  }
   // Deferred by one microtask: the words layer (acts-runtime.js) rewrites some overlay text nodes from its own
   // observer, which is called after this one; it must see the plain text node first. Still before the frame paints.
   var mo = new MutationObserver(function (muts) { Promise.resolve().then(function () { handle(muts); }); });
   function handle(muts) {
-    if (!on()) { live = false; return; }
+    if (!on()) { if (live) unwrapAll(); live = false; return; }
     if (!live) { live = true; walk(document.body); return; }   // just switched on: everything already on screen
     for (var i = 0; i < muts.length; i++) {
       var mu = muts[i];
@@ -5060,7 +5110,7 @@ window.__QOK_D4_UI__ = true;
   function start() {
     mo.observe(document.body, { childList: true, subtree: true, characterData: true });
     // the setting can flip with nothing repainted yet: look again now and then
-    setInterval(function () { if (on() && !live) { live = true; walk(document.body); } else if (!on()) live = false; }, 500);
+    setInterval(function () { if (on() && !live) { live = true; walk(document.body); } else if (!on()) { if (live) unwrapAll(); live = false; } }, 200);
   }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
   window.__QOK_FURI__ = { on: on, html: html, read: read, missing: function () { return missing; }, size: function () { return Object.keys(FURI_DATA.w).length; } };

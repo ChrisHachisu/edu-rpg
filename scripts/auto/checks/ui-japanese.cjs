@@ -30,9 +30,9 @@ async function title(page) {
     const s2 = JSON.parse(JSON.stringify(base)); s2.player.name = 'ソラ';
     const clear = { t: Date.now(), count: 1, ng: { inventory: [{ itemId: 'herb', quantity: 3 }], equipment: {}, gold: 900, heroName: 'ソラ', heroColor: 'gray' } };
     await page.goto(L.URL_, { waitUntil: 'domcontentloaded' });
-    await page.evaluate(([a, b, c]) => { localStorage.clear(); localStorage.setItem('edu-rpg-locale', 'ja'); localStorage.setItem('qok-slots-v1', '1'); localStorage.setItem('qok-active-slot', '1');
+    await page.evaluate(([a, b, c, kj]) => { localStorage.clear(); localStorage.setItem('edu-rpg-locale', 'ja'); if (!kj) localStorage.setItem('qok-kana-mode', '1'); localStorage.setItem('qok-slots-v1', '1'); localStorage.setItem('qok-active-slot', '1');
       localStorage.setItem('edu-rpg-save', a); localStorage.setItem('qok-slot-1-save', a); localStorage.setItem('qok-slot-2-save', b); localStorage.setItem('qok-slot-2-clear', c); },
-    [JSON.stringify(base), JSON.stringify(s2), JSON.stringify(clear)]);
+    [JSON.stringify(base), JSON.stringify(s2), JSON.stringify(clear), kj]);
     await page.reload({ waitUntil: 'load' }); await L.toTitle(page); await page.waitForTimeout(1200);
     await tap(page, '[data-act="titleSlots"]'); await page.waitForTimeout(700);
     const list = await page.evaluate(() => document.getElementById('qok-ui').innerText);
@@ -44,7 +44,7 @@ async function title(page) {
       rec('m7 cold launch, kanji-mode slot: the cleared-slot screen is in kanji', kanaLeft.length === 0 && t.includes('最後の') && t.includes('強くてニューゲーム'), { kanaLeft, shown: t.slice(0, 160) });
       rec('m7 cold launch, kanji-mode slot: the slot list is in kanji', list.includes('記録') && !list.includes('きろく'), list.replace(/\s+/g, ' ').slice(0, 120));
     } else {
-      rec('m7 kana-mode slot stays kana (no kanji leak)', t.includes('さいごの') && t.includes('つよくてニューゲーム') && !t.includes('最後の'), t.slice(0, 160));
+      rec('m7 kana-mode slot (legacy switch qok-kana-mode=1) stays kana (no kanji leak)', t.includes('さいごの') && t.includes('つよくてニューゲーム') && !t.includes('最後の'), t.slice(0, 160));
     }
   }
 }
