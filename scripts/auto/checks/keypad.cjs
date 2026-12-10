@@ -296,6 +296,10 @@ async function pick(page) {
   const c2 = await page.evaluate(() => window.__GAME_STATE__.quizManager.getStats());
   rec('k17 a wrong tap shows it red and the right one green, then counts as wrong', miss.bad === '8' && miss.good === '6' && c2.totalAsked === c1b.totalAsked + 1 && c2.totalCorrect === c1b.totalCorrect, { phase: s.phase, defHint, miss, asked: c2.totalAsked, correct: c2.totalCorrect });
   const back = await page.evaluate(() => { const b = window.__PHASER_GAME__.scene.getScene('BattleScene'); return { phase: b.phase, kp: !!document.querySelector('#qok-ui .kpad:not(.pick)') }; });
+  // the next question is an ordinary sum (kindergarten can draw a real pick-one one next, so it is set, not drawn)
+  await page.evaluate(() => { const qm = window.__GAME_STATE__.quizManager, orig = qm.getQuestion;
+    qm.getQuestion = function () { qm.getQuestion = orig; return { questionText: { en: '4 + 3 = ?', ja: '4 + 3 = ?' }, category: 'addition', gradeLevel: 'k', difficultyTier: 'easy',
+      answers: [7, 8, 6, 9].map(n => ({ text: { en: String(n), ja: String(n) }, isCorrect: n === 7 })) }; }; });
   s = await until(page, ['playerQuiz', 'enemyQuiz']);
   const later = await page.evaluate(() => ({ kp: !!document.querySelector('#qok-ui .kpad:not(.pick)'), pick: !!document.querySelector('#qok-ui .kpad.pick') }));
   rec('k17 the next ordinary question has the keypad again', later.kp && !later.pick, { back, later });
