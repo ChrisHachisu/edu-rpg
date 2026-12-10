@@ -13,7 +13,7 @@
           torches painted lying on the floor (the 'torch' assets of act1-dungeon-floors.json, on
           walkable cells). Walking over one picks it up (sound + message), the painted torch is
           covered with nearby floor, and her light grows (numbers and Chris's 7 Dec ruling at MISTY below:
-         start near pitch black, carried through the grotto, cap 46 fog px).
+         every floor starts pitch black, light per floor, last torch lights most of the floor; Chris 10 Dec).
           Off: qok-a1mech-misty='0'. */
 (function(){
   'use strict';
@@ -27,7 +27,14 @@
   // CARRIED through the whole grotto (torches picked on any floor count), because the first torch on
   // f2 and f3 is 33-37 cells from the stairs: those floors must not start pitch black.
   // 1 fog px = 6 screen px. today's dungeon light is 34.
-  var MISTY={ dark:8, first:20, step:4, cap:46, floorMin:20, ease:0.6 };
+  // Chris 10 Dec (in-game review): "Why did switching floors not reset the darkness? The visible range
+  // increase is also too gradual. First increase can be small, but the final one needs to light up most
+  // of the dungeon." So the light is now PER FLOOR: every floor starts pitch black (dark), each torch on
+  // that floor grows it from a small first step (first) towards mid, and the floor's LAST torch lifts the
+  // fog off almost the whole screen (full). f2 and f3 get an extra torch a few steps from the stairs
+  // (EXTRA, stamped from that floor's own painted torch) so no floor starts with a long walk in the dark.
+  var MISTY={ dark:8, first:18, mid:34, full:110, ease:0.6 };
+  var EXTRA={ 'mistyGrotto-f2':[39,8], 'mistyGrotto-f3':[8,5] };
   var STR={ en:'You picked up a torch! Your light grows.',
             ja:'たいまつを ひろった！ あかりが ひろがった。',
             jaKanji:'たいまつを 拾った！ 明かりが 広がった。' };
@@ -138,22 +145,38 @@
       var t={ x:a[i].x, y:a[i].y, cx:a[i].x*T+24, cy:a[i].y*T+24, flag:tflag(S.map,S.floor,a[i].x,a[i].y) };
       t.picked=!!F[t.flag]; t.glow=add(sc,t.cx+7,t.cy-10,0xffb050,9); t.spark=add(sc,t.cx+7,t.cy-10,0xfff0c0,9.05); t.cover=null;
       list.push(t); }
+    var ex=EXTRA[S.map+'-f'+S.floor];
+    if(ex && list.length){ var e={ x:ex[0], y:ex[1], cx:ex[0]*T+24, cy:ex[1]*T+24, flag:tflag(S.map,S.floor,ex[0],ex[1]), extra:true, src:list[0] };
+      e.picked=!!F[e.flag]; e.glow=add(sc,e.cx+7,e.cy-10,0xffb050,9); e.spark=add(sc,e.cx+7,e.cy-10,0xfff0c0,9.05); e.cover=null;
+      list.unshift(e); }
     var M2={ torches:list, fl:fl, picks:0, shown:null };
-    M2.shown=radiusFor(countPicked(M2));
+    M2.shown=radiusFor(countPicked(M2),list.length);
     return M2;
   }
-  function countPicked(M2){                                   // every torch picked in the grotto, any floor
-    var F=flags()||{}, n=0, pre='a1mech.torch.'+S.map+'.'; for(var k in F) if(F[k] && k.indexOf(pre)===0) n++;
+  function countPicked(M2){                                   // torches picked on THIS floor (Chris 10 Dec: each floor resets)
+    var F=flags()||{}, n=0, pre='a1mech.torch.'+S.map+'.f'+S.floor+'.'; for(var k in F) if(F[k] && k.indexOf(pre)===0) n++;
     for(var i=0;i<M2.torches.length;i++) if(M2.torches[i].picked && !F[M2.torches[i].flag]) n++;   // picked, flag not yet stored
     return n; }
   function baseR(){ var h=H(); return h&&h.baseR?h.baseR():34; }
-  function radiusFor(n,fl){                                   // n torches picked in the grotto; fl = floor (f2+ never below floorMin)
-    var r = n<=0 ? MISTY.dark : Math.min(MISTY.cap, MISTY.first + MISTY.step*(n-1));
-    if((fl||S.floor||1)>1) r=Math.max(r,MISTY.floorMin);
-    return r; }
+  function radiusFor(n,tot){                                  // n of this floor's tot torches picked
+    tot=tot||(S.misty&&S.misty.torches.length)||3;
+    if(n<=0) return MISTY.dark;
+    if(n>=tot) return MISTY.full;                              // the last torch lights most of the floor
+    return tot<=2 ? MISTY.first : MISTY.first + (MISTY.mid-MISTY.first)*(n-1)/(tot-2); }
   // Hide the painted torch under a feathered patch of the floor beside it (the picture is the
   // floor's own art, so the cover is the same stone in the same light).
+  function stamp(sc,t){                                       // the extra torch: a copy of this floor's own painted torch
+    if(t.art) return; var h=H(), img=h.art(sc); if(!img||!img.width) return;
+    var key='a1mechTorch_'+S.key+'_'+t.x+'_'+t.y; if(sc.textures.exists(key)) sc.textures.remove(key);
+    var c=sc.textures.createCanvas(key,56,56), g=c.context;
+    g.drawImage(img,t.src.x*T-4,t.src.y*T-4,56,56,0,0,56,56);
+    g.globalCompositeOperation='destination-in';
+    var gr=g.createRadialGradient(28,28,16,28,28,28); gr.addColorStop(0,'rgba(0,0,0,1)'); gr.addColorStop(1,'rgba(0,0,0,0)');
+    g.fillStyle=gr; g.fillRect(0,0,56,56); c.refresh();
+    t.art=sc.add.image(t.x*T+24,t.y*T+24,key).setDepth(1.5); S.objs.push(t.art);
+  }
   function cover(sc,t){
+    if(t.extra){ if(t.art) t.art.setVisible(false); t.cover=true; return; }
     if(t.cover) return; var h=H(), img=h.art(sc); if(!img||!img.width) return;
     var fl=S.misty.fl, rows=fl.rows, best=null, dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1],[2,0],[-2,0],[0,2],[0,-2]];
     function floor(x,y){ var c=(rows[y]||'').charAt(x); return c&&c!=='#'; }
@@ -178,9 +201,10 @@
         if(Math.abs(sx-tc.cx)<=22 && Math.abs(sy-tc.cy)<=22){            // her soles on the torch's cell
           tc.picked=true; var F=flags(); if(F) F[tc.flag]=true; M2.picks++;
           sfx('treasure_open'); toast(STR[loc()]||STR.en); } } }
-    var want=radiusFor(countPicked(M2)), k=Math.min(1,dt/1000/MISTY.ease*3);
+    var want=radiusFor(countPicked(M2),M2.torches.length), k=Math.min(1,dt/1000/MISTY.ease*3);
     M2.shown+= (want-M2.shown)*k; if(Math.abs(want-M2.shown)<0.05) M2.shown=want;
     for(var j=0;j<M2.torches.length;j++){ var o=M2.torches[j];
+      if(o.extra && !o.picked && !o.art) stamp(sc,o);
       if(o.picked){ o.glow.setVisible(false); o.spark.setVisible(false); if(!o.cover) cover(sc,o); continue; }
       var fl=0.8+0.2*Math.sin(t*11+j*2.3)*Math.sin(t*7+j), gl=0.5+0.5*Math.sin(t*2.4+j);
       o.glow.setVisible(true).setScale(26/32*fl).setAlpha(0.32+0.12*gl);
@@ -221,7 +245,7 @@
       return { key:S.key, ready:!!S.ready, R:S.R, base:baseR(), pulses:S.pulses, phase:S.phase, frame:S.frame, lights:S.lights.length,
         woods:w?{ target:w.target, origin:w.origin, path:w.path, L:w.L, flies:w.flies.length, lit:w.lit,
           visible:w.flies.filter(function(f){ return f.core.visible; }).map(function(f){ return { x:f.core.x, y:f.core.y, a:f.core.alpha, depth:f.core.depth }; }) }:null,
-        misty:m?{ torches:m.torches.map(function(t){ return { x:t.x, y:t.y, picked:t.picked, covered:!!t.cover, glow:t.glow.visible }; }), picked:countPicked(m), shown:m.shown, want:radiusFor(countPicked(m)) }:null }; },
+        misty:m?{ torches:m.torches.map(function(t){ return { x:t.x, y:t.y, picked:t.picked, covered:!!t.cover, glow:t.glow.visible }; }), picked:countPicked(m), shown:m.shown, want:radiusFor(countPicked(m),m.torches.length) }:null }; },
     route:function(sc,from,to){ var fl=H().floor(sc); if(!fl) return null; return bfs(grid(sc,fl),sc,from,to); },
     walkable:function(sc,x,y){ var h=H(), fd=h.footDy(sc); return !!h.free(sc,x*T+24,y*T+24-fd); }
   };
