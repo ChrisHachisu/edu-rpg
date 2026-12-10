@@ -5,7 +5,10 @@
    stone of a group glows for `glowTicks` before its strike. Roofed ledges (plain floor) are never
    struck. Struck: small damage, and she is knocked back one tile along the way she came.
    Nothing persistent except the clock phase. The bundle's own wind gusts are switched off (the
-   plan says no wind). */
+   plan says no wind).
+   Since 10 Dec 2026 (owner) the default is the PATCH STORM (see "the patch storm" below): each turn the whole floor glows
+   and is struck but for a few small safe patches she must walk to; localStorage 'qok-storm-patches' = '0' plays the
+   strike groups described above. */
 (function () {
   'use strict';
   var D = window.__QOK_DNG2__; if (!D || !D.register) return;
@@ -102,7 +105,9 @@
   function ready(ctx) {
     var S = ctx.state; if (S.ok) return true;
     var K = kit(); if (!K) return false;
-    S.K = K; S.ms = K.tickMs(ctx.mechanic.params); S.opt = KT.young() ? spireOpt(ctx.floor) : '';
+    S.K = K; S.ms = K.tickMs(ctx.mechanic.params);
+    if (patchOn()) { pready(ctx); S.opt = ''; S.grace = Math.max(4, Math.round(2500 / S.ms)); S.spr = null; S.was = {}; K.quiet(ctx.scene); S.ok = true; return true; }
+    S.opt = KT.young() ? spireOpt(ctx.floor) : '';
     S.M = kidScale(S.opt.indexOf('a') >= 0 ? thin(model(ctx)) : model(ctx), S.ms, S.opt); S.grace = Math.max(4, Math.round(2500 / S.ms)); S.spr = null; S.was = {};   // no bolt can hurt her in the first 2.5 s on a floor (arrival, or Continue out on a terrace)
     S.tick = K.clock(ctx, 0, S.M.period, S.ms); K.quiet(ctx.scene);
     S.ok = true; return true;
@@ -283,6 +288,7 @@
     }
   }
   function paint(ctx) {
+    if (ctx.state.mode === 'patch') return ppaint(ctx);
     if (!LOOKS) return paintOld(ctx);
     var S = ctx.state, M = S.M; if (!S.spr) build(ctx);
     if (!S.spr || S.spr.look !== 2) return paintOld(ctx);
@@ -315,6 +321,228 @@
       var q = left / M.strike; b2.setAlpha(Math.min(1, q + 0.2) * (0.82 + 0.18 * Math.sin(t * 31 + i)));
       f2.setAlpha(Math.min(1, q * 1.1)).setScale(0.7 + 0.7 * (1 - q)); }
   }
+  // ---- the patch storm (owner, 10 Dec 2026: "Most of the screen needs to be covered and only some small patches should be
+  // open for the player to avoid getting hit. The player needs to be forced to walk between safe patches.") ---------------
+  // Every turn the whole stone floor glows and is then struck, all but a few small safe patches (1-2 cells each) and the
+  // landings beside the stairs and the way in (one cell round each, and the cell she arrives on). The patches are chosen when the glow starts, from
+  // the cell she stands on: every one is within the cells she can walk at a child's pace before the bolts, the first is
+  // the one nearest the stairs (so patch after patch leads up), and her own cell is never one of them (she must move).
+  // Standing on a patch through its strike is always safe. A turn: calm (nothing glows), glow (the warning), strike.
+  // localStorage 'qok-storm-patches' = '0' plays the plan's strike groups (everything above this block) instead.
+  var REACT = { young: 700, mid: 500, high: 350, plan: 350 };              // reaction to a new glow, ms, by grade tier (kid-timing tiers)
+  var KID_PX_S = 221;                                                      // 0.85 x her 260 px/s full-stick walk: a child steers, not a ruler line
+  var GOAL = { stairsNext: 1, stairsDown: 1, boss: 1 }, ARRIVE = { mouth: 1, stairsPrev: 1, stairsUp: 1 };
+  function patchOn() { try { return window.localStorage.getItem('qok-storm-patches') !== '0'; } catch (e) { return true; } }
+  // timing: glow = the tier's warning (at least the plan's glow, and long enough for two cells); reach = whole cells she
+  // walks in (glow - reaction) at KID_PX_S starting anywhere in her cell and ending 10 px inside the patch cell.
+  function ptiming(M0, ms) {
+    var tier = KT.tier() || 'plan', glow = tier === 'plan' ? M0.glow : KT.warnTicks(M0.glow, ms), react = REACT[tier];
+    glow = Math.max(glow, Math.ceil((react + (2 * T + 10) / KID_PX_S * 1000) / ms));
+    var reach = Math.min(4, Math.floor(((glow * ms - react) * KID_PX_S / 1000 - 10) / T));
+    var calm = tier === 'plan' ? 1 : Math.max(1, Math.round(KT.calmTicks(ms) / 3)), strike = M0.strike;
+    return { tier: tier, glow: glow, strike: strike, calm: calm, turn: calm + glow + strike, period: (calm + glow + strike) * 16, reach: reach, react: react, ms: ms };
+  }
+  function pmodel(ctx) {
+    var W = ctx.plan.width, H = ctx.plan.height, N = W * H, walk = new Uint8Array(N), haven = new Uint8Array(N), dist = new Int32Array(N), x, y, i;
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) { var ch = ctx.terrain(x, y); walk[y * W + x] = (ch === 'z' || ch === '.') ? 1 : 0; }
+    var as = ctx.plan.assets || [], goals = [], rad = new Int32Array(N); for (i = 0; i < N; i++) { dist[i] = -1; rad[i] = -1; }
+    for (i = 0; i < as.length; i++) { var a = as[i]; if (a.x < 0 || a.y < 0 || a.x >= W || a.y >= H) continue; walk[a.y * W + a.x] = 0;
+      if (GOAL[a.kind]) goals.push([a.x, a.y]); }
+    function bfs(src, out, max) { var q = [], h, k;
+      for (k = 0; k < src.length; k++) { out[src[k][1] * W + src[k][0]] = 0; q.push(src[k]); }
+      for (h = 0; h < q.length; h++) { var c = q[h], d = out[c[1] * W + c[0]]; if (max !== undefined && d >= max) continue;
+        for (k = 0; k < 4; k++) { var nx = c[0] + DX4[k], ny = c[1] + DY4[k], j = ny * W + nx; if (nx < 0 || ny < 0 || nx >= W || ny >= H || !walk[j] || out[j] >= 0) continue; out[j] = d + 1; q.push([nx, ny]); } } }
+    var arr = [], adist = new Int32Array(N); for (i = 0; i < N; i++) adist[i] = -1;
+    for (i = 0; i < as.length; i++) if (ARRIVE[as[i].kind]) arr.push([as[i].x, as[i].y]);
+    bfs(arr, adist, 2);
+    for (i = 0; i < as.length; i++) { var w0 = as[i];                         // her soles below stairs or a way out put her middle in it (it fires): no place to stand
+      if ((GOAL[w0.kind] || ARRIVE[w0.kind]) && w0.kind !== 'boss' && w0.y + 1 < H) walk[(w0.y + 1) * W + w0.x] = 0; }
+    bfs(goals, dist);
+    for (i = 0; i < as.length; i++) { var b = as[i], r = (GOAL[b.kind] || ARRIVE[b.kind]) ? 1 : 0; if (!r) continue;
+      for (var j = 0; j < N; j++) rad[j] = -1; bfs([[b.x, b.y]], rad, r); for (j = 0; j < N; j++) if (rad[j] > 0) haven[j] = 1; }
+    var struckable = 0; for (i = 0; i < N; i++) if (walk[i] && !haven[i]) struckable++;
+    return { W: W, H: H, walk: walk, haven: haven, dist: dist, adist: adist, goals: goals, cells: struckable };
+  }
+  var DX4 = [1, -1, 0, 0], DY4 = [0, 0, 1, -1];
+  function phash(a, b, c) { var n = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return n - Math.floor(n); }
+  // choose(P, Tm, cx, cy, seq) -> { safe: [[x, y]...], fwd: [[x, y]...] (the patch nearest the stairs, its first cell the
+  // nearest of all to them), from: [cx, cy], reach: { 'x,y': walk distance from her cell } }
+  function choose(P, Tm, cx, cy, seq) {
+    var W = P.W, H = P.H, R = Tm.reach, dc = {}, q = [[cx, cy]], h, k, cand = [];
+    dc[cx + ',' + cy] = 0;
+    for (h = 0; h < q.length; h++) { var c = q[h], d = dc[c[0] + ',' + c[1]]; if (d >= R) continue;
+      for (k = 0; k < 4; k++) { var nx = c[0] + DX4[k], ny = c[1] + DY4[k], key = nx + ',' + ny; if (nx < 0 || ny < 0 || nx >= W || ny >= H || !P.walk[ny * W + nx] || dc[key] !== undefined) continue;
+        dc[key] = d + 1; q.push([nx, ny]); cand.push([nx, ny, d + 1]); } }
+    var gd = function (c) { var v = P.dist[c[1] * W + c[0]]; return v < 0 ? 1e6 : v; };
+    var isH = function (c) { return P.haven[c[1] * W + c[0]] === 1; };
+    var taken = {}, safe = [], fwd = [];
+    var near = function (c) { for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++) if (taken[(c[0] + dx) + ',' + (c[1] + dy)]) return true; return false; };
+    var partner = function (c, pref) {                                     // a second cell for a patch: a neighbour she can also reach in time
+      var best = null, bs = 1e9;
+      for (var j = 0; j < 4; j++) { var n = [c[0] + DX4[j], c[1] + DY4[j]], kk = n[0] + ',' + n[1];
+        if (dc[kk] === undefined || dc[kk] < 1 || isH(n) || taken[kk]) continue;
+        var s = (pref ? gd(n) * 4 : 0) + phash(n[0], n[1], seq + 7) * 3; if (s < bs) { bs = s; best = n; } }
+      return best; };
+    var add = function (cells, out) { for (var j = 0; j < cells.length; j++) { taken[cells[j][0] + ',' + cells[j][1]] = 1; safe.push([cells[j][0], cells[j][1]]); if (out) out.push([cells[j][0], cells[j][1]]); } };
+    // 1. the patch toward the stairs: the reachable cell nearest them (a landing counts: then it is the landing itself)
+    var f = null, fs = 1e9;
+    for (k = 0; k < cand.length; k++) { var s0 = gd(cand[k]) + phash(cand[k][0], cand[k][1], seq) * 0.9; if (s0 < fs) { fs = s0; f = cand[k]; } }
+    if (f && gd(f) < gd([cx, cy])) {
+      if (isH(f)) fwd.push([f[0], f[1]]);
+      else { var two = [f], p2; taken[f[0] + ',' + f[1]] = 1; p2 = phash(f[0], f[1], seq + 3) < 0.75 ? partner(f, false) : null; if (p2) two.push(p2); delete taken[f[0] + ',' + f[1]]; add(two, fwd); } }
+    // 2. two more patches elsewhere in her reach (a side way, a way back): she chooses, and every patch is fair
+    var rest = cand.filter(function (c) { return c[2] >= 2 && !isH(c); });
+    if (rest.length < 4) rest = cand.filter(function (c) { return !isH(c); });
+    rest.sort(function (a, b) { return phash(a[0], a[1], seq + 11) - phash(b[0], b[1], seq + 11); });
+    for (k = 0; k < rest.length && safe.length < 6 && (safe.length - fwd.length) < 4; k++) { var c2 = rest[k]; if (near(c2)) continue;
+      var pair = [c2]; taken[c2[0] + ',' + c2[1]] = 1; var p3 = phash(c2[0], c2[1], seq + 5) < 0.6 ? partner(c2, false) : null; delete taken[c2[0] + ',' + c2[1]];
+      if (p3 && near(p3)) p3 = null; if (p3) pair.push(p3); add(pair, null); }
+    if (!fwd.length && safe.length) fwd.push(safe[0]);
+    return { safe: safe, fwd: fwd, from: [cx, cy], reach: dc, seq: seq };
+  }
+  function pphase(Tm, tick) { var a = tick % Tm.period; if (a < 0) a += Tm.period; var idx = Math.floor(a / Tm.turn), u = a - idx * Tm.turn; return { idx: idx, u: u, calm: u < Tm.calm, glow: u >= Tm.calm && u < Tm.calm + Tm.glow, strike: u >= Tm.calm + Tm.glow }; }
+  // is cell (x, y) struck during this turn's strike? (the stone of the floor, not a landing, not one of this turn's patches)
+  function struckCell(P, pick, x, y) {
+    if (x < 0 || y < 0 || x >= P.W || y >= P.H) return false; var i = y * P.W + x;
+    if (!P.walk[i] || P.haven[i]) return false;
+    if (pick) for (var k = 0; k < pick.safe.length; k++) if (pick.safe[k][0] === x && pick.safe[k][1] === y) return false;
+    return true;
+  }
+  function pready(ctx) {
+    var S = ctx.state, K = S.K;
+    S.mode = 'patch'; S.M = model(ctx); S.P = pmodel(ctx); S.Tm = ptiming(S.M, S.ms); S.seq = 0; S.pick = null; S.turnIdx = -1;
+    S.arrival = true;                                                       // the cell she stands on when the floor first plays is looked at in ptick
+    S.tick = K.clock(ctx, 0, S.Tm.period, S.ms);
+    var ph = pphase(S.Tm, S.tick); if (!ph.calm) S.turnIdx = ph.idx;       // a turn already under way when she comes in (arrival, Continue) neither glows nor strikes
+  }
+  function pdraw(ctx) {                                                    // the floor's light: one picture of every stone that can be struck
+    var S = ctx.state, P = S.P, sc = ctx.scene, K = S.K, cells = [], x, y, dg = ctx.depth.ground;
+    for (y = 0; y < P.H; y++) for (x = 0; x < P.W; x++) if (P.walk[y * P.W + x] && !P.haven[y * P.W + x]) cells.push([x, y]);
+    var m = softMask(cells, 1.3), key = 'd2s_storm_' + ctx.key, t;
+    S.spr = { look: 3, lit: litBlend(sc), m: m, key: key, bolts: [], flash: [] };
+    if (!m) return;
+    try { t = sc.textures.exists(key) ? sc.textures.get(key) : sc.textures.createCanvas(key, m.w, m.h); } catch (e) { t = null; }
+    S.spr.tex = t;
+    var sx = T / RES;
+    S.spr.wash = ctx.own(sc.add.image(m.x, m.y, key).setOrigin(0, 0).setScale(sx).setDepth(dg + 0.2).setAlpha(0).setTint(0x2f6fe0));
+    S.spr.glow = ctx.own(sc.add.image(m.x, m.y, key).setOrigin(0, 0).setScale(sx).setDepth(dg + 0.25).setAlpha(0).setTint(S.spr.lit === 1 ? 0x8fc4ff : 0xa8d8ff));
+    S.spr.hit = ctx.own(sc.add.image(m.x, m.y, key).setOrigin(0, 0).setScale(sx).setDepth(dg + 0.3).setAlpha(0).setTint(0xe2f0ff));
+    try { S.spr.glow.setBlendMode(S.spr.lit); S.spr.hit.setBlendMode(1); } catch (e) {}
+    for (var i = 0; i < 12; i++) {
+      var f = ctx.own(sc.add.image(0, 0, flashTex(sc, K)).setDepth(dg + 0.35).setVisible(false)); try { f.setBlendMode(1); } catch (e) {}
+      S.spr.flash.push(f); S.spr.bolts.push(ctx.own(sc.add.image(0, 0, boltTex2(sc, K, i & 1)).setOrigin(0.5, 1).setDepth(11).setVisible(false)));
+    }
+    S.spr.sky = ctx.own(sc.add.rectangle(-200, -200, 6000, 6000, 0xdfe9ff, 1).setOrigin(0, 0).setScrollFactor(0).setDepth(11.5).setAlpha(0));   // the screen's flash
+    try { S.spr.sky.setBlendMode(1); } catch (e) {}
+    S.spr.base = null; S.spr.drawn = -1;
+  }
+  // write this turn's picture: every struckable stone, the patches cut out (their edge fades a quarter cell INTO the patch,
+  // so a patch never looks larger than it is)
+  function ppaintTex(ctx) {
+    var S = ctx.state, sp = S.spr, m = sp.m, t = sp.tex; if (!m || !t) return;
+    try {
+      if (!sp.base || (sp.base.clip === false && ctx.art())) {
+        var clip = artClip(ctx, m), base = new Float32Array(m.a.length), i;
+        for (i = 0; i < m.a.length; i++) { var c = 1;
+          if (clip) { c = m.own[i] ? (clip[i] - 0.15) / 0.12 : (clip[i] - 0.34) / 0.16; c = c <= 0 ? 0 : c >= 1 ? 1 : c * c * (3 - 2 * c); }
+          base[i] = Math.min(1, m.a[i] * 1.12) * c; }
+        sp.base = { a: base, clip: !!clip }; sp.drawn = -1;
+      }
+      if (sp.drawn === S.seq) return;
+      var out = new Float32Array(sp.base.a), pick = S.pick, x0 = m.x / T, y0 = m.y / T, P = S.P, safeAt = {}, k, px, py;
+      if (pick) for (k = 0; k < pick.safe.length; k++) safeAt[pick.safe[k][0] + ',' + pick.safe[k][1]] = 1;
+      var cut = pick ? pick.safe.slice() : []; if (P.arrivedOn) { cut.push(P.arrivedOn); safeAt[P.arrivedOn[0] + ',' + P.arrivedOn[1]] = 1; }
+      var open = function (cx, cy) { return safeAt[cx + ',' + cy] || !P.walk[cy * P.W + cx] || P.haven[cy * P.W + cx]; };
+      for (k = 0; k < cut.length; k++) { var cx = cut[k][0], cy = cut[k][1], ox = (cx - x0) * RES, oy = (cy - y0) * RES,
+          L = !open(cx - 1, cy), Rr = !open(cx + 1, cy), U = !open(cx, cy - 1), Dn = !open(cx, cy + 1), E = RES * 0.3;
+        for (py = 0; py < RES; py++) for (px = 0; px < RES; px++) { var dd = 99, fx = px + 0.5, fy = py + 0.5;
+          if (L) dd = Math.min(dd, fx); if (Rr) dd = Math.min(dd, RES - fx); if (U) dd = Math.min(dd, fy); if (Dn) dd = Math.min(dd, RES - fy);
+          var ix = ox + px, iy = oy + py; if (ix < 0 || iy < 0 || ix >= m.w || iy >= m.h) continue;
+          out[iy * m.w + ix] *= dd >= E ? 0 : 1 - dd / E; } }
+      var cxx = t.getContext(), im = cxx.createImageData(m.w, m.h), d = im.data;
+      if (!d || typeof d.length !== 'number') { sp.drawn = S.seq; return; }   // no real canvas (the node harness)
+      for (k = 0; k < out.length; k++) { d[k * 4] = 255; d[k * 4 + 1] = 255; d[k * 4 + 2] = 255; d[k * 4 + 3] = Math.round(255 * out[k]); }
+      cxx.putImageData(im, 0, 0); t.refresh(); try { t.setFilter(0); } catch (e) {}
+      sp.drawn = S.seq;
+    } catch (e) { sp.drawn = S.seq; }
+  }
+  // the bolts of one strike: struck stones on screen, spread out (two cells apart at least), a couple near her, the rest
+  // anywhere over the struck stone; clear of the HUD boxes; as tall as the stone above allows
+  function plandings(ctx, max) {
+    var S = ctx.state, P = S.P, sc = ctx.scene, h = ctx.hero(), hx = h ? h.x : 0, hy = h ? h.footY : 0, v, hud = hudBoxes(sc), cand = [], out = [], i, j, x, y;
+    try { v = sc.cameras.main.worldView; } catch (e) { v = null; }
+    if (!v || !(v.width > 0)) return out;
+    var x0 = Math.max(0, Math.floor(v.x / T)), x1 = Math.min(P.W - 1, Math.floor(v.right / T)), y0 = Math.max(0, Math.floor(v.y / T)), y1 = Math.min(P.H - 1, Math.floor(v.bottom / T));
+    for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) { if (!struckCell(P, S.pick, x, y)) continue;
+      var px = x * T + 24, py = y * T + 30, n = 0; while (n < 3 && stone(ctx, x, y - 1 - n)) n++;
+      var ht = Math.min(150, 30 + n * T); if (px < v.x + 20 || px > v.right - 20 || py > v.bottom - 6 || py < v.y + 50) continue; ht = Math.min(ht, py - v.y - 4);
+      var hit = false; for (j = 0; j < hud.length && !hit; j++) hit = px + 20 > hud[j][0] && px - 20 < hud[j][2] && py > hud[j][1] && py - ht < hud[j][3];
+      if (hit) continue;
+      var dh = Math.abs(px - hx) + Math.abs(py - hy);
+      cand.push([(dh < 3 * T ? 0 : 1) + (n ? 0 : 0.5) + phash(x, y, S.seq + 19), px, py, ht, [x, y]]); }
+    cand.sort(function (p, q) { return p[0] - q[0]; });
+    for (i = 0; i < cand.length && out.length < max; i++) { var far = true;
+      for (j = 0; j < out.length && far; j++) far = Math.max(Math.abs(out[j][3][0] - cand[i][4][0]), Math.abs(out[j][3][1] - cand[i][4][1])) >= 2;
+      if (far) out.push([cand[i][1], cand[i][2], cand[i][3], cand[i][4]]); }
+    return out;
+  }
+  function ppaint(ctx) {
+    var S = ctx.state, Tm = S.Tm; if (!S.spr) pdraw(ctx);
+    var sp = S.spr; if (!sp || !sp.m) return;
+    ppaintTex(ctx);
+    var ph = pphase(Tm, S.tick), live = !!S.pick && S.pick.idx === ph.idx, u = ph.u - Tm.calm, i, st = ph.strike && live, su = ph.u - Tm.calm - Tm.glow;
+    if (!live) ph = { calm: true, glow: false, strike: false, u: 0, idx: ph.idx };
+    var ga = ph.glow ? u / Tm.glow : 0; if (ga > 0 || ph.glow) ga = 0.2 + 0.8 * ga;
+    var pulse = ph.glow ? ga * (0.30 + 0.10 * Math.sin(S.tick * (3 + 5 * ga))) + 0.05 : 0, a = Math.max(0, Math.min(0.5, pulse));
+    // the patches must read at a glance from the glow's first moment: the struck stone is lit well above the old groups' glow
+    sp.glow.setAlpha(st ? 0.75 : a > 0 ? Math.min(1, (sp.lit === 1 ? 0.12 : 0.3) + a * (sp.lit === 1 ? 1.1 : 1.3)) : 0);
+    sp.wash.setAlpha(st ? 0.6 : a > 0 ? 0.22 + a * 0.75 : 0);
+    sp.hit.setAlpha(st ? (su < 1 ? 0.06 + 0.2 * (1 - su) : 0.06) : 0);
+    sp.sky.setAlpha(st && su < 1.4 ? 0.26 * (1 - su / 1.4) : 0);
+    if (st && !S.was.p) {                                                   // a new strike: bolts all over the struck stone on screen
+      var L = plandings(ctx, sp.bolts.length);
+      for (i = 0; i < sp.bolts.length; i++) { var bo = sp.bolts[i], fl = sp.flash[i], p = L[i];
+        if (!p) { bo.setVisible(false); fl.setVisible(false); continue; }
+        var lag = i < 3 ? 0 : (i % 3) * 0.35;                                // the bolts land in a quick ripple, not all in one frame
+        bo.setPosition(p[0], p[1]).setDisplaySize(72 * Math.max(0.62, p[2] / 150), p[2]).setVisible(false).setAlpha(1).setFlipX(!!((i + S.seq) & 2)); bo.__at = S.tick + lag; bo.__until = S.tick + Tm.strike + lag * 0.5;
+        fl.setPosition(p[0], p[1] - 2).setVisible(false).setAlpha(1).setScale(0.7); }
+      S.strikes = (S.strikes || 0) + 1; S.lastBolts = L.map(function (q) { return [q[0], q[1], q[2]]; });
+    }
+    S.was.p = st;
+    for (i = 0; i < sp.bolts.length; i++) { var b2 = sp.bolts[i], f2 = sp.flash[i]; if (b2.__until === undefined) continue;
+      var since = S.tick - b2.__at, left = b2.__until - S.tick, span = b2.__until - b2.__at;
+      if (!st || since < 0 || left <= 0.05) { b2.setVisible(false); f2.setVisible(false); if (!st || left <= 0.05) b2.__until = undefined; continue; }
+      var qq = left / span; b2.setVisible(true).setAlpha(Math.min(1, qq + 0.2) * (0.82 + 0.18 * Math.sin(S.tick * 31 + i)));
+      f2.setVisible(true).setAlpha(Math.min(1, qq * 1.1)).setScale(0.7 + 0.7 * (1 - qq)); }
+  }
+  function ptick(ctx, dt) {
+    var S = ctx.state, K = S.K, Tm = S.Tm, t0 = S.tick;
+    K.quiet(ctx.scene);
+    S.tick = K.clock(ctx, dt, Tm.period, S.ms);
+    if (S.grace > 0) S.grace -= mod(S.tick - t0, Tm.period);
+    var ph = pphase(Tm, S.tick);
+    if (S.arrival && S.grace <= 0) S.arrival = false;
+    if (S.arrival && K.onField(ctx)) {                                       // the cell she arrives on, beside the stairs or the way in, is a landing too
+      var s1 = K.soles(ctx), P = S.P, at = s1 ? s1.cy * P.W + s1.cx : -1;    // (followed through the arrival grace: the engine may set her down a step later)
+      if (at >= 0 && at < P.walk.length && P.walk[at] && !P.haven[at] && P.adist[at] >= 0 && P.adist[at] <= 2) {
+        if (P.arrivedOn) { P.haven[P.arrivedOn[1] * P.W + P.arrivedOn[0]] = 0; P.cells++; }
+        P.haven[at] = 1; P.cells--; P.arrivedOn = [s1.cx, s1.cy]; if (S.spr) S.spr.drawn = -1; } }
+    if (!ph.calm && S.turnIdx !== ph.idx) {                               // the glow starts: this turn's patches, from where she is now
+      var s0 = K.soles(ctx); S.turnIdx = ph.idx; S.seq++;
+      S.pick = s0 ? choose(S.P, Tm, s0.cx, s0.cy, S.seq + (ctx.floor || 0) * 1000) : null;
+      if (S.pick) { S.pick.tick = S.tick; S.pick.idx = ph.idx; }
+    }
+    paint(ctx);
+    K.trail(ctx);
+    if (!ph.strike || !S.pick || S.pick.idx !== ph.idx || S.grace > 0 || !K.onField(ctx)) return;
+    var s = K.soles(ctx); if (!s) return;
+    if (struckCell(S.P, S.pick, s.cx, s.cy)) {
+      S.grace = Tm.strike + 1.5; S.struck = (S.struck || 0) + 1;
+      knock(ctx);
+      try { ctx.scene.cameras.main.shake(140, 0.008); } catch (e) {}
+      K.hazard(ctx, 'd2.storm.struck', 0.1, [200, 225, 255]);
+    }
+  }
   function knock(ctx) {                                                       // one tile back along her own path, never onto stone that is being struck
     var S = ctx.state, K = S.K, s = K.soles(ctx); if (!s) return false;
     var p = K.trailBack(ctx, T);
@@ -326,10 +554,13 @@
   }
 
   D.register('storm-terrace', {
-    logic: { model: model, kidScale: kidScale, thin: thin, spireOpt: spireOpt, groupAt: groupAt, striking: striking, glowing: glowing },
+    logic: { model: model, kidScale: kidScale, thin: thin, spireOpt: spireOpt, groupAt: groupAt, striking: striking, glowing: glowing,
+      patchOn: patchOn, ptiming: ptiming, pmodel: pmodel, choose: choose, pphase: pphase, struckCell: struckCell, REACT: REACT, KID_PX_S: KID_PX_S },
     load: function (ctx) { ready(ctx); },
     unload: function (ctx) {                                                   // the groups' soft pictures are named for this floor: they go with it (a return draws them again)
-      var S = ctx.state, sp = S && S.spr, tm = ctx.scene && ctx.scene.textures, g, i; if (!sp || sp.look !== 2) return;
+      var S = ctx.state, sp = S && S.spr, tm = ctx.scene && ctx.scene.textures, g, i;
+      if (sp && sp.look === 3) { try { if (sp.key && tm && tm.exists(sp.key)) tm.remove(sp.key); } catch (e) {} S.spr = null; return; }
+      if (!sp || sp.look !== 2) return;
       for (g = 0; g < sp.glow.length; g++) { var k = sp.glow[g] && sp.glow[g].texture && sp.glow[g].texture.key, three = [sp.wash[g], sp.glow[g], sp.hit[g]];
         for (i = 0; i < 3; i++) { try { if (three[i]) three[i].destroy(); } catch (e) {} }
         try { if (k && k.indexOf('d2s_stone_') === 0 && tm && tm.exists(k)) tm.remove(k); } catch (e) {} }
@@ -337,6 +568,7 @@
     },
     tick: function (ctx, dt) {
       if (!ready(ctx)) return;
+      if (ctx.state.mode === 'patch') return ptick(ctx, dt);
       var S = ctx.state, K = S.K, M = S.M, t0 = S.tick;
       K.quiet(ctx.scene);
       S.tick = K.clock(ctx, dt, M.period, S.ms);

@@ -34,7 +34,7 @@
   // fog off almost the whole screen (full). f2 and f3 get an extra torch a few steps from the stairs
   // (EXTRA, stamped from that floor's own painted torch) so no floor starts with a long walk in the dark.
   var MISTY={ dark:8, first:18, mid:34, full:110, ease:0.6 };
-  var EXTRA={ 'mistyGrotto-f2':[39,8], 'mistyGrotto-f3':[8,5] };
+  var EXTRA={ 'mistyGrotto-f2':[43,5], 'mistyGrotto-f3':[8,5] };
   var STR={ en:'You picked up a torch! Your light grows.',
             ja:'たいまつを ひろった！ あかりが ひろがった。',
             jaKanji:'たいまつを 拾った！ 明かりが 広がった。' };
@@ -209,7 +209,7 @@
       var fl=0.8+0.2*Math.sin(t*11+j*2.3)*Math.sin(t*7+j), gl=0.5+0.5*Math.sin(t*2.4+j);
       o.glow.setVisible(true).setScale(26/32*fl).setAlpha(0.32+0.12*gl);
       o.spark.setVisible(true).setScale(7/32*fl).setAlpha(0.75);
-      lights.push({ x:o.cx+4, y:o.cy-4, r:7, a:0.8 });    // only the flame peeks through the fog (r 26 lit a whole room: Chris 7 Dec "darkness way too wide")
+      lights.push({ x:o.cx+2, y:o.cy-2, r:13, a:0.9 });   // Chris 10 Dec: torches stay visible in the dark (r 13); was r 7: only the flame peeks through the fog (r 26 lit a whole room: Chris 7 Dec "darkness way too wide")
     }
     return lights;
   }

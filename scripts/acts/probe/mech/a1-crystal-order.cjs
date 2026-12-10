@@ -14,6 +14,7 @@ const MAP = 'crystalCave', UP = { 1: [76, 32], 2: [49, 60], 3: [26, 25], 4: [44,
 const results = []; let pass = 0, fail = 0;
 const rec = (name, ok, info) => { results.push({ name, ok: !!ok, info }); ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok || info === undefined ? '' : '  ' + JSON.stringify(info).slice(0, 400)}`); };
 const OFF = process.env.PROBE_EXPECT_OFF === '1';
+const HOLD = +process.env.CLIP_HOLD || 0;   // clip recording only: let the tablet popup stay up a moment before it is closed
 const SHOTS = process.env.PROBE_SHOTS || L.OUT;
 
 const PILOT = () => {
@@ -61,6 +62,17 @@ const PILOT = () => {
     return { ok: true, verb }; };
   const st = () => A() && A().state();
   window.__C = { go, use, press, dismiss, idle, st, hook, msgs: () => msgs, clear: () => { msgs = []; }, pass, hp: () => window.__GAME_STATE__.player.state.hp,
+    // 10 Dec: the plaque is a small floor plate; reading it opens a big tablet popup; one crystal design for every colour
+    tablet: () => { const e = document.getElementById('a1cTablet'); if (!e) return null; const r = e.querySelector('.t').getBoundingClientRect();
+      return { kinds: [...e.querySelectorAll('.c')].map(c => c.dataset.kind), w: Math.round(r.width), h: Math.round(r.height), vw: innerWidth, text: e.__text || '',
+        bases: [...e.querySelectorAll('.c img')].map(i => i.dataset.base), srcs: new Set([...e.querySelectorAll('.c img')].map(i => i.src.slice(0, 40))).size }; },
+    tapTablet: async () => { const e = document.getElementById('a1cTablet'); if (!e) return false; await wait(300); e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); await wait(100); return !document.getElementById('a1cTablet'); },
+    looks: () => { const w = W(), L = w.children.list, keys = k => [...new Set(L.filter(o => o.texture && o.__ly === k).map(o => o.texture.key))].sort();
+      const pq = L.find(o => o.texture && /^a1c_plaque_/.test(o.texture.key)), st = A().state();
+      return { glass: keys('glass'), stone: keys('stone'), shine: keys('shine'), nGlass: L.filter(o => o.__ly === 'glass').length, tints: [...new Set(L.filter(o => o.__ly === 'glass').map(o => o.tintTopLeft))].length,
+        oldArt: L.filter(o => o.texture && /^a1c_(dim|lit|gem)\d/.test(o.texture.key)).length,
+        plaque: pq ? { w: Math.round(pq.displayWidth), h: Math.round(pq.displayHeight), x: pq.x, y: pq.y } : null, walk: st.plaque ? !!w.canMove(st.plaque[0], st.plaque[1]) : null,
+        panelImgs: [...document.querySelectorAll('#a1cOrder .g img')].map(i => i.dataset.base + (/gem\d/.test(i.src) ? ':gem' : '')) }; },
     panel: () => { const e = document.getElementById('a1cOrder'); return e ? { kinds: [...e.querySelectorAll('.g')].map(g => g.dataset.kind), done: e.querySelectorAll('.g.done').length, top: e.getBoundingClientRect().top, left: e.getBoundingClientRect().left } : null; } };
   hook();
 };
@@ -126,22 +138,44 @@ async function solve(page, f) {
         const adj = c => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => seen.has(key(c[0] + dx, c[1] + dy)));
         return { crystals: s.crystals.every(c => adj([c.x, c.y])), plaque: adj(s.plaque) }; }, st);
       rec('f1: every crystal and the plaque can be reached without passing the wall', reachC.crystals && reachC.plaque, reachC);
+      // 10 Dec ("way too in the way and way too large"): a small plate flush in the floor, one cell, that blocks nothing
+      const lk = await ev(page, () => window.__C.looks());
+      rec('f1: the plaque is small (one cell, at most 48x48 px) and lies on its own cell', lk.plaque && lk.plaque.w <= 48 && lk.plaque.h <= 48 && Math.abs(lk.plaque.x - (st.plaque[0] * 48 + 24)) <= 4 && Math.abs(lk.plaque.y - (st.plaque[1] * 48 + 24)) <= 6, lk.plaque);
+      const thru = await ev(page, s => { const w = window.__PHASER_GAME__.scene.getScene('WorldMapScene'), C = window.__C, key = (x, y) => x + ',' + y;
+        // her side, walked: the plaque cell is floor she can stand on, and with it treated as a wall nothing else becomes reachable that was not
+        const fl = (skip) => { const seen = new Set([key(w.heroTileX, w.heroTileY)]), q = [[w.heroTileX, w.heroTileY]];
+          while (q.length) { const [x, y] = q.shift(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = key(x + dx, y + dy); if (seen.has(k) || (skip && k === key(...s.plaque)) || !C.pass(x + dx, y + dy)) continue; seen.add(k); q.push([x + dx, y + dy]); } } return seen; };
+        const a = fl(false), b = fl(true); return { onIt: a.has(key(...s.plaque)), canMove: !!w.canMove(s.plaque[0], s.plaque[1]), cells: a.size, without: b.size }; }, st);
+      rec('f1: the plaque blocks no route (its cell is walkable floor)', thru.onIt && thru.canMove && thru.cells === thru.without + 1, thru);
+      const one = l => l.glass.join() === 'a1c_xglass_dim,a1c_xglass_lit' && l.stone.join() === 'a1c_xstone_dim,a1c_xstone_lit' && l.shine.join() === 'a1c_xshine_dim,a1c_xshine_lit';
+      rec('f1: the crystals share one design: every crystal on the floor uses the same textures (one dim, one lit; only the glass tint differs), none of the four old crystal/gem pictures',
+        one(lk) && lk.nGlass === st.crystals.length * 2 && lk.tints === st.crystals.length && lk.oldArt === 0, lk);
       const p0 = await ev(page, () => window.__C.panel());
       rec('f1 grade 1: no order panel before the plaque is read', p0 === null, p0);
       // read the plaque
       await ev(page, () => window.__C.clear());
       const r = await ev(page, s => window.__C.use(s.plaque[0], s.plaque[1]), st);
-      const msg = (await ev(page, () => window.__C.msgs())).slice(-1)[0] || '';
       const names = { blue: 'Blue', red: 'Red', green: 'Green', gold: 'Yellow' }, want = st.order.map(o => names[o]).join(' → ');
-      await page.waitForTimeout(300); await shot(page, 'f1-plaque-read');
-      rec(`f1: the plaque shows the order (${st.order.join(', ')})`, r.ok && r.verb === 'Read' && msg.includes(want), { r, msg, want });
+      await page.waitForTimeout(400); await shot(page, 'f1-plaque-read');
+      const tb = await ev(page, () => window.__C.tablet());
+      rec(`f1: reading the plaque opens a large tablet popup with the order (${st.order.join(', ')})`, r.ok && r.verb === 'Read' && tb && tb.kinds.join() === st.order.join() && tb.text.includes(want) && tb.w >= Math.min(300, tb.vw * 0.8), { r, tb, want });
+      rec('f1: the popup shows the same crystal design in each colour', tb && tb.bases.length === st.order.length && tb.bases.every(b => b === 'crystal') && tb.srcs >= 1, tb);
       const plq = await ev(page, () => { const w = window.__PHASER_GAME__.scene.getScene('WorldMapScene'); return w.children.list.filter(o => o.texture && /^a1c_plaque_/.test(o.texture.key)).map(o => o.texture.key); });
       const kidx = { blue: 0, red: 1, green: 2, gold: 3 };
       rec('f1: the plaque sprite carries the gems in that order', plq.length === 1 && plq[0] === 'a1c_plaque_' + st.order.map(o => kidx[o]).join(''), { plq });
+      if (HOLD) await page.waitForTimeout(HOLD);
+      const closedTap = await ev(page, () => window.__C.tapTablet());
+      rec('f1: a tap closes the tablet popup', closedTap === true && (await ev(page, () => window.__C.tablet())) === null, closedTap);
+      const r2 = await ev(page, s => window.__C.use(s.plaque[0], s.plaque[1]), st); const tb2 = await ev(page, () => window.__C.tablet());
+      const stepK = await ev(page, () => { const w = window.__PHASER_GAME__.scene.getScene('WorldMapScene'), C = window.__C; return ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].find(k => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k]; return C.pass(w.heroTileX + d[0], w.heroTileY + d[1]); }); });
+      await page.waitForTimeout(300); const stepped = await ev(page, k => window.__C.press(k), stepK); await page.waitForTimeout(200);
+      rec('f1: the popup opens again from the plaque, and one step closes it', r2.ok && r2.verb === 'Read' && !!tb2 && stepped && (await ev(page, () => window.__C.tablet())) === null, { r2, tb2: !!tb2, stepK, stepped });
       await ev(page, () => window.__C.dismiss()); await page.waitForTimeout(300);
       const p1 = await ev(page, () => window.__C.panel());
       await shot(page, 'f1-order-panel-grade1');
       rec('f1 grade 1: the order panel appears at the top left after reading, in the plaque order', p1 && p1.left < 20 && p1.top < 400 && p1.kinds.join() === st.order.join(), p1);
+      const lk2 = await ev(page, () => window.__C.looks());
+      rec('f1 grade 1: the panel shows the same crystal design in each colour (no gem shapes)', lk2.panelImgs.length === st.order.length && lk2.panelImgs.every(b => b === 'crystal'), lk2.panelImgs);
       // wrong order: the second crystal of the order first
       const hp0 = await ev(page, () => window.__C.hp());
       const wrongC = st.crystals[st.seq[1]];
@@ -192,7 +226,9 @@ async function solve(page, f) {
         if (!st || !st.built) continue;
         const nr = await ev(page, s => window.__C.go([s.goal], { maxSteps: 1, into: true }), st);
         rec(`f${f}: the wall blocks the way to the ${f === 5 ? 'boss' : 'stairs'}`, nr.why === 'no path', nr);
-        await ev(page, s => window.__C.use(s.plaque[0], s.plaque[1]), st); await ev(page, () => window.__C.dismiss());
+        const lkf = await ev(page, () => window.__C.looks());
+        rec(`f${f}: the plaque is a small walkable plate (<= 48 px) and the crystals share one design`, lkf.plaque && lkf.plaque.w <= 48 && lkf.plaque.h <= 48 && lkf.walk === true && lkf.glass.join() === 'a1c_xglass_dim,a1c_xglass_lit' && lkf.stone.length === 2 && lkf.tints === want && lkf.oldArt === 0 && lkf.nGlass === want * 2, lkf);
+        await ev(page, s => window.__C.use(s.plaque[0], s.plaque[1]), st); if (HOLD && f === 4) { await page.waitForTimeout(HOLD); await shot(page, 'f4-tablet'); } await ev(page, () => window.__C.dismiss());
         if (f === 2) {   // lit, then wrong: everything resets
           const a = st.crystals[st.seq[0]], b = st.crystals[st.seq[2]];
           await ev(page, c => window.__C.use(c.x, c.y), a); await ev(page, () => window.__C.dismiss());

@@ -2,10 +2,12 @@
 
    WIRES (mechanic.wires[]: a straight run of cells, wall to wall). A wire is a hair-thin line
    between two small pegs, close to invisible; every GLINT_EVERY ms a glint runs along it, and it
-   shows a little more once she is close. Only at one of its ENDS (Chris 2026-12-07) the
-   prompt reads "Cut trip wire": cut = gone for good (flag wire<id>.cut). Walking through a live
-   wire trips it: a hit (WIRE_HIT of max HP, never the last point), the wire is spent (flag
-   wire<id>.spent) and bandits jump her (one ambush battle).
+   shows a little more once she is close. Only with her soles right at one of its END pegs (Chris
+   2026-12-07, tightened 2026-12-10: within END_ALONG of the peg along the wire and END_SIDE across
+   it, about half a tile each way) the prompt reads "Cut trip wire": cut = gone for good (flag
+   wire<id>.cut). Walking through a live wire trips it (Chris 2026-12-10: damage, not a fight): a
+   hit (WIRE_HIT of max HP, never the last point), a short hurt reaction (HURT_MS: she flashes red
+   and cannot move), and the wire is spent (flag wire<id>.spent). No ambush battle.
    SPIKES (mechanic.spikePatches[]: 2x2 cells). A patch is a shade off the floor with rows of
    small holes. Stepping on it: a small hit (never the last hit point) and she is thrown back two
    tiles the way she came; from then on the spikes stay up and visible (flag spike<i>.sprung) and
@@ -13,8 +15,7 @@
 (function boot(){
   'use strict';
   var K=window.__QOK_D2KIT_A__; if(!K){ setTimeout(boot,40); return; }
-  var TILE=K.TILE, CUT_REACH=2*TILE, END_ALONG=1.0*TILE, END_SIDE=1.8*TILE, WIRE_HIT=0.10, GLINT_EVERY=3200, GLINT_MS=520, BAND=7, THROW=2*TILE, THROW_MS=260, SPIKE_HIT=0.06;
-  var AMBUSH=['banditArcher','bruiser','knifeSneak','bandit'];
+  var TILE=K.TILE, CUT_REACH=2*TILE, PEG_IN=5, END_ALONG=28, END_SIDE=28, WIRE_HIT=0.12, HURT_MS=450, GLINT_EVERY=3200, GLINT_MS=520, BAND=7, THROW=2*TILE, THROW_MS=260, SPIKE_HIT=0.06;
   // Painted pictures (review2, Chris 2026-12-07): the wire-end peg and the sprung spikes, shipped at 2x in r2-art/ and
   // shown at the drawn size. The drawn pictures below stand in until a PNG has loaded (and for the hidden patch, which
   // stays drawn). localStorage 'qok-r2-sprites' = '0': the drawn pictures only.
@@ -53,6 +54,10 @@
   function wireOff(G,px,py){ return (G.vert?px:py)-G.line; }               // signed px across the wire
   function wireAlong(G,px,py){ var a=G.vert?py:px; return a>=G.a0 && a<G.a1; }
   function wireDist(G,px,py){ var a=G.vert?py:px, d=Math.abs(wireOff(G,px,py)), e=a<G.a0?G.a0-a:(a>G.a1?a-G.a1:0); return Math.sqrt(d*d+e*e); }
+  function pegAt(G,j){ return j?G.a1-PEG_IN:G.a0+PEG_IN; }              // the end peg's spot along the wire (where its cord starts)
+  function pegZone(G,j,px,py){                              // her soles right at end j's peg? -> {along,off} px, else null
+    var al=Math.abs((G.vert?py:px)-pegAt(G,j)), off=Math.abs(wireOff(G,px,py));
+    return (al<=END_ALONG && off<=END_SIDE) ? {along:al, off:off} : null; }
   function patchRect(cells){ var x0=1e9,y0=1e9,x1=-1,y1=-1;
     for(var i=0;i<cells.length;i++){ x0=Math.min(x0,cells[i][0]); y0=Math.min(y0,cells[i][1]); x1=Math.max(x1,cells[i][0]); y1=Math.max(y1,cells[i][1]); }
     return {x0:x0*TILE, y0:y0*TILE, x1:(x1+1)*TILE, y1:(y1+1)*TILE}; }
@@ -63,7 +68,7 @@
       st.wires=[]; st.patches=[]; st.t=0; st.pending=null; st.push=null; st.prev=null; st.grace=350;
       st.gfx=ctx.own(sc.add.graphics().setDepth(2.6));
       for(i=0;i<ws.length;i++){ var G=wireGeom(ws[i]); G.live=!(K.get(ctx,'wire'+G.id+'.cut')||K.get(ctx,'wire'+G.id+'.spent')); G.show=0;
-        var ex=G.vert?[G.line,G.a0+5,G.line,G.a1-5]:[G.a0+5,G.line,G.a1-5,G.line];
+        var ex=G.vert?[G.line,G.a0+PEG_IN,G.line,G.a1-PEG_IN]:[G.a0+PEG_IN,G.line,G.a1-PEG_IN,G.line];
         G.p=ex; G.pegs=[K.img(ctx,texPeg(sc),ex[0],ex[1]-5,2.7), K.img(ctx,texPeg(sc),ex[2],ex[3]-5,2.7)];
         pegLook(sc,G.pegs[0],ex[0],ex[1],false); pegLook(sc,G.pegs[1],ex[2],ex[3],true);
         st.wires.push(G); }
@@ -102,11 +107,11 @@
         if(k>=1){ K.placeSoles(ctx,P.tx,P.ty,P.dir); st.push=null; st.grace=200; st.prev={x:P.tx,y:P.ty};
           if(!K.get(ctx,'spikes.told')){ K.set(ctx,'spikes.told',true); ctx.say(K.S('bandit.spikes')); } }
         return; }
-      if(st.pending){ st.pending.t-=dt;                      // tripped: the line is read, then the ambush
-        if(st.pending.t>0 || sc.showingMessage || sc.isMoving) return;
-        st.pending.tries=(st.pending.tries||0)+1;
-        if(ctx.battle(st.pending.mon,function(){ st.grace=600; }) || st.pending.tries>90){ st.pending=null; st.battles=(st.battles||0)+1; }
-        return; }
+      if(st.pending){ st.pending.t-=dt;                      // tripped: a short hurt reaction (red flash, she stands still), no fight
+        var hs=sc.hero; try{ if(hs&&hs.setTint){ if(st.pending.t>0 && ((st.pending.t/90)|0)%2===0) hs.setTint(0xff6a6a); else hs.clearTint(); } }catch(e1){}
+        if(st.pending.t>0) return;
+        try{ if(hs&&hs.clearTint) hs.clearTint(); }catch(e3){}
+        st.pending=null; st.grace=250; st.prev={x:so.x,y:so.y}; return; }
       var prev=st.prev||{x:so.x,y:so.y}; st.prev={x:so.x,y:so.y};
       if(st.grace>0){ st.grace-=dt; return; }
       if(ctx.busy()) return;
@@ -114,8 +119,8 @@
         var o1=wireOff(G,so.x,so.y), o0=wireOff(G,prev.x,prev.y);
         var hit=(wireAlong(G,so.x,so.y) && Math.abs(o1)<=BAND) || (o0*o1<0 && Math.abs(o0)<TILE && wireAlong(G,(so.x+prev.x)/2,(so.y+prev.y)/2));
         if(!hit) continue;
-        G.live=false; K.set(ctx,'wire'+G.id+'.spent',true); K.hurt(ctx,WIRE_HIT); st.wireHits=(st.wireHits||0)+1; K.sfx('hit'); try{ sc.cameras.main.shake(180,0.008); }catch(e2){}
-        st.pending={mon:AMBUSH[G.id%AMBUSH.length], t:300}; ctx.say(K.S('bandit.tripped')); return; }
+        G.live=false; K.set(ctx,'wire'+G.id+'.spent',true); st.wireDmg=(st.wireDmg||0)+K.hurt(ctx,WIRE_HIT); st.wireHits=(st.wireHits||0)+1; K.sfx('hit'); try{ sc.cameras.main.shake(180,0.008); }catch(e2){}
+        st.pending={t:HURT_MS}; ctx.say(K.S('bandit.tripped')); return; }
       for(i=0;i<st.patches.length;i++){ var r=st.patches[i]; if(!inRect(r,so.x,so.y,-3)) continue;
         var dx=so.x-prev.x, dy=so.y-prev.y;
         if(Math.abs(dx)+Math.abs(dy)<0.5){ var f=[[0,1],[-1,0],[1,0],[0,-1]][so.dir||0]; dx=f[0]; dy=f[1]; }
@@ -137,18 +142,16 @@
     input:function(ctx){ if(ctx.state.pending||ctx.state.push) return null; },
     step:function(ctx){ if(ctx.state.pending||ctx.state.push) return false; },
     interact:function(ctx,px,py,best){
-      // Only at a wire's END (Chris 2026-12-07): her soles within END_ALONG of an end along the wire (its end cell's
-      // band) and within END_SIDE across it, on either side. Anywhere along the middle there is no button.
+      // Only right at a wire's END peg (Chris 2026-12-07; 2026-12-10 "much closer to the edges"): her soles within
+      // END_ALONG of the peg along the wire and within END_SIDE across it (either side). One step further: no button.
       var st=ctx.state, G=null, bd=1e9, end=0, i, j, d; if(!st.wires||st.pending||st.push) return null;
       for(i=0;i<st.wires.length;i++){ var W=st.wires[i]; if(!W.live) continue;
-        var al=W.vert?py:px, off=Math.abs(wireOff(W,px,py)); if(off>END_SIDE) continue;
-        for(j=0;j<2;j++){ var into=j?W.a1-al:al-W.a0; if(into<-TILE*0.5 || into>END_ALONG) continue;
-          d=Math.sqrt(off*off+Math.max(0,into)*Math.max(0,into)); if(d<bd){ bd=d; G=W; end=j; } } }
+        for(j=0;j<2;j++){ var z=pegZone(W,j,px,py); if(!z) continue; d=Math.sqrt(z.along*z.along+z.off*z.off); if(d<bd){ bd=d; G=W; end=j; } } }
       if(!G || (best && bd>TILE)) return null;               // an engine object within arm's reach comes first unless the wire end is right there
       var c=end?G.cells[G.cells.length-1]:G.cells[0];
       return K.pill(px,py,{x:c[0],y:c[1]},K.S('verb.cut'),function(){
         if(!G.live) return; G.live=false; K.set(ctx,'wire'+G.id+'.cut',true); K.sfx('confirm'); ctx.say(K.S('bandit.cut')); });
     },
-    _debug:{ wireGeom:wireGeom, patchRect:patchRect, CUT_REACH:CUT_REACH, END_ALONG:END_ALONG, END_SIDE:END_SIDE, WIRE_HIT:WIRE_HIT, AMBUSH:AMBUSH }
+    _debug:{ wireGeom:wireGeom, patchRect:patchRect, pegZone:pegZone, pegAt:pegAt, CUT_REACH:CUT_REACH, END_ALONG:END_ALONG, END_SIDE:END_SIDE, BAND:BAND, WIRE_HIT:WIRE_HIT, HURT_MS:HURT_MS }
   }); });
 })();

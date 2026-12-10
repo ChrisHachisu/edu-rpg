@@ -132,7 +132,7 @@ async function woods(page) {
 
 // Chris 10 Dec: light is per floor (every floor starts pitch black), small first step, the floor's last torch lights most of it.
 const rf = (n, tot) => n <= 0 ? 8 : (n >= tot ? 110 : (tot <= 2 ? 18 : 18 + (34 - 18) * (n - 1) / (tot - 2)));
-const EXTRA = { 'mistyGrotto-f2': [39, 8], 'mistyGrotto-f3': [8, 5] };
+const EXTRA = { 'mistyGrotto-f2': [43, 5], 'mistyGrotto-f3': [8, 5] };
 async function misty(page) {
   const on = FORCE_OFF ? { 'qok-a1mech-misty': '0' } : {};
   for (const f of [1, 2, 3]) {

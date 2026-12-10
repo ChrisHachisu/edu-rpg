@@ -50,7 +50,7 @@
       wrong:'The crystals went dark. Let\'s try again! Touch them in the order on the plaque by the crystal wall.',
       solved:'All the crystals shine! The crystal wall melts away.',
       wall:'A wall of crystal blocks the way. The plaque beside it shows the order.',
-      hum:'The crystal glows softly.' },
+      hum:'The crystal glows softly.', close:'Tap to close' },
     ja:{ touch:'さわる', read:'よむ', look:'しらべる', title:'じゅんばん',
       blue:'あお', red:'あか', green:'みどり', gold:'きいろ',
       readMsg:'せきばんに クリスタルの じゅんばんが ある。\n{list}\nこの じゅんばんで クリスタルに さわろう。',
@@ -58,7 +58,7 @@
       wrong:'クリスタルの ひかりが きえた。もういちど！ かべの よこの せきばんの じゅんばんで さわろう。',
       solved:'すべての クリスタルが かがやいた！ クリスタルの かべが とけて きえた。',
       wall:'クリスタルの かべが みちを ふさいでいる。よこの せきばんに じゅんばんが かいてある。',
-      hum:'クリスタルが しずかに ひかっている。' },
+      hum:'クリスタルが しずかに ひかっている。', close:'タップで とじる' },
     jaKanji:{ touch:'触る', read:'読む', look:'調べる', title:'順番',
       blue:'青', red:'赤', green:'緑', gold:'黄色',
       readMsg:'石板に クリスタルの 順番が ある。\n{list}\nこの 順番で クリスタルに 触ろう。',
@@ -66,7 +66,7 @@
       wrong:'クリスタルの 光が 消えた。もう一度！ 壁の 横の 石板の 順番で 触ろう。',
       solved:'すべての クリスタルが 輝いた！ クリスタルの 壁が 溶けて 消えた。',
       wall:'クリスタルの 壁が 道を ふさいでいる。横の 石板に 順番が 書いてある。',
-      hum:'クリスタルが 静かに 光っている。' }
+      hum:'クリスタルが 静かに 光っている。', close:'タップで 閉じる' }
   };
   function Q(){ return window.__QOK; }
   function gs(){ try{ return Q().state(); }catch(e){ return window.__GAME_STATE__||null; } }
@@ -84,6 +84,36 @@
   NAMES.forEach(function(n){ var im=new Image(); im.onload=function(){ im.__ok=true; }; im.src=ART+n+'.png'; IMG[n]=im; });
   function artReady(){ for(var i=0;i<NAMES.length;i++) if(!IMG[NAMES[i]].__ok) return false; return true; }
   function texOf(scene,n){ var key='a1c_'+n; if(!scene.textures.exists(key)){ try{ scene.textures.addImage(key,IMG[n]); }catch(e){} } return key; }
+  // ONE crystal design for every colour (Chris 10 Dec: "the crystals in the sequence can all be the same design"):
+  // the painted blue crystal (dim0 / lit0) recoloured. Its bright glass (value > ~0.5) takes the colour, its dark
+  // stone pedestal keeps the paint. On the floor: three shared layers (stone as painted, the glass in grey that is
+  // tinted per colour, a white shine), so every crystal uses the same textures; in the popup, the order HUD and the
+  // floor plaque: the same recolour baked into a small canvas per colour.
+  var RC={};
+  function rcBase(st){ var key='b'+st; if(RC[key]) return RC[key];
+    var im=IMG[st+'0'], W=im.width, H=im.height, c=document.createElement('canvas'); c.width=W; c.height=H;
+    var g=c.getContext('2d'); g.drawImage(im,0,0); var d=g.getImageData(0,0,W,H).data, n=W*H, w=new Float32Array(n), L=new Float32Array(n), vals=[], i;
+    for(i=0;i<n;i++){ var r=d[i*4], gg=d[i*4+1], b=d[i*4+2], a=d[i*4+3], V=Math.max(r,gg,b)/255;
+      w[i]=Math.max(0,Math.min(1,(V-0.42)/0.16)); L[i]=(0.3*r+0.59*gg+0.11*b)/255; if(a>40&&w[i]>0.5) vals.push(L[i]); }
+    vals.sort(function(p,q){ return p-q; }); var m=vals.length?vals[Math.floor(vals.length*0.98)]:1;
+    for(i=0;i<n;i++) L[i]=Math.max(0,Math.min(1.15,L[i]/m));
+    return (RC[key]={W:W,H:H,d:d,w:w,L:L});
+  }
+  function rcCanvas(st,layer,k){                                 // layer: 'full' (needs k) | 'stone' | 'glass' | 'shine'
+    var key=st+layer+(layer==='full'?k:''); if(RC[key]) return RC[key];
+    var B=rcBase(st), c=document.createElement('canvas'); c.width=B.W; c.height=B.H;
+    var g=c.getContext('2d'), out=g.createImageData(B.W,B.H), o=out.data, d=B.d, col=GLOW[k||0];
+    for(var i=0;i<B.W*B.H;i++){ var w=B.w[i], Ln=B.L[i], a=d[i*4+3], p=i*4, ch;
+      if(layer==='full'){ var hi=Math.max(0,Ln-0.85)*255*0.8;
+        for(ch=0;ch<3;ch++) o[p+ch]=Math.max(0,Math.min(255,d[p+ch]*(1-w)+w*(Ln*col[ch]+hi))); o[p+3]=a; }
+      else if(layer==='stone'){ o[p]=d[p]; o[p+1]=d[p+1]; o[p+2]=d[p+2]; o[p+3]=a*(1-w); }
+      else if(layer==='glass'){ var gv=Math.min(1,Ln)*255; o[p]=o[p+1]=o[p+2]=gv; o[p+3]=w>0.01?a:0; }
+      else { o[p]=o[p+1]=o[p+2]=255; o[p+3]=a*w*Math.max(0,Math.min(1,(Ln-0.85)/0.3))*0.35; } }
+    g.putImageData(out,0,0); return (RC[key]=c);
+  }
+  function rcTex(scene,st,layer){ var key='a1c_x'+layer+'_'+st; if(!scene.textures.exists(key)){ try{ scene.textures.addCanvas(key,rcCanvas(st,layer)); }catch(e){} } return key; }
+  function rcURL(k){ var key='url'+k; return RC[key]||(RC[key]=rcCanvas('lit','full',k).toDataURL()); }
+  function tintOf(k){ var c=GLOW[k]; return (c[0]<<16)|(c[1]<<8)|c[2]; }
   function glowTex(scene,k){ var key='a1c_glow'+k; if(scene.textures.exists(key)) return key;
     var t=scene.textures.createCanvas(key,128,128), g=t.getContext(), c=GLOW[k], gr=g.createRadialGradient(64,64,2,64,64,64);
     gr.addColorStop(0,'rgba('+c+',0.85)'); gr.addColorStop(0.45,'rgba('+c+',0.32)'); gr.addColorStop(1,'rgba('+c+',0)');
@@ -91,17 +121,16 @@
   // The plaque: the blank stone sign with this floor's gems cut in, left to right, and 1..n order dots under them.
   function plaqueTex(scene,kinds){
     var key='a1c_plaque_'+kinds.join(''); if(scene.textures.exists(key)) return key;
-    var wide=kinds.length>3, base=IMG[wide?'plaque-blank-wide':'plaque-blank'], W=base.width, H=base.height;
+    // 10 Dec: only the stone frame (no post), so on the floor it reads as a plate set in the ground
+    var wide=kinds.length>3, base=IMG[wide?'plaque-blank-wide':'plaque-blank'], W=base.width, H=wide?101:97;
     var t=scene.textures.createCanvas(key,W,H), g=t.getContext(); g.drawImage(base,0,0);
     // the plain face of each blank (review2 art, 7 Dec): gems across x0..x1 centred at gy (size s), order dots at dy.
     // The wide blank sits low in its frame (its art is wider than the frame's aspect), so its face is lower.
     var F=wide?{x0:26,x1:W-26,gy:55,dy:79,s:31}:{x0:24,x1:W-24,gy:44,dy:69,s:34};
     var x0=F.x0, x1=F.x1, n=kinds.length, pitch=(x1-x0)/n, gy=F.gy, dy=F.dy;
-    for(var i=0;i<n;i++){ var cx=x0+pitch*(i+0.5), gem=IMG['gem'+kinds[i]], s=F.s;
-      g.save(); g.globalAlpha=0.45; g.fillStyle='#2a2c33'; g.beginPath(); g.ellipse(cx+1,gy,s/2+1,s/2+1,0,0,Math.PI*2); g.fill(); g.restore();
-      g.drawImage(gem,cx-s/2,gy-s/2,s,s);
-      for(var d=0;d<=i;d++){ var dx=cx+(d-i/2)*9; g.fillStyle='#3a3c44'; g.beginPath(); g.arc(dx,dy,3.4,0,Math.PI*2); g.fill();
-        g.fillStyle='#8d8e94'; g.beginPath(); g.arc(dx+0.6,dy+0.8,1.6,0,Math.PI*2); g.fill(); } }
+    // 10 Dec: the one crystal design in each colour (not four gem shapes), standing on the face, left to right
+    for(var i=0;i<n;i++){ var cx=x0+pitch*(i+0.5), cr=rcCanvas('lit','full',kinds[i]), ch=Math.min(dy+6-(gy-F.s/2)+8,pitch*1.25*157/125), cw=ch*125/157;
+      g.drawImage(cr,cx-cw/2,dy+8-ch,cw,ch); }
     t.refresh(); return key;
   }
 
@@ -181,7 +210,7 @@
   var pillEl=null, pillTarget=null, panelEl=null;
   function teardown(){
     if(L){ (L.objs||[]).forEach(function(o){ try{ o.destroy(); }catch(e){} }); }
-    L=null; pillHide(); panelDrop();
+    L=null; pillHide(); panelDrop(); tabletClose();
   }
   function solvedFlag(floor){ return !!flags()[fk(floor,'solved')]; }
   function apply(scene){
@@ -195,7 +224,7 @@
     lay.old23.forEach(function(c){ m[c[1]][c[0]]=0; }); lay.old18.forEach(function(c){ m[c[1]][c[0]]=0; });
     lay.bars.forEach(function(c){ m[c[1]][c[0]]=solved?0:23; });
     lay.crystals.forEach(function(c){ m[c.y][c.x]=23; });
-    if(lay.plaque) m[lay.plaque[1]][lay.plaque[0]]=23;
+    // the plaque is a plate in the floor now (10 Dec): its cell stays walkable, it blocks no route
     scene.crystalPillars=[]; scene.crystalSequence=[]; scene.crystalActivated=[]; scene.crystalSequenceColors=[];
     scene.mapData=m;
     L={ scene:scene, floor:floor, mapRef:m, lay:lay, solved:solved, n:0, lit:lay.crystals.map(function(){ return false; }),
@@ -217,10 +246,12 @@
     L.cv=lay.crystals.map(function(c,i){
       var cx=c.x*TILE+TILE/2, by=c.y*TILE+TILE+2;
       var glow=sc.add.image(cx,by-28,glowTex(sc,c.kind)).setDepth(3.4).setAlpha(0).setScale(1.25); try{ glow.setBlendMode('ADD'); }catch(e){}
-      var dim=sc.add.image(cx,by,texOf(sc,'dim'+c.kind)).setOrigin(0.5,1).setDisplaySize(60,75).setDepth(3.5);
-      var lit=sc.add.image(cx,by,texOf(sc,'lit'+c.kind)).setOrigin(0.5,1).setDisplaySize(60,75).setDepth(3.51).setAlpha(0);
-      dim.__by=c.y; lit.__by=c.y; L.objs.push(glow,dim,lit);
-      return {glow:glow,dim:dim,lit:lit,k:0};
+      // one design: the same three layers for every crystal, the glass tinted in its colour (dim under, lit over)
+      function layers(st,base){ return ['glass','stone','shine'].map(function(ly,j){ var im=sc.add.image(cx,by,rcTex(sc,st,ly)).setOrigin(0.5,1).setDisplaySize(60,75).setDepth(base+j*0.001);
+        if(ly==='glass') im.setTint(tintOf(c.kind)); im.__by=c.y; im.__ly=ly; im.__k=c.kind; L.objs.push(im); return im; }); }
+      L.objs.push(glow);
+      var dimL=layers('dim',3.5), litL=layers('lit',3.51); litL.forEach(function(o){ o.setAlpha(0); });
+      return {glow:glow,dim:dimL[0],lit:litL[0],dimL:dimL,litL:litL,k:0};
     });
     // the wall: one sprite per straight run of barrier cells
     L.bv=[];
@@ -233,8 +264,11 @@
         im.__by=Math.max(y0,y1); L.objs.push(gl,im); L.bv.push({im:im,gl:gl,w:w,h:h}); }); }
     // the plaque
     if(lay.plaque){ var px=lay.plaque[0]*TILE+TILE/2, pby=lay.plaque[1]*TILE+TILE+2, kinds=lay.seq.map(function(i){ return lay.crystals[i].kind; });
-      var key=plaqueTex(sc,kinds), wide=kinds.length>3, w2=wide?112:92;
-      var pq=sc.add.image(px,pby,key).setOrigin(0.5,1).setDisplaySize(w2,w2*134/(wide?201:161)).setDepth(3.5); pq.__by=lay.plaque[1]; L.objs.push(pq); L.pq=pq; }
+      // 10 Dec ("way too in the way and way too large"): a small plate set flush in the floor, one cell, walkable;
+      // reading it opens the big tablet popup
+      var key=plaqueTex(sc,kinds), wide=kinds.length>3, w2=wide?46:44;
+      var pq=sc.add.image(px,lay.plaque[1]*TILE+TILE/2+2,key).setOrigin(0.5,0.5).setDisplaySize(w2,w2*(wide?101:97)/(wide?201:161)).setDepth(3.3).setAlpha(0.92);
+      pq.__by=lay.plaque[1]; L.objs.push(pq); L.pq=pq; }
     paint();
   }
   function runsOf(cells){
@@ -288,8 +322,26 @@
     if(!L||L.none) return;
     var lay=L.lay, names=lay.seq.map(function(i){ return S(KINDS[lay.crystals[i].kind]); });
     flags()[fk(L.floor,'read')]=true; L.read=true;
-    L.scene.showMessage(S('readMsg',{list:names.join(' → ')}));
+    tabletOpen(lay.seq.map(function(i){ return lay.crystals[i].kind; }),S('readMsg',{list:names.join(' → ')}));
   }
+  // ---- the big tablet popup (10 Dec): the painted plaque, large, the order in big crystals over the screen;
+  //      a tap anywhere or any step closes it ------------------------------------------------------------
+  var tabEl=null, tabAt=null, tabT=0;
+  function tabletOpen(kinds,text){
+    tabletClose(); pillEnsure(); var sc=L.scene;
+    var el=document.createElement('div'); el.id='a1cTablet'; el.setAttribute('role','dialog');
+    var h='<div class="t" style="background-image:url('+ART+'plaque-blank-wide.png)"><div class="row">';
+    kinds.forEach(function(k,i){ h+='<div class="c" data-kind="'+KINDS[k]+'"><img data-base="crystal" alt="'+S(KINDS[k])+'" src="'+rcURL(k)+'"><b>'+(i+1)+'</b></div>'; if(i<kinds.length-1) h+='<i>›</i>'; });
+    h+='</div></div><p class="m"></p><p class="h"></p>';
+    el.innerHTML=h; var ln=text.split('\n'); el.querySelector('.m').textContent=ln.length>1?ln[1]:text; el.querySelector('.h').textContent=S('close');
+    el.__text=text;
+    var close=function(e){ if(Date.now()-tabT<250) return; if(e){ e.preventDefault(); e.stopPropagation(); } tabletClose(); };
+    el.addEventListener('pointerdown',close);
+    (document.getElementById('touch-controls')||document.body).appendChild(el);
+    tabEl=el; tabT=Date.now(); tabAt=[sc.heroTileX,sc.heroTileY]; sfx('confirm');
+  }
+  function tabletClose(){ if(tabEl){ try{ tabEl.parentNode.removeChild(tabEl); }catch(e){} } tabEl=null; tabAt=null; }
+  window.addEventListener('keydown',function(e){ if(tabEl&&Date.now()-tabT>250&&/^(Arrow\w+|[wasdzx ]|Enter|Escape)$/i.test(e.key||'')) tabletClose(); },true);
   // ---- the interact pill: the same look and place as dq-tiles' #a1mInteract -----------------------
   function pillEnsure(){
     if(pillEl) return pillEl;
@@ -305,6 +357,15 @@
       '#a1cOrder .g{position:relative;width:26px;height:26px;display:inline-block;}#a1cOrder .g img{width:26px;height:26px;opacity:.6;}'+
       '#a1cOrder .g.next img{opacity:1;filter:drop-shadow(0 0 5px rgba(255,255,255,.9));}#a1cOrder .g.done img{opacity:1;}'+
       '#a1cOrder .g.done:after{content:"";position:absolute;left:7px;top:17px;width:12px;height:6px;border-left:3px solid #8fe0ad;border-bottom:3px solid #8fe0ad;transform:rotate(-45deg);}'+
+      '#a1cTablet{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(6,8,16,.6);animation:a1cFade .28s ease-out;touch-action:manipulation;}'+
+      '#a1cTablet .t{position:relative;width:min(92vw,560px);aspect-ratio:201/134;background-size:100% 100%;filter:drop-shadow(0 8px 18px rgba(0,0,0,.6));}'+
+      '#a1cTablet .row{position:absolute;left:12%;right:12%;top:13%;height:52%;display:flex;align-items:center;justify-content:center;gap:2%;}'+
+      '#a1cTablet .c{position:relative;height:100%;flex:0 1 auto;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;}'+
+      '#a1cTablet .c img{height:84%;max-width:100%;object-fit:contain;filter:drop-shadow(0 0 8px rgba(255,255,255,.35));}'+
+      '#a1cTablet .c b{position:absolute;bottom:-14%;left:50%;transform:translateX(-50%);width:1.6em;height:1.6em;line-height:1.6em;border-radius:50%;background:rgba(20,22,30,.85);color:#f0e6c8;font-size:clamp(13px,3.6vw,20px);text-align:center;}'+
+      '#a1cTablet i{color:#3a3c44;font-style:normal;font-weight:700;font-size:clamp(18px,6vw,34px);}'+
+      '#a1cTablet .m{margin:18px 16px 4px;color:#f0e6c8;font-size:17px;font-weight:600;text-align:center;text-shadow:0 1px 3px #000;}'+
+      '#a1cTablet .h{margin:4px;color:#cfd4ea;font-size:13px;opacity:.8;}@keyframes a1cFade{0%{opacity:0;transform:scale(.96)}100%{opacity:1;transform:scale(1)}}'+
       '#a1cOrder .a{opacity:.5;font-size:12px;}@keyframes a1cPop{0%{transform:scale(.8);opacity:0}70%{transform:scale(1.08);opacity:1}100%{transform:scale(1)}}';
     document.head.appendChild(st);
     var el=document.createElement('div'); el.id='a1cInteract'; el.setAttribute('role','button');
@@ -318,14 +379,15 @@
     var hx=sc.heroTileX, hy=sc.heroTileY, lay=L.lay, d=[[0,1],[-1,0],[1,0],[0,-1]], f=d[sc.heroDir]||[0,0], best=null, bs=1e9;
     function consider(x,y,o){ var dx=x-hx, dy=y-hy; if(Math.abs(dx)+Math.abs(dy)!==1) return; var s=(dx===f[0]&&dy===f[1])?0:1; if(s<bs){ bs=s; best=o; } }
     lay.crystals.forEach(function(c,i){ consider(c.x,c.y,{verb:S('touch'),act:function(){ touch(i); },kind:'crystal',i:i}); });
-    if(lay.plaque) consider(lay.plaque[0],lay.plaque[1],{verb:S('read'),act:readPlaque,kind:'plaque'});
+    if(lay.plaque){ var pt={verb:S('read'),act:readPlaque,kind:'plaque'};                 // a floor plate: standing on it, or beside it
+      if(lay.plaque[0]===hx&&lay.plaque[1]===hy){ best=pt; bs=-1; } else consider(lay.plaque[0],lay.plaque[1],pt); }
     if(!L.solved) lay.bars.forEach(function(b){ consider(b[0],b[1],{verb:S('look'),act:function(){ sc.showMessage(S('wall')); },kind:'wall'}); });
     return best;
   }
   // ---- the order panel (grades K-2, after reading, until the wall is open) -------------------------
   function panelDrop(){ if(panelEl){ try{ panelEl.parentNode.removeChild(panelEl); }catch(e){} panelEl=null; } }
   function panelUpdate(){
-    var want=L&&!L.none&&L.read&&!L.solved&&grade()<=2&&onField(L.scene);
+    var want=L&&!L.none&&L.read&&!L.solved&&!tabEl&&grade()<=2&&onField(L.scene);
     if(!want){ panelDrop(); return; }
     pillEnsure();
     var lay=L.lay, sig=L.floor+':'+L.n+':'+loc();
@@ -337,11 +399,11 @@
     var h='<span>'+S('title').toUpperCase()+'</span>';
     lay.seq.forEach(function(ci,k){ var c=lay.crystals[ci], cls=k<L.n?'done':(k===L.n?'next':'');
       if(k) h+='<span class="a">›</span>';
-      h+='<span class="g '+cls+'" data-kind="'+KINDS[c.kind]+'"><img alt="'+S(KINDS[c.kind])+'" src="'+ART+'gem'+c.kind+'.png"></span>'; });
+      h+='<span class="g '+cls+'" data-kind="'+KINDS[c.kind]+'"><img data-base="crystal" alt="'+S(KINDS[c.kind])+'" src="'+rcURL(c.kind)+'"></span>'; });
     panelEl.innerHTML=h;
   }
   function onField(sc){ try{ var g=window.__PHASER_GAME__; return g.scene.isActive('WorldMapScene') && !g.scene.isPaused('WorldMapScene') && !g.scene.isActive('BattleScene'); }catch(e){ return true; } }
-  function halted(sc){ return !!(sc.showingMessage||sc.itemOverlayOpen||sc.healerOverlayOpen||sc.warpOverlayOpen||sc.midCrystalOverlayOpen||sc.questOverlayOpen); }
+  function halted(sc){ return !!(sc.showingMessage||sc.itemOverlayOpen||sc.healerOverlayOpen||sc.warpOverlayOpen||sc.midCrystalOverlayOpen||sc.questOverlayOpen||tabEl); }
   // ---- per frame ---------------------------------------------------------------------------------
   function tick(sc,dt){
     if(sc.currentMapId!==MAP){ if(L) teardown(); return; }
@@ -357,10 +419,11 @@
     // look: lit crystals fade in and pulse; objects sort over her when she stands north of them
     var hy2=sc.heroTileY, i;
     for(i=0;i<L.cv.length;i++){ var v=L.cv[i], want=v.on?1:0; v.k+=(want-v.k)*Math.min(1,dt/180); if(Math.abs(v.k-want)<0.02) v.k=want;
-      v.lit.setAlpha(v.k); v.glow.setAlpha(v.k*(0.55+0.15*Math.sin(L.clock/300+i)));
-      var dd=(hy2<v.dim.__by)?10.5:3.5; if(v.dim.depth!==dd){ v.dim.setDepth(dd); v.lit.setDepth(dd+0.01); } }
+      if(v.lit.alpha!==v.k) v.litL.forEach(function(o){ o.setAlpha(v.k); }); v.glow.setAlpha(v.k*(0.55+0.15*Math.sin(L.clock/300+i)));
+      var dd=(hy2<v.dim.__by)?10.5:3.5; if(v.dim.depth!==dd){ v.dimL.forEach(function(o,j){ o.setDepth(dd+j*0.001); }); v.litL.forEach(function(o,j){ o.setDepth(dd+0.01+j*0.001); }); } }
     (L.bv||[]).forEach(function(b){ var d=(hy2<b.im.__by)?10.5:3.5; if(b.im.depth!==d) b.im.setDepth(d); b.gl.setAlpha(0.22+0.08*Math.sin(L.clock/450)); });
-    if(L.pq){ var dq=(hy2<L.pq.__by)?10.5:3.5; if(L.pq.depth!==dq) L.pq.setDepth(dq); }
+    // the tablet popup closes on any step (and leaves with the field: a battle, a menu)
+    if(tabEl&&(!onField(sc)||sc.isMoving||!tabAt||sc.heroTileX!==tabAt[0]||sc.heroTileY!==tabAt[1])&&Date.now()-tabT>250) tabletClose();
     // the pill
     if(halted(sc)||!onField(sc)) pillHide();
     else { var t=nearTarget(sc); if(t) pillShow(t); else pillHide(); }
@@ -388,5 +451,5 @@
         crystals:L.lay.crystals.map(function(c){ return {x:c.x,y:c.y,kind:KINDS[c.kind]}; }), seq:L.lay.seq.slice(),
         order:L.lay.seq.map(function(i){ return KINDS[L.lay.crystals[i].kind]; }),
         plaque:L.lay.plaque, bars:L.lay.bars, up:L.lay.up, goal:L.lay.goal,
-        pill:pillTarget?{verb:pillTarget.verb,kind:pillTarget.kind,i:pillTarget.i}:null, panel:!!panelEl }; } };
+        pill:pillTarget?{verb:pillTarget.verb,kind:pillTarget.kind,i:pillTarget.i}:null, panel:!!panelEl, tablet:!!tabEl }; } };
 })();

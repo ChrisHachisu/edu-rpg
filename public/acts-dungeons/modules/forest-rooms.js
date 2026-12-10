@@ -7,14 +7,39 @@
    the room is deep forest: dark. No stairs and no lights: the bundle's five generated floors
    and its fog are not used.
 
+   Rooms of their own sizes (10 Dec 2026, owner: a small first room, every next one larger): when
+   params.rooms lists the rooms ({id, rect:[x0,y0,x1,y1]} in cells, wall to wall; neighbours share
+   their wall), those rectangles are the rooms and a room's id is its listed id. She changes room
+   when she crosses the middle of the shared wall. Without params.rooms: the grid above, as before.
+
    Nothing to persist: the room is where she stands. */
 (function boot(){
   'use strict';
   var K=window.__QOK_D2KIT_A__; if(!K){ setTimeout(boot,40); return; }
   var TILE=K.TILE, SLIDE=460;
-  function roomAt(st,px,py){ var cx=Math.floor(px/(st.rw*TILE)), cy=Math.floor(py/(st.rh*TILE));
+  function find(st,r){ for(var i=0;i<st.list.length;i++){ var q=st.list[i]; if(q.id[0]===r[0]&&q.id[1]===r[1]) return q; } return null; }
+  // a listed room's own part of the floor (px): out to the middle of a shared wall, to the map's edge on the rim
+  function core(st,q){ var x0=q.x0+(q.x0>0?0.5:0), y0=q.y0+(q.y0>0?0.5:0), x1=q.x1+1-(q.x1<st.W-1?0.5:0), y1=q.y1+1-(q.y1<st.H-1?0.5:0);
+    return {x:x0*TILE, y:y0*TILE, w:(x1-x0)*TILE, h:(y1-y0)*TILE}; }
+  function roomAt(st,px,py){
+    if(st.list){ var best=null, bd=1e9, i, q, c, d;
+      for(i=0;i<st.list.length;i++){ q=st.list[i]; c=core(st,q);
+        d=Math.max(c.x-px,0,px-c.x-c.w)+Math.max(c.y-py,0,py-c.y-c.h); if(d<bd){ bd=d; best=q; } }
+      return best.id.slice(); }
+    var cx=Math.floor(px/(st.rw*TILE)), cy=Math.floor(py/(st.rh*TILE));
     return [Math.max(0,Math.min(st.nx-1,cx)), Math.max(0,Math.min(st.ny-1,cy))]; }
-  function rect(st,r){ return {x:r[0]*st.rw*TILE, y:r[1]*st.rh*TILE, w:st.rw*TILE, h:st.rh*TILE}; }
+  function rect(st,r){ if(st.list){ var q=find(st,r); return {x:q.x0*TILE, y:q.y0*TILE, w:(q.x1-q.x0+1)*TILE, h:(q.y1-q.y0+1)*TILE}; }
+    return {x:r[0]*st.rw*TILE, y:r[1]*st.rh*TILE, w:st.rw*TILE, h:st.rh*TILE}; }
+  function own(st,r){ return st.list ? core(st,find(st,r)) : rect(st,r); }       // where the room changes hands
+  // the way from room a to room b when they are neighbours (they share a wall), else null
+  function step(st,a,b){
+    if(!st.list){ var dx=b[0]-a[0], dy=b[1]-a[1]; return Math.abs(dx)+Math.abs(dy)===1 ? [dx,dy] : null; }
+    var A=core(st,find(st,a)), B=core(st,find(st,b)), e=1, ov=function(p,q,r,s){ return Math.min(q,s)-Math.max(p,r)>e; };
+    if(Math.abs(A.x+A.w-B.x)<e && ov(A.y,A.y+A.h,B.y,B.y+B.h)) return [1,0];
+    if(Math.abs(B.x+B.w-A.x)<e && ov(A.y,A.y+A.h,B.y,B.y+B.h)) return [-1,0];
+    if(Math.abs(A.y+A.h-B.y)<e && ov(A.x,A.x+A.w,B.x,B.x+B.w)) return [0,1];
+    if(Math.abs(B.y+B.h-A.y)<e && ov(A.x,A.x+A.w,B.x,B.x+B.w)) return [0,-1];
+    return null; }
   // scroll target that frames a room: follow her inside it; a room smaller than the view is centred
   function frame(R,cam,hx,hy){
     var vw=cam.width/(cam.zoom||1), vh=cam.height/(cam.zoom||1), x, y;
@@ -35,6 +60,7 @@
     load:function(ctx){
       var st=ctx.state, P=ctx.mechanic.params||{}, rt=P.roomTiles||[20,15];
       st.rw=rt[0]; st.rh=rt[1]; st.W=ctx.plan.width; st.H=ctx.plan.height; st.nx=Math.max(1,Math.round(st.W/st.rw)); st.ny=Math.max(1,Math.round(st.H/st.rh));
+      st.list=Array.isArray(P.rooms)&&P.rooms.length ? P.rooms.map(function(r){ return {id:r.id.slice(), x0:r.rect[0], y0:r.rect[1], x1:r.rect[2], y1:r.rect[3]}; }) : null;
       st.room=null; st.slide=null; st.rooms=0;
       st.dark=ctx.own(ctx.scene.add.graphics().setDepth(40));
     },
@@ -47,10 +73,10 @@
       if(ctx.scene.__a1dEntryWaiting) return;
       var r=roomAt(st,s.x,s.y);
       if(r[0]===st.room[0]&&r[1]===st.room[1]) return;
-      var R=rect(st,r), inside=Math.min(s.x-R.x,R.x+R.w-s.x,s.y-R.y,R.y+R.h-s.y);
+      var R=own(st,r), inside=Math.min(s.x-R.x,R.x+R.w-s.x,s.y-R.y,R.y+R.h-s.y);
       if(inside<6) return;                                   // a few px in before the room changes hands: no flicker on the line
-      var dx=r[0]-st.room[0], dy=r[1]-st.room[1], big=(Math.abs(dx)+Math.abs(dy)!==1);
-      st.slide={from:st.room,t:big?SLIDE:0,dir:big?null:[dx,dy]}; st.room=r; st.rooms++;   // not a neighbour (a warp, a rescue): cut, do not slide
+      var dir=step(st,st.room,r);
+      st.slide={from:st.room,t:dir?0:SLIDE,dir:dir}; st.room=r; st.rooms++;   // not a neighbour (a warp, a rescue): cut, do not slide
     },
     input:function(ctx,stick){                               // through the gap on her own while the camera slides
       var sl=ctx.state.slide; if(sl&&sl.dir&&sl.t<SLIDE*0.75) return {x:sl.dir[0],y:sl.dir[1],m:1};
@@ -63,6 +89,6 @@
         return {x:fr.x+(to.x-fr.x)*e,y:fr.y+(to.y-fr.y)*e}; }
       return to;
     },
-    _debug:{ roomAt:roomAt, rect:rect, frame:frame }
+    _debug:{ roomAt:roomAt, rect:rect, frame:frame, own:own, step:step }
   }); });
 })();

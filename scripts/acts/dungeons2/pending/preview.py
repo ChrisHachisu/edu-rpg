@@ -15,8 +15,9 @@ def gen_notes(p):
     """room notes from the generator's own record (mazeGen), else from the checks' room table."""
     g = (p.get("mazeGen") or {}).get("rooms")
     if not g: return None
-    return {tuple(int(v) for v in k.split(",")): (f"{v['order']}  {v['deadEnds']} dead ends, complexity {v['complexity']}" if v["order"]
-            else f"side: {v['deadEnds']} dead ends, treasure") for k, v in g.items()}
+    sz = lambda v: f"{v['nodes']} nodes\n" if v.get("nodes") else ""
+    return {tuple(int(v) for v in k.split(",")): (f"{v['order']}: {sz(v)}{v['deadEnds']} dead ends\ncx {v['complexity']}" if v["order"]
+            else f"side: {sz(v)}{v['deadEnds']} dead ends\ntreasure") for k, v in g.items()}
 
 
 def draw_map(p, title, sub, notes):
@@ -43,17 +44,25 @@ def draw_map(p, title, sub, notes):
     ov = Image.new("RGBA", im.size, (0, 0, 0, 0)); od = ImageDraw.Draw(ov)
     for z in p["zones"]:
         r = tuple(int(v) for v in z["id"].split(","))
-        x0, y0 = z["rect"][0], z["rect"][1]
+        x0, y0, x1, y1 = z["rect"]
         txt = z["name"].replace(" (treasure)", "")
         note = notes.get(r, "")
-        tx, ty = ox + x0 * C + 4, oy + (y0 + 14) * C - 34
-        for i, line in enumerate([txt, note]):
+        tx, ty = ox + x0 * C + 4, oy + y0 * C + 4
+        for i, line in enumerate([txt] + note.split("\n")):
             if not line: continue
             f = F(14, i == 0) if i == 0 else F(13)
             w = d.textlength(line, font=f)
             od.rectangle([tx - 2, ty + i * 17 - 1, tx + w + 3, ty + i * 17 + 16], fill=(0, 0, 0, 120))
             od.text((tx, ty + i * 17), line, fill=(255, 255, 255, 255) if i == 0 else (255, 220, 120, 255), font=f)
     im = Image.alpha_composite(im.convert("RGBA"), ov).convert("RGB"); d = ImageDraw.Draw(im)
+    # one phone screen (390 x 782 px = 8.1 x 16.3 cells) over the first room on the way
+    lad = checks.maze(p)[1]
+    if lad:
+        G = checks.geom(p); x0, y0, x1, y1 = G["rooms"][lad[0]["room"]]["rect"]; vw, vh = checks.VIEW
+        cx, cy = (x0 + x1 + 1) / 2, (y0 + y1 + 1) / 2
+        bx0, by0, bx1, by1 = ox + (cx - vw / 2) * C, oy + (cy - vh / 2) * C, ox + (cx + vw / 2) * C, oy + (cy + vh / 2) * C
+        for k in range(0, int(bx1 - bx0), 12): d.line([(bx0 + k, by0), (min(bx1, bx0 + k + 6), by0)], fill=(60, 160, 255), width=3); d.line([(bx0 + k, by1), (min(bx1, bx0 + k + 6), by1)], fill=(60, 160, 255), width=3)
+        for k in range(0, int(by1 - by0), 12): d.line([(bx0, by0 + k), (bx0, min(by1, by0 + k + 6))], fill=(60, 160, 255), width=3); d.line([(bx1, by0 + k), (bx1, min(by1, by0 + k + 6))], fill=(60, 160, 255), width=3)
     # things
     for a in p["assets"]:
         cx, cy = ox + (a["x"] + .5) * C, oy + (a["y"] + .5) * C
@@ -97,6 +106,9 @@ d.rectangle([x, y + 2, x + 30, y + 22], outline=(255, 214, 60), width=3); d.text
 d.rectangle([x, y + 5, x + 14, y + 17], fill=(170, 100, 30)); d.text((x + 22, y + 3), "chest", fill=(0, 0, 0), font=F(15)); x += 90
 d.polygon([(x + 7, y + 2), (x + 15, y + 12), (x + 7, y + 22), (x - 1, y + 12)], fill=(80, 200, 255)); d.text((x + 22, y + 3), "save crystal", fill=(0, 0, 0), font=F(15)); x += 140
 d.rectangle([x, y + 2, x + 20, y + 22], fill=TREE); d.text((x + 28, y + 3), "trees (wall)", fill=(0, 0, 0), font=F(15)); x += 140
-d.text((30, y + 30), "Paths 3 cells, tree walls 2 cells, everywhere. Numbers 1-7 = order she meets the rooms on the main route; complexity = dead ends + wrong-way nodes + junctions on her way.", fill=(60, 60, 60), font=F(14))
+d.rectangle([x, y + 2, x + 30, y + 22], outline=(60, 160, 255), width=3); d.text((x + 38, y + 3), "one phone screen", fill=(0, 0, 0), font=F(15))
+Go, Gn = checks.geom(old), checks.geom(new)
+d.text((30, y + 30), f"Left: paths {Go['path']} cells, tree walls {Go['wall']} cells. Right: paths {Gn['path']} cells, tree walls {Gn['wall']} cell (2 at the map's rim). "
+       "Numbers 1-7 = order she meets the rooms on the main route; cx (complexity) = dead ends + wrong-way nodes + junctions on her way.", fill=(60, 60, 60), font=F(14))
 out.save(OUT)
 print("saved", OUT, out.size)

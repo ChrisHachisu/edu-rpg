@@ -21,9 +21,20 @@ const EXTRA = `(() => { const B = window.__B;
       const dv = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] }[d], ux = dv[0] * R.sx, uy = dv[1], r = lg.solidRect(R, R.blocks[k]);
       const pt = ux > 0 ? [r[0] - 10, (r[1] + r[3]) / 2] : ux < 0 ? [r[2] + 10, (r[1] + r[3]) / 2] : uy > 0 ? [(r[0] + r[2]) / 2, r[1] - 10] : [(r[0] + r[2]) / 2, r[3] + 10];
       const g = await B.go({ soles: pt, r: 10 }); const p0 = lg.pack(R), f0 = R.fill, t0 = performance.now();
+      // watch the block's picture every frame from the lean until it has stopped (and faded, if it went into the water)
+      const e = S.spr && S.spr.blk[id + '.' + k], samp = []; let watching = !!e;
+      const look = () => { if (!watching) return; samp.push({ t: performance.now(), x: e.x, y: e.y, w: e.displayWidth, h: e.displayHeight, sx: e.scaleX, sy: e.scaleY, a: e.alpha, v: e.visible,
+        uw: e.under ? e.under.displayWidth : null, uh: e.under ? e.under.displayHeight : null }); requestAnimationFrame(look); }; look();
       await B.push(ux, uy, 2500, () => lg.pack(R) !== p0 || R.fill !== f0); const held = Math.round(performance.now() - t0);
       const moved = lg.pack(R) !== p0 || R.fill !== f0;
-      return { ok: moved, g: g.why, held, from: p0, pack: lg.pack(R), fill: R.fill, at: B.here().map(Math.round), pt: pt.map(Math.round) }; },
+      const t1 = performance.now(); while (S.busy > 0 && performance.now() - t1 < 4000) await new Promise(r => setTimeout(r, 30)); await new Promise(r => setTimeout(r, 120)); watching = false;
+      // the slide: frames where the picture moved, from its first move to its last
+      const mv = samp.filter((q, i) => i && (q.x !== samp[i - 1].x || q.y !== samp[i - 1].y)), path = samp.length ? Math.hypot(samp[samp.length - 1].x - samp[0].x, samp[samp.length - 1].y - samp[0].y) : 0;
+      let slide = null;
+      if (mv.length > 2) { const a = samp[samp.indexOf(mv[0]) - 1], z = mv[mv.length - 1], T = z.t - a.t, at = f => { const tt = a.t + T * f; let q = samp[0]; for (const s2 of samp) if (s2.t <= tt) q = s2; return Math.hypot(q.x - a.x, q.y - a.y) / (path || 1); };
+        slide = { ms: Math.round(T), px: Math.round(path), first20: +at(0.2).toFixed(2), last20: +(1 - at(0.8)).toFixed(2) }; }
+      const sizes = [...new Set(samp.filter(q => q.v).map(q => [q.w, q.h, q.uw, q.uh].map(Math.round).join('x')))], scales = [...new Set(samp.filter(q => q.v).map(q => q.sx.toFixed(3) + ',' + q.sy.toFixed(3)))];
+      return { ok: moved, g: g.why, held, from: p0, pack: lg.pack(R), fill: R.fill, at: B.here().map(Math.round), pt: pt.map(Math.round), slide, sizes, scales, fadedOut: R.fill !== f0 ? samp.some(q => q.v && q.a > 0.05 && q.a < 0.95) && !samp[samp.length - 1].v : null }; },
     busy: () => B.mstate().busy > 0 };
 })()`;
 
@@ -52,6 +63,12 @@ const EXTRA = `(() => { const B = window.__B;
           await idle(); await page.waitForTimeout(250);
           const last = k === room.solution.length - 1 && p.fill >= room.waterCellsToFill;
           ok = R.rec(`f${f} room ${room.room}: leaning on the block ("${room.solution[k]}") slides it${p.fill ? ' into the water' : ''}`, p.ok && (await flag(`d2.${ID}.f${f}.${p.fill ? 'fill' : 'blk'}.${room.room}`)) !== undefined, p);
+          // Chris 2026-12-10: heavy and slow (from rest, easing to a stop, about half the old speed), one size all the way
+          if (ok && p.slide) { const cells = p.slide.px / 96, sunk = p.fadedOut !== null;
+            R.rec(`f${f} room ${room.room}: the block slides heavily: ${p.slide.ms} ms for ${cells.toFixed(1)} cell(s) (>= ~150 ms a cell), slow first and last fifth (${p.slide.first20} / ${p.slide.last20} of the way)`,
+              p.slide.ms >= Math.min(1000, 150 * cells + 120) && p.slide.first20 < 0.2 && p.slide.last20 < 0.2, p.slide);
+            R.rec(`f${f} room ${room.room}: the block keeps one size the whole time (${p.sizes.join(' ')}; scale ${p.scales.join(' ')})${sunk ? ' and fades (not shrinks) into the water' : ''}`,
+              p.sizes.length === 1 && /^96x93x96x93$/.test(p.sizes[0]) && p.scales.length === 1 && (!sunk || p.fadedOut === true), { sizes: p.sizes, scales: p.scales, fadedOut: p.fadedOut }); }
           if (await R.ev(() => window.__B.state().msg)) { await R.shot(`f${f}-${room.room}-bridge-frozen`); await R.dismiss(); }
           if (!ok) break;
           if (f === 1 && k === 0 && !belled && !last) { belled = true;            // the bell: the block forms again at its start

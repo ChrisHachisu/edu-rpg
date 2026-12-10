@@ -8,7 +8,10 @@
 
    The lit cells are computed exactly as the plan's solver did (same line-of-sight samples), so
    the route it proved unseen is unseen here, and the light on the floor is the trigger itself.
-   Persistent: `gone.<guard id>` (story flags) and the clock phase. */
+   Persistent: `gone.<guard id>` (story flags) and the clock phase.
+   Since 10 Dec 2026 (owner) the default is the VISION CONE (see "the vision cone" below): the light is each guard's
+   field of view from its eyes, cut by the walls, turning with it, drawn and tested as one polygon;
+   localStorage 'qok-guard-cones' = '0' brings back the lit cells described above. */
 (function () {
   'use strict';
   var D = window.__QOK_DNG2__; if (!D || !D.register) return;
@@ -70,6 +73,7 @@
     var S = ctx.state; if (S.ok) return true;
     var K = kit(); if (!K) return false;
     S.K = K; S.M = model(ctx); S.ms = K.tickMs(ctx.mechanic.params); S.grace = 600; S.spr = null; S.drawn = -1; S.busy = false;
+    if (conesOn()) cmodel(ctx, S.M);
     for (var i = 0; i < S.M.guards.length; i++) S.M.guards[i].gone = !!K.getFlag(ctx, 'gone.' + S.M.guards[i].id);
     S.monster = K.monsterFor(ctx, 'demon');
     S.tick = K.clock(ctx, 0, S.M.period, S.ms);
@@ -238,11 +242,124 @@
     try { sc.isMoving = true; ctx.say(K.text('d2.guard.seen')); sc.time.delayedCall(650, go); } catch (e) { go(); }
   }
 
+  // ---- the vision cone (owner, 10 Dec 2026: "The field should represent the enemies visual field.") ----------------------
+  // Each guard sees from its eyes (the middle of the guard, where it stands this frame) along the way it faces (turning
+  // smoothly when its beat turns): rays fanned over the cone's half angle out to the cone's range (the plan's range + half a
+  // cell), each stopped by the first wall or pillar cell it meets; and a small ring round it (contactRadius x 0.85 cells)
+  // that it feels even behind its back. The polygon through the ray ends is drawn on the floor and is the very polygon
+  // she is tested against (her soles inside it = seen): what is lit is exactly what catches her.
+  // localStorage 'qok-guard-cones' = '0' brings back the plan's lit cells (everything above).
+  function conesOn() { try { return window.localStorage.getItem('qok-guard-cones') !== '0'; } catch (e) { return true; } }
+  var RAY_DEG = 2, RING_DEG = 15;
+  function solidAt(ctx, cx, cy) { var c = ctx.terrain(cx, cy); return c === '#' || c === 'p' || c === undefined || c === ''; }
+  // the distance (px) from (ox, oy) along unit (ux, uy) to the first solid cell, at most `max` (grid walk, exact cell edges)
+  function rayLen(ctx, ox, oy, ux, uy, max) {
+    var cx = Math.floor(ox / T), cy = Math.floor(oy / T), sx = ux > 0 ? 1 : -1, sy = uy > 0 ? 1 : -1;
+    var tdx = ux !== 0 ? Math.abs(T / ux) : 1e9, tdy = uy !== 0 ? Math.abs(T / uy) : 1e9;
+    var tx = ux !== 0 ? ((ux > 0 ? (cx + 1) * T - ox : ox - cx * T) / Math.abs(ux)) : 1e9, ty = uy !== 0 ? ((uy > 0 ? (cy + 1) * T - oy : oy - cy * T) / Math.abs(uy)) : 1e9;
+    for (var n = 0; n < 64; n++) { var t;
+      if (tx < ty) { t = tx; tx += tdx; cx += sx; } else { t = ty; ty += tdy; cy += sy; }
+      if (t >= max) return max;
+      if (solidAt(ctx, cx, cy)) return t; }
+    return max;
+  }
+  // where a guard is and which way it looks at a fractional tick: [x px, y px, angle rad]
+  function pose(M, g, tick) {
+    var t0 = Math.floor(tick), fr = tick - t0, a = ((t0 % M.period) + M.period) % M.period, b = (a + 1) % M.period, p = g.seq[a], q = g.seq[b];
+    var x = (p[0] + (q[0] - p[0]) * fr + 0.5) * T, y = (p[1] + (q[1] - p[1]) * fr + 0.5) * T, a0 = Math.atan2(p[3], p[2]), a1 = Math.atan2(q[3], q[2]), d = a1 - a0;
+    while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+    if (Math.abs(Math.abs(d) - Math.PI) < 1e-6) d = Math.PI;                   // an about-turn always turns the same way (clockwise on screen)
+    var e = fr * fr * (3 - 2 * fr);
+    return [x, y, a0 + d * e];
+  }
+  // the polygon a guard sees at a fractional tick: [[x, y], ...] (px), the eye first
+  function visionPoly(ctx, M, g, tick) {
+    var o = pose(M, g, tick), ox = o[0], oy = o[1], R = M.Rpx, half = M.half, ring = M.ring, pts = [], k, n = Math.max(2, Math.ceil(2 * half / (RAY_DEG * Math.PI / 180)));
+    for (k = 0; k <= n; k++) { var ang = o[2] - half + 2 * half * k / n, ux = Math.cos(ang), uy = Math.sin(ang), L = rayLen(ctx, ox, oy, ux, uy, R); pts.push([ox + ux * L, oy + uy * L]); }
+    var back = 2 * Math.PI - 2 * half, m = Math.max(2, Math.ceil(back / (RING_DEG * Math.PI / 180)));
+    for (k = 1; k < m; k++) { var ang2 = o[2] + half + back * k / m, vx = Math.cos(ang2), vy = Math.sin(ang2), L2 = rayLen(ctx, ox, oy, vx, vy, ring); pts.push([ox + vx * L2, oy + vy * L2]); }
+    pts.eye = [ox, oy, o[2]];
+    return pts;
+  }
+  function inPoly(pts, x, y) {
+    var inside = false, i, j;
+    for (i = 0, j = pts.length - 1; i < pts.length; j = i++) { var xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1];
+      if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside; }
+    return inside;
+  }
+  function cmodel(ctx, M) { var P = ctx.mechanic.params || {}; M.Rpx = ((P.coneRangeTiles || 6) + 0.5) * T; M.half = (P.coneHalfAngleDeg || 40) * Math.PI / 180; M.ring = (P.contactRadius || 1) * 0.85 * T; M.cones = true; return M; }
+  // the live guards that see the sole point (px, py) at a fractional tick
+  function seesAt(ctx, M, tick, px, py) {
+    var out = [], i; for (i = 0; i < M.guards.length; i++) { var g = M.guards[i]; if (g.gone) continue; if (inPoly(visionPoly(ctx, M, g, tick), px, py)) out.push(g); }
+    return out;
+  }
+  // for planners (probes, solvers): may any of 9 points of the cell (its middle and 8 points 15 px in from its edges) be
+  // seen at any moment of [tick, tick + 1)?
+  // (the guards' beat repeats every period and the walls do not move: polygons and answers are remembered per period tick)
+  function cellSeen(ctx, M, tick, cx, cy) {
+    var i, s, k, x, y, t = ((Math.floor(tick) % M.period) + M.period) % M.period, gone = '';
+    for (i = 0; i < M.guards.length; i++) if (M.guards[i].gone) gone += i + ',';
+    var C = M.seenMemo; if (!C || C.gone !== gone) C = M.seenMemo = { gone: gone, polys: {}, ans: {} };
+    var key = t + ':' + cx + ':' + cy; if (key in C.ans) return C.ans[key];
+    var hit = false;
+    for (i = 0; i < M.guards.length && !hit; i++) { var g = M.guards[i]; if (g.gone) continue;
+      for (s = 0; s < 4 && !hit; s++) { var pk = i + ':' + t + ':' + s, poly = C.polys[pk] || (C.polys[pk] = visionPoly(ctx, M, g, t + s / 4));
+        for (k = 0; k < 9; k++) { x = cx * T + 24 + ((k % 3) - 1) * 9; y = cy * T + 24 + (Math.floor(k / 3) - 1) * 9; if (inPoly(poly, x, y)) { hit = true; break; } } } }
+    C.ans[key] = hit; return hit;
+  }
+  function cbuild(ctx) {
+    var S = ctx.state, K = S.K, sc = ctx.scene, key = K.monsterTex(sc, S.monster), dg = ctx.depth.ground;
+    if (!key) { S.waited = (S.waited || 0) + 1; if (S.monster && S.waited < 180) return; key = fallbackTex(sc, K); }
+    S.spr = { g: {}, look: 3, light: ctx.own(sc.add.graphics().setDepth(dg + 0.3)), edge: ctx.own(sc.add.graphics().setDepth(dg + 0.32)) };
+    try { S.spr.light.setBlendMode(1); } catch (e) {}
+    for (var i = 0; i < S.M.guards.length; i++) { var g = S.M.guards[i]; if (g.gone) continue;
+      var body = ctx.own(sc.add.image(0, 0, key).setOrigin(0.5, 0.92)), sh = ctx.own(sc.add.ellipse(0, 0, 34, 12, 0x000000, 0.3).setDepth(ctx.depth.object));
+      var sc0 = 62 / Math.max(1, body.height || 62); body.setScale(sc0);
+      var e = S.spr.g[g.id] = { body: body, shadow: sh, lamp: ctx.own(sc.add.image(0, 0, lanternTex2(sc, K)).setOrigin(0.5, 0)), scale: sc0 };
+      e.halo = ctx.own(sc.add.image(0, 0, haloTex(sc, K)).setAlpha(0.8)); try { e.halo.setBlendMode(1); } catch (x) {} }
+  }
+  function cpaint(ctx) {
+    var S = ctx.state, M = S.M, K = S.K, sc = ctx.scene; if (!S.spr) { cbuild(ctx); if (!S.spr) return; }
+    var v = null; try { v = sc.cameras.main.worldView; } catch (x) {}
+    var L = S.spr.light, E = S.spr.edge, ms = S.tick * S.ms, i; L.clear(); E.clear(); S.vis = {};
+    for (i = 0; i < M.guards.length; i++) { var g = M.guards[i], e = S.spr.g[g.id]; if (!e) continue;
+      if (g.gone) { e.body.setVisible(false); e.shadow.setVisible(false); e.lamp.setVisible(false); e.halo.setVisible(false); continue; }
+      var poly = visionPoly(ctx, M, g, S.tick), x = poly.eye[0], y = poly.eye[1], ang = poly.eye[2], ca = Math.cos(ang), sa = Math.sin(ang);
+      var t0 = Math.floor(S.tick), a = ((t0 % M.period) + M.period) % M.period, p = g.seq[a], q = g.seq[(a + 1) % M.period];
+      var bob = (p[0] !== q[0] || p[1] !== q[1]) ? Math.abs(Math.sin(S.tick * Math.PI)) * 3 : 0;
+      e.body.setPosition(x, y + 16 - bob); e.shadow.setPosition(x, y + 15); e.body.setDepth(K.sortDepth(ctx, y + 16));
+      if (Math.abs(ca) > 0.2) e.body.setFlipX(ca < 0);
+      e.lamp.setPosition(x + ca * 18 + (Math.abs(sa) > 0.5 ? 14 : 0), y - 26 + sa * 6 - bob); e.lamp.setDepth(e.body.depth + (sa < -0.5 ? -0.05 : 0.05));
+      var fl = 1.05 + 0.035 * Math.sin(ms * 0.011 + i * 2.1) + 0.02 * Math.sin(ms * 0.029 + i);
+      e.halo.setPosition(e.lamp.x, e.lamp.y + 21).setDepth(e.lamp.depth - 0.02).setScale(0.86 * fl).setAlpha(0.8 * fl - 0.1);
+      S.vis[g.id] = poly;                                                      // the polygon drawn is the polygon tested (tick)
+      var minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9, k; for (k = 0; k < poly.length; k++) { minx = Math.min(minx, poly[k][0]); maxx = Math.max(maxx, poly[k][0]); miny = Math.min(miny, poly[k][1]); maxy = Math.max(maxy, poly[k][1]); }
+      if (v && (minx > v.right || maxx < v.x || miny > v.bottom || maxy < v.y)) continue;
+      // the light: the whole polygon, then the same rays shortened to 2/3 and 1/3 on top (brighter near the eyes)
+      var pt = function (s) { return poly.map(function (q2) { var dx = q2[0] - x, dy = q2[1] - y; return { x: x + dx * s, y: y + dy * s }; }); };
+      L.fillStyle(0xffc850, 0.30 * fl); L.fillPoints(pt(1), true);                  // 0.20 read too faint in the 10 Dec clip
+      L.fillStyle(0xffd060, 0.08 * fl); L.fillPoints(pt(0.66), true);
+      L.fillStyle(0xffe080, 0.07 * fl); L.fillPoints(pt(0.36), true);
+      E.lineStyle(2, 0xffe6a0, 0.8); E.strokePoints(pt(1), true, true);    // the cone's exact edge
+    }
+    S.drawnAt = S.tick;
+  }
+  function ctick(ctx, dt) {
+    var S = ctx.state, K = S.K;
+    S.tick = K.clock(ctx, dt, S.M.period, S.ms);
+    cpaint(ctx);
+    if (S.grace > 0) { S.grace -= dt; return; }
+    if (S.busy || !K.onField(ctx)) return;
+    var s = K.soles(ctx); if (!s) return;
+    var who = [], polys = [], i; for (i = 0; i < S.M.guards.length; i++) { var g = S.M.guards[i]; if (g.gone) continue;
+      var poly = (S.vis && S.drawnAt === S.tick && S.vis[g.id]) || visionPoly(ctx, S.M, g, S.tick); if (inPoly(poly, s.x, s.y)) { who.push(g); polys.push(poly); } }
+    if (who.length) { S.seenAt = [s.x, s.y]; S.seenPolys = polys; S.seenDrawn = S.drawnAt === S.tick; caught(ctx, who); }
+  }
   D.register('guard-lanterns', {
-    logic: { seq: seq, litCells: litCells, model: model, seenBy: seenBy, litBy: litBy },
+    logic: { seq: seq, litCells: litCells, model: model, seenBy: seenBy, litBy: litBy, conesOn: conesOn, pose: pose, visionPoly: visionPoly, inPoly: inPoly, rayLen: rayLen, seesAt: seesAt, cellSeen: cellSeen },
     load: function (ctx) { ready(ctx); },
     unload: function (ctx) {                                                   // the pools' own textures (three per guard, named for this floor) go with the floor; a return draws them again
-      var S = ctx.state, sp = S && S.spr, tm = ctx.scene && ctx.scene.textures, id, j; if (!sp || sp.look !== 2) return;
+      var S = ctx.state, sp = S && S.spr, tm = ctx.scene && ctx.scene.textures, id, j; if (sp && sp.look === 3) { S.spr = null; return; } if (!sp || sp.look !== 2) return;
       for (id in sp.g) { var e = sp.g[id];
         for (j = 0; e.pool && j < e.pool.length; j++) { var im = e.pool[j], k = im && im.texture && im.texture.key;
           try { im.destroy(); if (k && k.indexOf('d2b_pool_') === 0 && tm && tm.exists(k)) tm.remove(k); } catch (x) {} }
@@ -251,6 +368,7 @@
     },
     tick: function (ctx, dt) {
       if (!ready(ctx)) return;
+      if (ctx.state.M.cones) return ctick(ctx, dt);
       var S = ctx.state, K = S.K;
       S.tick = K.clock(ctx, dt, S.M.period, S.ms);
       paint(ctx);

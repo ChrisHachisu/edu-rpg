@@ -1,5 +1,6 @@
 'use strict';
-// Demon Barracks, guards and lanterns, played like a player: in by the overworld mouth; through
+// Demon Barracks, guards and their vision cones (owner, 10 Dec 2026: the light is each guard's field of view from its
+// eyes, cut by walls, turning with it; the drawn polygon is the trigger), played like a player: in by the overworld mouth; through
 // every guard hall in the dark (the probe's planner reads the lantern light a few beats ahead
 // through the module's own patrol, and she waits behind the pillars as a careful player does), the
 // stairs, War General Malachar, the way out. Also: walking into the light on floor 2 (the rule, a
@@ -12,12 +13,15 @@ const ID = 'demonBarracks', BOSS = 'warGeneralMalachar', FLOORS = 6;
 const EXTRA = `(() => { const B = window.__B, D = window.__QOK_DNG2__;
   const env = (goals, blind) => { const c = B.ctx(), S = c.state, lg = c.mod.logic, f = B.fdy(), g = new Set(goals.map(x => x.join(',')));
     return { period: S.M.period, tick: () => c.state.tick, walk: (x, y) => D.free(x * 48 + 24, y * 48 + 24 - f),
-      safe: (x, y, t) => blind || lg.seenBy(c, S.M, t, x, y).length === 0, goal: (x, y) => g.has(x + ',' + y) }; };
+      safe: (x, y, t) => blind || (S.M.cones ? !lg.cellSeen(c, S.M, t, x, y) : lg.seenBy(c, S.M, t, x, y).length === 0), goal: (x, y) => g.has(x + ',' + y) }; };
   window.__BM = { env,
     sneak: (goals, opts) => B.timedGo(env(goals, false), opts || {}),
     blunder: goals => B.timedGo(env(goals, true), { until: () => !!B.mstate().busy || B.state().battle, maxMs: 60000 }),
     guards: () => B.mstate().M.guards.map(g => ({ id: g.id, gone: !!g.gone })),
-    lit: () => { const c = B.ctx(), S = c.state, s = B.state(); return c.mod.logic.seenBy(c, S.M, S.tick, s.cx, s.cy).length; },
+    lit: () => { const c = B.ctx(), S = c.state, s = B.state(); return S.M.cones ? c.mod.logic.seesAt(c, S.M, S.tick, s.sx, s.sy).length : c.mod.logic.seenBy(c, S.M, S.tick, s.cx, s.cy).length; },
+    cones: () => { const S = B.mstate(); return { on: !!S.M.cones, drawn: Object.keys(S.vis || {}).length, look: S.spr && S.spr.look }; },
+    // the cone drawn this frame is the cone that is tested: her soles against the drawn polygon of every live guard
+    drawnSees: () => { const c = B.ctx(), S = c.state, s = B.state(), lg = c.mod.logic; return S.M.guards.filter(g => !g.gone && S.vis && S.vis[g.id] && lg.inPoly(S.vis[g.id], s.sx, s.sy)).length; },
     inHall: r => { const s = B.state(); return s.cx >= r[0] && s.cx <= r[2] && s.cy >= r[1] && s.cy <= r[3]; },
     near: () => { const S = B.mstate(), M = S.M, s = B.state(), t = ((Math.floor(S.tick) % M.period) + M.period) % M.period; let d = 99;   // cells to the nearest live guard
       M.guards.forEach(g => { if (!g.gone) d = Math.min(d, Math.max(Math.abs(g.seq[t][0] - s.cx), Math.abs(g.seq[t][1] - s.cy))); }); return d; },
@@ -38,7 +42,11 @@ const EXTRA = `(() => { const B = window.__B, D = window.__QOK_DNG2__;
       if (f === 2) {                                                            // into the light: the rule, the battle, the guard gone
         const r = onRoute.rect, mid = [(r[0] + r[2]) >> 1, (r[1] + r[3]) >> 1], g0 = await R.ev(() => window.__BM.guards());
         await R.ev(() => window.__B.clearMsgs());
+        const cz = await R.ev(() => window.__BM.cones());
+        R.rec('f2: the guards throw vision cones (drawn polygons), not lit cells', cz.on && cz.look === 3 && cz.drawn >= 1, cz);
         const b = await R.ev(m => window.__BM.blunder([-1, 0, 1].flatMap(dx => [-1, 0, 1].map(dy => [m[0] + dx, m[1] + dy]))), mid); await R.shot('f2-seen');
+        const seenIn = await R.ev(() => { const S = window.__B.mstate(), lg = window.__B.mod().logic; return S.seenAt ? !!S.seenDrawn && S.seenPolys.every(p => lg.inPoly(p, S.seenAt[0], S.seenAt[1])) : null; });
+        R.rec('f2: she was caught at a point inside a drawn cone', seenIn === true, { seenIn });
         const said = await R.ev(() => window.__B.msgs().slice(-1)[0] || null);
         const fr = await R.fight(); await page.waitForTimeout(1500); await R.pilot(); await R.dismiss(); await page.waitForTimeout(400);
         const g1 = await R.ev(() => window.__BM.guards()), gone = g1.filter(g => g.gone).map(g => g.id), fl = await R.ev(() => window.__B.d2flags());

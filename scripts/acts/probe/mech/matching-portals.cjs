@@ -18,8 +18,16 @@ const EXTRA = `(() => { const B = window.__B;
     // which pad of this colour can she walk to from here (without treading on another pad)?
     pad: colour => { for (const p of pads()) { if (p.colour !== colour) continue; if (B.plan({ soles: [p.px, p.py], r: 9 }, { avoidFn: (x, y) => Math.hypot(p.px - x, p.py - y) >= 34 && away(x, y) })) return { x: p.x, y: p.y, px: p.px, py: p.py, twin: [p.twin.x, p.twin.y] }; } return null; },
     near: p => B.go({ soles: [p.px, p.py], r: 100 }, { avoidFn: (x, y) => away(x, y) || Math.hypot(p.px - x, p.py - y) < 60 }),
-    onto: async p => { const S = B.mstate(), n0 = S.hops; const g = await B.go({ soles: [p.px, p.py], r: 9 }, { avoidFn: (x, y) => Math.hypot(p.px - x, p.py - y) >= 34 && away(x, y), until: () => S.hops > n0 });
-      await B.wait(350); return { g: g.why, hopped: S.hops - n0 }; },
+    // onto a pad; while the hop runs, every frame: her picture's alpha, the camera scroll, where she is (Chris 2026-12-10: smoother, slower)
+    onto: async p => { const S = B.mstate(), n0 = S.hops, W = window.__PHASER_GAME__.scene.getScene('WorldMapScene'), cam = W.cameras.main, fr = []; let on = true;
+      const look = () => { if (!on) return; if (S.hop || fr.length) fr.push({ t: performance.now(), hop: !!S.hop, a: W.hero.alpha, sx: cam.scrollX, sy: cam.scrollY, hx: W.hero.x, hy: W.hero.y }); requestAnimationFrame(look); }; look();
+      const g = await B.go({ soles: [p.px, p.py], r: 9 }, { avoidFn: (x, y) => Math.hypot(p.px - x, p.py - y) >= 34 && away(x, y), until: () => !!S.hop || S.hops > n0 });
+      const t0 = performance.now(); while ((S.hop || S.hops === n0) && performance.now() - t0 < 4000) await B.wait(30); await B.wait(500); on = false;
+      const hf = fr.filter(q => q.hop), dur = hf.length ? Math.round(hf[hf.length - 1].t - hf[0].t) : 0, jumpAt = fr.findIndex((q, i) => i && Math.hypot(q.hx - fr[i - 1].hx, q.hy - fr[i - 1].hy) > 40);
+      const cs = fr.map(q => [q.sx, q.sy]), tot = cs.length ? Math.hypot(cs[cs.length - 1][0] - cs[0][0], cs[cs.length - 1][1] - cs[0][1]) : 0;
+      const step = Math.max(0, ...cs.map((c, i) => i ? Math.hypot(c[0] - cs[i - 1][0], c[1] - cs[i - 1][1]) : 0));
+      const aAtJump = jumpAt > 0 ? Math.max(fr[jumpAt - 1].a, fr[jumpAt].a) : null, minA = Math.min(...fr.map(q => q.a));
+      return { g: g.why, hopped: S.hops - n0, hop: { ms: dur, frames: hf.length, camPx: Math.round(tot), camMaxStep: Math.round(step), camMaxFrac: tot ? +(step / tot).toFixed(2) : 0, aAtJump, minA, endA: fr.length ? fr[fr.length - 1].a : null } }; },
     off: async () => { const S = B.mstate(), a = S.asleep; if (!a) return true;       // step off the pad she stands on, any free way
       for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { await B.push(d[0], d[1], 500, () => !S.asleep); if (!S.asleep) return true; } return !S.asleep; },
     walk: goal => B.go(goal, { avoidFn: away }), reach: goal => !!B.plan(goal, { avoidFn: away }) };
@@ -46,6 +54,9 @@ const EXTRA = `(() => { const B = window.__B;
         if (k === 0) { await R.ev(p => window.__BM.near(p), p); await page.waitForTimeout(250); const i0 = await info(); await R.shot(`f${f}-near-${hops[k]}`);
           R.rec(`f${f}: near the ${hops[k]} pad its twin shines`, i0.shine.some(c => c[0] === p.twin[0] && c[1] === p.twin[1]), i0); }
         const h = await R.ev(p => window.__BM.onto(p), p), i1 = await info(); await R.shot(`f${f}-hop-${k + 1}-${hops[k]}`);
+        if (h.hopped === 1 && (k === 0 || f === 1)) { const H = h.hop;
+          R.rec(`f${f} hop ${k + 1}: the hop is slow and smooth: ${H.ms} ms (about 1 s), she fades out before she moves and back in after, the camera glides ${H.camPx} px with no frame over ${Math.round(100 * H.camMaxFrac)}% of it`,
+            H.ms >= 850 && H.ms <= 1500 && H.aAtJump !== null && H.aAtJump < 0.05 && H.minA < 0.05 && H.endA === 1 && (H.camPx < 60 || H.camMaxFrac <= 0.16), H); }
         ok = R.rec(`f${f} hop ${k + 1}: stepping on the ${hops[k]} pad puts her on its twin, which sleeps until she steps off`,
           h.hopped === 1 && i1.cell[0] === p.twin[0] && i1.cell[1] === p.twin[1] && i1.asleep && i1.asleep[0] === p.twin[0] && i1.asleep[1] === p.twin[1], { h, i1, pad: p });
         if (!ok) break;
