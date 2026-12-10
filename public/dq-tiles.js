@@ -9356,6 +9356,7 @@
       var p=pr(lo,hi,lo,hi,function(a,b){ return a!==b; }), a=p[0], b=p[1], q;
       if(coin()){ q=Q('Which is bigger: '+a+' or '+b+'?',a+'と '+b+'、おおきいのは？',null,Math.max(a,b),'counting'); q.d=[Math.min(a,b)]; }
       else { q=Q('Which is smaller: '+a+' or '+b+'?',a+'と '+b+'、ちいさいのは？',null,Math.min(a,b),'counting'); q.d=[Math.max(a,b)]; }
+      q.pick=[a,b];   // a pick-one question: the battle shows the two numbers as buttons, not the keypad (owner 2026-12-09)
       return q; }; }
 
     // ---- words that several grades share ----
@@ -9717,7 +9718,7 @@
     function kanjiMode(){ try{ var gs=window.__GAME_STATE__; return !!(gs&&gs.player&&gs.player.state&&gs.player.state.kanjiMode); }catch(e){ return false; } }
     function build(c,grade,tier,act,rowi){
       return { questionText:{en:c.en,ja:kanjiMode()?c.kj:c.ja}, answers:choices(c.a,!!c.neg,c.d), category:c.c, gradeLevel:grade, difficultyTier:tier,
-               qz2:{act:act,row:rowi,kana:c.ja,kanji:c.kj} };   // row: which plan row (kind) made it; -1 look-ahead at negatives, -2 unknown. Read only: the balance block's critical-hit class (qok-crit-class) keys on grade, act, row
+               qz2:{act:act,row:rowi,kana:c.ja,kanji:c.kj}, pick:c.pick?c.pick.slice():undefined };   // row: which plan row (kind) made it; -1 look-ahead at negatives, -2 unknown. Read only: the balance block's critical-hit class (qok-crit-class) keys on grade, act, row
     }
     var texts=[], answers=[];
     function count(list,v,window){ var n=0; for(var i=Math.max(0,list.length-window);i<list.length;i++) if(list[i]===v) n++; return n; }
