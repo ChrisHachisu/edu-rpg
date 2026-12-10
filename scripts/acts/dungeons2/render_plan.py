@@ -854,6 +854,16 @@ def paint(plan, mats, cfg, built=False):
         tm = R.blur(thin.astype(np.float32)[cyi, cxi], px * 0.16)
         fw = np.minimum(fw, np.clip(1.0 - tm * 1.8, 0.0, 1.0)).astype(np.float32)
         del tm
+    if cfg.get("keep_walls") and not built:
+        # A maze with 2-cell paths (owner 10 Dec: narrower forest paths) has no room for the organic
+        # edge to wander: a clump bulging 0.6 cell in from each side closes the path (Mac render of
+        # the 2-wide plan, 10 Dec: 5 paths shut, 3 chests cut off). So the edge may reach at most
+        # KEEP_IN of a cell into an open plan cell; deeper than that the ground is always open.
+        oc_ = np.array([[c != "#" for c in r] for r in wrows], bool)
+        din = ndimage.distance_transform_edt(oc_[cyi, cxi])
+        KEEP_IN = 0.18
+        fw = np.maximum(fw, np.clip((din - KEEP_IN * px) / (0.06 * px), 0.0, 1.0)).astype(np.float32)
+        del oc_, din
     # A route cell keeps standable ground she can walk on to. Where the organic wall edge has
     # swallowed one (measured as the exporter does: soles need 17/48 cell of clearance, and the
     # ground must continue out of the cell), a lane 0.9 cell wide is cut from the route cell
