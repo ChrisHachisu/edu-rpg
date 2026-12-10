@@ -2606,6 +2606,11 @@
   // context-restore path, for one -- draws nothing. That is the blank layer this whole net exists to
   // prevent, so the optimisation would have caused the bug it was meant to help. The pixels come
   // back when the TEXTURE goes, via textures.remove in a1aDropChunkGpu / a1aDropLayerGpu / a1aTexFor.
+  // A decoded chunk source that can no longer give pixels: an ImageBitmap the browser closed (its
+  // width reads 0). Uploading it draws nothing, so it counts as not loaded. See a1aArmGpuWatch.
+  function a1aSrcDead(src){
+    return !!src&&typeof src.close==='function'&&!((src.width|0)>0&&(src.height|0)>0);
+  }
   function a1aFreeComposite(rec){
     if(rec&&rec.bm) rec.bm={};
   }
@@ -2636,6 +2641,7 @@
       A1A.tex[key]=1; return key;
     }
     var im=rec[layer]; if(!im) return null;
+    if(a1aSrcDead(im)){ delete rec[layer]; a1aFreeComposite(rec); a1aLoadLayer(c,rec,layer); return null; }   // decode it again
     if(scene.textures.exists(key)) scene.textures.remove(key);
     costTime('addImg:'+layer,function(){ scene.textures.addImage(key,im); });
     // Crest frames are half-res and scaled up, so they sample LINEAR (0); NEAREST made them blocky.
@@ -3128,17 +3134,36 @@
   }
   // Armed on the canvas as soon as one exists, with the same bounded rAF loop index.html's black box
   // uses for its own listener. Passive: no preventDefault, so Phaser's handling is unchanged.
-  (function a1aArmGpuWatch(deadline){
-    if(!deadline) deadline=Date.now()+60000;
-    var c=(typeof document!=='undefined')&&document.querySelector('canvas');
-    if(c){
-      c.addEventListener('webglcontextrestored',function(){
-        try{ a1aGpuInvalidate(); }catch(e){ if(window.__DQ_DEBUG__) console.log('dq gpu restore '+e); }
-      },false);
-      return;
-    }
-    if(Date.now()>deadline) return;
-    if(typeof requestAnimationFrame==='function') requestAnimationFrame(function(){ a1aArmGpuWatch(deadline); });
+  //
+  // 2026-12-10, owner: "went into a dungeon, cleared it, and when the player came out the overworld
+  // was completely black. After walking a bit she entered a patch that was painted, but the black
+  // section remained black." That is a restored context whose OLD chunk sources are dead: every
+  // resident chunk re-uploads from the ImageBitmap this file decoded before the loss and draws
+  // nothing, while a chunk decoded after it (the painted patch) is fine. Reproduced in the cloud by
+  // closing the resident bitmaps across a lose/restore: exactly his picture, and the watchdog
+  // reads live 8/8, so nothing ever heals it. Build 92's flat ground made it black instead of
+  // blue: the sea backing is culled whenever base sprites cover the camera, dead or not.
+  //
+  // The comment above assumed "the images are fine and only the GPU side died". On the phone that
+  // is not safe to assume (WebKit keeps ImageBitmap pixels on the GPU side too), so a restore now
+  // takes the DEEP pass: drop the chunk textures and records, and let a1aRects re-fetch the window
+  // from the HTTP cache like any newly entered chunk. Nothing is fetched while she is still in a
+  // dungeon or battle; the window asks on the first overworld tick. a1aSrcDead below is the second
+  // net, for a source the browser reports as closed.
+  //
+  // Listened for on the DOCUMENT in the capture phase: the context events do not bubble but do
+  // capture, so this cannot miss Phaser's canvas the way a querySelector('canvas') taken at parse
+  // time could (the first canvas in the page is not necessarily the game's).
+  (function a1aArmGpuWatch(){
+    if(typeof document==='undefined'||!document.addEventListener) return;
+    document.addEventListener('webglcontextrestored',function(ev){
+      try{
+        var g=window.__PHASER_GAME__;
+        if(g&&g.canvas&&ev&&ev.target&&ev.target!==g.canvas) return;   // some other canvas
+        A1A.glRestores=(A1A.glRestores|0)+1;
+        a1aDropAllGpu(); a1aGpuInvalidate(true);
+      }catch(e){ if(window.__DQ_DEBUG__) console.log('dq gpu restore '+e); }
+    },true);
   })();
   // WHY THE TEXTURES ARE BUILT AHEAD OF THE STEP, NOT AT IT.
   //
