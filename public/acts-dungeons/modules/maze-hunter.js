@@ -7,11 +7,22 @@
    while she is in one. If it reaches her: a battle; afterwards it is back home, asleep, and the
    count starts again.
    Persistent: `hunter` = "<awake 0|1>|<hall i,j>|<halls walked>" (story flags), so Continue finds
-   it where it was. The bundle's own maze hunter is switched off. */
+   it where it was. The bundle's own maze hunter is switched off.
+
+   HOW IT FOLLOWS (Chris 2026-12-10: "the enemy did not seem to successfully follow the player"). It used to
+   walk hall centre to hall centre along the plan's hall graph, committed to a whole hall-to-hall leg: when she
+   stood off that line (beside a doorway, in a side arm of a hall) it slid PAST her to the far hall's centre and
+   only then turned back, so on screen it overshot her, wandered back and circled her before it caught her; and
+   it cut through the pillar props the built re-render put in some hall centres. Now it hunts on the floor's own
+   tiles: every REPLAN ms (and whenever her tile changes) a flood from her tile over the walkable tiles (the
+   painted mask, or the plan's floor outside the game), never into a safe hall; each frame it heads for the
+   farthest tile of that shortest path it can see in a straight, clear line (so it rounds corners neatly and
+   runs straight down corridors), and straight at her once she is in clear sight. Same speed share of her pace
+   and same wake count as before (the plan's per-floor numbers). */
 (function () {
   'use strict';
   var D = window.__QOK_DNG2__; if (!D || !D.register) return;
-  var T = 48, CATCH = 30;
+  var T = 48, CATCH = 30, REPLAN = 200, BODY = 12, WALKC = '.=gtzqh';
   function kit() { return window.__QOK_D2KIT_B__; }
 
   // ---- pure logic ---------------------------------------------------------------------------------
@@ -60,7 +71,60 @@
   function heroSpeed() { return typeof window.__A1_DNG_SPEED__ === 'number' ? window.__A1_DNG_SPEED__ : 260; }
   function toward(h, x, y, step) { var dx = x - h.x, dy = y - h.y, d = Math.sqrt(dx * dx + dy * dy); if (d <= step) { h.x = x; h.y = y; return true; }
     h.x += dx / d * step; h.y += dy / d * step; if (Math.abs(dx) > Math.abs(dy)) h.face = dx > 0 ? 1 : -1; return false; }
-  function advance(ctx, dt, sx, sy, hc) {                                     // one frame of the hunt
+  // ---- the floor's own tiles ----------------------------------------------------------------------------------
+  function walkable(ctx, tx, ty) {                                           // may it stand on this tile? (cached; safe halls never)
+    var S = ctx.state, P = ctx.plan, M = S.M, w = P.width, h = P.height; if (tx < 0 || ty < 0 || tx >= w || ty >= h) return false;
+    if (!S.walk) S.walk = new Array(w * h);
+    var i = ty * w + tx, v = S.walk[i];
+    if (v === undefined) { var ok;
+      if (typeof ctx.maskFree === 'function') { try { ok = !!ctx.maskFree(tx * T + T / 2, ty * T + T / 2); } catch (e) { ok = false; } }
+      else ok = WALKC.indexOf(ctx.terrain(tx, ty)) >= 0;
+      v = S.walk[i] = (ok && !M.safe[cellOfTile(M, tx, ty).join(',')]) ? 1 : 0; }
+    return v === 1;
+  }
+  function flood(ctx, tx, ty) {                                              // steps from her tile to every tile it may use
+    var P = ctx.plan, w = P.width, d = new Int32Array(w * P.height).fill(-1), q = [tx, ty], i, j;
+    d[ty * w + tx] = 0;
+    for (i = 0; i < q.length; i += 2) { var x = q[i], y = q[i + 1], k = d[y * w + x];
+      for (j = 0; j < 4; j++) { var nx = x + (j === 0 ? 1 : j === 1 ? -1 : 0), ny = y + (j === 2 ? 1 : j === 3 ? -1 : 0);
+        if (!walkable(ctx, nx, ny) || d[ny * w + nx] >= 0) continue; d[ny * w + nx] = k + 1; q.push(nx, ny); } }
+    return d;
+  }
+  function clear(ctx, ax, ay, bx, by) {                                      // a straight line its body (BODY px each way) can take
+    var dx = bx - ax, dy = by - ay, n = Math.max(1, Math.ceil(Math.sqrt(dx * dx + dy * dy) / 8)), i;
+    for (i = 0; i <= n; i++) { var x = ax + dx * i / n, y = ay + dy * i / n;
+      if (!walkable(ctx, Math.floor((x - BODY) / T), Math.floor(y / T)) || !walkable(ctx, Math.floor((x + BODY) / T), Math.floor(y / T)) ||
+          !walkable(ctx, Math.floor(x / T), Math.floor((y - BODY) / T)) || !walkable(ctx, Math.floor(x / T), Math.floor((y + BODY) / T))) return false; }
+    return true;
+  }
+  function aim(ctx, sx, sy) {                                                // where to head this frame: {x,y} or null (no tile path)
+    var S = ctx.state, h = S.h, P = ctx.plan, w = P.width, ftx = Math.floor(sx / T), fty = Math.floor(sy / T), fk = ftx + ',' + fty;
+    if (!S.fl || S.fl.key !== fk || S.fl.age >= REPLAN) S.fl = { key: fk, age: 0, d: flood(ctx, ftx, fty) };
+    var d = S.fl.d, tx = Math.floor(h.x / T), ty = Math.floor(h.y / T), here = (tx >= 0 && ty >= 0 && tx < w && ty < P.height) ? d[ty * w + tx] : -1, j, best;
+    if (here < 0) {                                                          // off the tiles it may use (a prop on its home hall's centre): step onto the nearest one
+      best = null; for (j = 0; j < 8; j++) { var ox = tx + [1, -1, 0, 0, 1, 1, -1, -1][j], oy = ty + [0, 0, 1, -1, 1, -1, 1, -1][j], v = (ox >= 0 && oy >= 0 && ox < w && oy < P.height) ? d[oy * w + ox] : -1;
+        if (v >= 0 && (!best || v < best.v)) best = { v: v, x: ox, y: oy }; }
+      return best ? { x: best.x * T + T / 2, y: best.y * T + T / 2, how: 'step-on' } : null; }
+    if (clear(ctx, h.x, h.y, sx, sy)) return { x: sx, y: sy, how: 'sight' };   // she is in plain view: straight at her
+    var path = [], cx = tx, cy = ty, k = here, last = null;
+    while (k > 0 && path.length < 10) { var nb = null;
+      for (j = 0; j < 4; j++) { var nx = cx + (j === 0 ? 1 : j === 1 ? -1 : 0), ny = cy + (j === 2 ? 1 : j === 3 ? -1 : 0);
+        if (nx < 0 || ny < 0 || nx >= w || ny >= P.height || d[ny * w + nx] !== k - 1) continue;
+        if (!nb || (last && nx - cx === last[0] && ny - cy === last[1])) nb = [nx, ny]; }
+      if (!nb) break; last = [nb[0] - cx, nb[1] - cy]; cx = nb[0]; cy = nb[1]; k--; path.push([cx, cy]); }
+    if (!path.length) return { x: sx, y: sy, how: 'sight' };
+    for (j = path.length - 1; j > 0; j--) if (clear(ctx, h.x, h.y, path[j][0] * T + T / 2, path[j][1] * T + T / 2)) break;
+    return { x: path[j][0] * T + T / 2, y: path[j][1] * T + T / 2, how: 'path' };
+  }
+  function hunt(ctx, dt, sx, sy, hc) {                                        // one frame of the hunt, on the tiles
+    var S = ctx.state, M = S.M, h = S.h, step = heroSpeed() * M.ratio * dt / 1000;
+    if (S.fl) S.fl.age += dt;
+    var a = aim(ctx, sx, sy); if (!a) { S.how = 'graph'; advance(ctx, dt, sx, sy, hc); return; }
+    S.how = a.how; h.to = null; toward(h, a.x, a.y, step);
+    var hall = cellOfPx(M, h.x, h.y), hk = hall.join(',');
+    if (M.adj[hk] && !M.safe[hk] && (hall[0] !== h.at[0] || hall[1] !== h.at[1])) { h.at = hall; store(ctx); }
+  }
+  function advance(ctx, dt, sx, sy, hc) {                                     // one frame of the hunt on the hall graph (the fallback)
     var S = ctx.state, M = S.M, h = S.h, step = heroSpeed() * M.ratio * dt / 1000, same = h.at[0] === hc[0] && h.at[1] === hc[1], c;
     if (h.to) {
       var d = dists(M, hc), da = d[h.at.join(',')], dt2 = d[h.to.join(',')];
@@ -117,7 +181,7 @@
   }
 
   D.register('maze-hunter', {
-    logic: { model: model, cellOfPx: cellOfPx, cellOfTile: cellOfTile, centre: centre, dists: dists, nextHall: nextHall },
+    logic: { model: model, cellOfPx: cellOfPx, cellOfTile: cellOfTile, centre: centre, dists: dists, nextHall: nextHall, walkable: walkable, flood: flood, clear: clear, aim: aim },
     load: function (ctx) { ready(ctx); },
     tick: function (ctx, dt) {
       if (!ready(ctx)) return;
@@ -135,7 +199,7 @@
         h.cell = key;
         if (S.grace > 0) S.grace -= dt;
         else if (h.awake && !safe) {
-          advance(ctx, Math.min(dt, 100), s.x, s.y, hc);
+          hunt(ctx, Math.min(dt, 100), s.x, s.y, hc);
           var dx = h.x - s.x, dy = h.y - s.y;
           if (dx * dx + dy * dy <= CATCH * CATCH) caught(ctx);
         }

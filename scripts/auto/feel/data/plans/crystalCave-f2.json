@@ -1,0 +1,551 @@
+{
+ "schema": "qok-floorplan-v1",
+ "dungeonId": "crystalCave",
+ "floor": 2,
+ "totalFloors": 5,
+ "width": 44,
+ "height": 34,
+ "cellPx": 48,
+ "name": "Crystal Cave",
+ "act": 1,
+ "title": "Three crystals",
+ "description": "Three crystals now: one up the west passage, one in the north cave, one in a nook below the big cavern. The wall guards the stairs in the north-east.",
+ "style": "organic",
+ "mockup": true,
+ "legend": {
+  "#": "solid rock or wall",
+  ".": "floor"
+ },
+ "rows": [
+  "############################################",
+  "############################################",
+  "############################################",
+  "############################################",
+  "############################################",
+  "####################################.....###",
+  "######################.....#######.......###",
+  "######.......########........####........###",
+  "####.........########........####........###",
+  "####.........########........####.......####",
+  "####........#########.......########...#####",
+  "#####......##########.......########...#####",
+  "#######...############.....#########...#####",
+  "#######...#############...##########...#####",
+  "#######...#############...##########...#####",
+  "#######...#############...##########...#####",
+  "#######...#############...##########...#####",
+  "#######...#############...##########...#####",
+  "#######...#############...########.....#####",
+  "#######...#############...#######.......####",
+  "#######...#############...#######........###",
+  "#######...############.....######........###",
+  "#######...##########..........#..........###",
+  "#######...########.......................###",
+  "######......######......................####",
+  "######.......###...................#########",
+  "#####.........................##############",
+  "####........................################",
+  "####...................#####################",
+  "####........###........#####################",
+  "####......#####.......######################",
+  "################.....#######################",
+  "############################################",
+  "############################################"
+ ],
+ "assets": [
+  {
+   "kind": "stairsPrev",
+   "x": 6,
+   "y": 27
+  },
+  {
+   "kind": "stairsNext",
+   "x": 39,
+   "y": 6
+  },
+  {
+   "kind": "chest",
+   "x": 4,
+   "y": 9
+  },
+  {
+   "kind": "chest",
+   "x": 28,
+   "y": 8
+  },
+  {
+   "kind": "chest",
+   "x": 33,
+   "y": 7
+  },
+  {
+   "kind": "crystal",
+   "x": 8,
+   "y": 7,
+   "color": "blue",
+   "walkable": false
+  },
+  {
+   "kind": "crystal",
+   "x": 24,
+   "y": 6,
+   "color": "green",
+   "walkable": false
+  },
+  {
+   "kind": "crystal",
+   "x": 15,
+   "y": 30,
+   "color": "red",
+   "walkable": false
+  },
+  {
+   "kind": "orderPlaque",
+   "x": 36,
+   "y": 15,
+   "walkable": true,
+   "shows": [
+    "red",
+    "blue",
+    "green"
+   ]
+  }
+ ],
+ "zones": [
+  {
+   "kind": "crystalGate",
+   "cells": [
+    [
+     36,
+     13
+    ],
+    [
+     37,
+     13
+    ],
+    [
+     38,
+     13
+    ]
+   ],
+   "color": [
+    200,
+    80,
+    230
+   ],
+   "alpha": 200
+  }
+ ],
+ "mechanic": {
+  "id": "a1-crystal-order",
+  "params": {
+   "wallTile": 23,
+   "plaqueWalkable": true,
+   "orderHudGrades": "K-2",
+   "flags": "a1crystal.crystalCave.f<N>.solved / .read",
+   "tourSteps": 212,
+   "chestsBehindWall": 1
+  },
+  "gate": [
+   [
+    36,
+    13
+   ],
+   [
+    37,
+    13
+   ],
+   [
+    38,
+    13
+   ]
+  ],
+  "plaque": [
+   36,
+   15
+  ],
+  "order": [
+   2,
+   0,
+   1
+  ],
+  "crystals": [
+   {
+    "x": 8,
+    "y": 7,
+    "color": "blue"
+   },
+   {
+    "x": 24,
+    "y": 6,
+    "color": "green"
+   },
+   {
+    "x": 15,
+    "y": 30,
+    "color": "red"
+   }
+  ]
+ },
+ "rooms": [
+  {
+   "name": "Landing",
+   "rect": [
+    3,
+    23,
+    13,
+    30
+   ]
+  },
+  {
+   "name": "Big cavern",
+   "rect": [
+    18,
+    20,
+    30,
+    28
+   ]
+  },
+  {
+   "name": "North cave",
+   "rect": [
+    19,
+    6,
+    29,
+    12
+   ]
+  },
+  {
+   "name": "West cave",
+   "rect": [
+    4,
+    6,
+    12,
+    12
+   ]
+  },
+  {
+   "name": "Low nook",
+   "rect": [
+    14,
+    28,
+    19,
+    31
+   ]
+  },
+  {
+   "name": "Wall hall",
+   "rect": [
+    33,
+    17,
+    41,
+    24
+   ]
+  },
+  {
+   "name": "Stairs cave",
+   "rect": [
+    33,
+    4,
+    41,
+    9
+   ]
+  }
+ ],
+ "route": [
+  [
+   6,
+   27
+  ],
+  [
+   7,
+   27
+  ],
+  [
+   8,
+   27
+  ],
+  [
+   9,
+   27
+  ],
+  [
+   10,
+   27
+  ],
+  [
+   11,
+   27
+  ],
+  [
+   12,
+   27
+  ],
+  [
+   13,
+   27
+  ],
+  [
+   14,
+   27
+  ],
+  [
+   15,
+   27
+  ],
+  [
+   16,
+   27
+  ],
+  [
+   17,
+   27
+  ],
+  [
+   18,
+   27
+  ],
+  [
+   19,
+   27
+  ],
+  [
+   20,
+   27
+  ],
+  [
+   21,
+   27
+  ],
+  [
+   22,
+   27
+  ],
+  [
+   23,
+   27
+  ],
+  [
+   24,
+   27
+  ],
+  [
+   25,
+   27
+  ],
+  [
+   26,
+   27
+  ],
+  [
+   27,
+   27
+  ],
+  [
+   27,
+   26
+  ],
+  [
+   28,
+   26
+  ],
+  [
+   29,
+   26
+  ],
+  [
+   29,
+   25
+  ],
+  [
+   30,
+   25
+  ],
+  [
+   31,
+   25
+  ],
+  [
+   32,
+   25
+  ],
+  [
+   33,
+   25
+  ],
+  [
+   34,
+   25
+  ],
+  [
+   34,
+   24
+  ],
+  [
+   35,
+   24
+  ],
+  [
+   36,
+   24
+  ],
+  [
+   37,
+   24
+  ],
+  [
+   38,
+   24
+  ],
+  [
+   38,
+   23
+  ],
+  [
+   38,
+   22
+  ],
+  [
+   38,
+   21
+  ],
+  [
+   38,
+   20
+  ],
+  [
+   38,
+   19
+  ],
+  [
+   38,
+   18
+  ],
+  [
+   38,
+   17
+  ],
+  [
+   38,
+   16
+  ],
+  [
+   38,
+   15
+  ],
+  [
+   38,
+   14
+  ],
+  [
+   38,
+   13
+  ],
+  [
+   38,
+   12
+  ],
+  [
+   38,
+   11
+  ],
+  [
+   38,
+   10
+  ],
+  [
+   38,
+   9
+  ],
+  [
+   39,
+   9
+  ],
+  [
+   39,
+   8
+  ],
+  [
+   39,
+   7
+  ],
+  [
+   39,
+   6
+  ]
+ ],
+ "tests": {
+  "fails": [],
+  "rockBorder": {
+   "ok": true,
+   "why": "0 floor cells on the map edge"
+  },
+  "objectsOnFloor": {
+   "ok": true,
+   "why": "objects off the floor: []"
+  },
+  "allFloorReachable": {
+   "ok": true,
+   "why": "0 of 432 walkable cells unreachable from the arrival (6, 27)"
+  },
+  "pathsThreeWide": {
+   "ok": true,
+   "why": "0 floor cells in no 3x3 square of floor []"
+  },
+  "objectsReachable": {
+   "ok": true,
+   "why": "6 solid objects, unreachable: []"
+  },
+  "objectsAgainstWall": {
+   "ok": true,
+   "why": "solid objects standing in open ground (snag risk on a 3-wide way): []"
+  },
+  "goalReachable": {
+   "ok": true,
+   "why": "stairs down at (39, 6): 54 steps from the arrival"
+  },
+  "landing_stairsUp": {
+   "ok": true,
+   "why": "stairsUp at (6, 27): 8 walkable cells round it"
+  },
+  "landing_stairsDown": {
+   "ok": true,
+   "why": "stairsDown at (39, 6): 8 walkable cells round it"
+  },
+  "counts": {
+   "chests": 3,
+   "saves": 0,
+   "signs": 0,
+   "boss": 0,
+   "walkable": 432,
+   "routeSteps": 54,
+   "sideWays": 5,
+   "sideCells": 214
+  },
+  "gateBlocksGoal": {
+   "ok": true,
+   "why": "with the crystal wall closed the goal (39, 6) is unreachable (good)"
+  },
+  "crystalsOnHerSide": {
+   "ok": true,
+   "why": "3 crystals, unreachable with the wall closed: []"
+  },
+  "plaqueOnHerSide": {
+   "ok": true,
+   "why": "plaque (36, 15) reachable with the wall closed"
+  },
+  "plaqueByGate": {
+   "ok": true,
+   "why": "plaque 2 cells from the wall (owner: small plaque by the gate)"
+  },
+  "crystalCount": {
+   "ok": true,
+   "why": "3 crystals on floor 2 (module countFor: 2/3/3/4/4)"
+  },
+  "crystalsSoftLockFree": {
+   "ok": true,
+   "why": "with the crystals standing (solid) 0 cells are cut off"
+  },
+  "pass": true
+ }
+}

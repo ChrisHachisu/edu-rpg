@@ -42,4 +42,34 @@ for (let f = 1; f <= 5; f++) {
   for (; fr < 2000; fr++) { const [sx, sy] = w.soles(), dx = (to[0] + .5) * 48 - sx, dy = (to[1] + .5) * 48 - sy, d = Math.hypot(dx, dy); if (d < 4 || st.blown) break; w.frame({ x: dx / d, y: dy / d, m: 1 }, 16); }
   F.check(`f${f}: a crossing begun as the gust dies is dry (${(fr * 16 / 1000).toFixed(1)} s to cross, lull ${((z.period - z.active) * .185).toFixed(1)} s)`, !st.blown && (st.falls || 0) === falls0, { from, to, frames: fr });
 }
+// 4. SNFALL (owner 2026-12-07 "the falling effect looks cheap"): the fall plays its stages in order, about 1.2-1.8 s
+// from leaving the edge to standing, the stick is ignored the whole time (she is pushed against the wind), and she
+// ends on the plan's landing. Floor 1 lands on its own floor; floor 2 lands on floor 1 (the arrival is replayed by
+// loading floor 1 again, as the engine does after its floor change).
+for (const f of [1, 2]) {
+  const w = F.world('stormNest', f, 'gust-walkways'), P = w.plan, st = w.ctx.state, z = P.zones.find(q => q.kind === 'gustLane'), L = st.lanes.find(l => l.id === z.id), c = z.cells[0];
+  let n = 0; w.setSoles(24, 24); while (L.state !== 'lull' && n++ < 5000) w.frame(null, 8);
+  w.setSoles((c[0] + .5) * 48, (c[1] + .5) * 48); w.msgs.length = 0; n = 0;
+  while (!st.blown && n++ < 5000) w.frame(null, 8);
+  while (st.blown && st.blown.stage === 'push' && n++ < 8000) w.frame(null, 8);
+  const stick = { x: -z.dir[0] || 0.3, y: -z.dir[1] || 0.3, m: 1 }, pos = [], t0 = n; let ms = 0, moved = 0, last = w.soles().join(), lastStage = st.blown && st.blown.stage;
+  const run = (until) => { while (st.blown && !until() && n++ < 20000) { w.frame(stick, 16); ms += 16; const s = w.soles().join(), sg = st.blown ? st.blown.stage : 'done';
+    if (s !== last && sg === lastStage && sg !== 'push') moved++; last = s; lastStage = sg; } };
+  run(() => st.blown.stage === 'gone');
+  let log = (st.fallLog || []).slice(), at = null, msg = null;
+  if (f === 1) { const [sx, sy] = w.soles(); at = [1, Math.floor(sx / 48), Math.floor(sy / 48)]; msg = w.msgs.slice(-1)[0]; }
+  else { const mv = w.moves[0]; const w1 = F.world('stormNest', 1, 'gust-walkways');   // the same module instance carries the arrival
+    // the fake keeps one module per world: hand the pending arrival over by reloading THIS module on floor 1's plan
+    w.ctx.floor = 1; w.ctx.plan.mechanic = w1.plan.mechanic; w.setSoles((mv.spot.x + .5) * 48, (mv.spot.y + .5) * 48); w.msgs.length = 0; w.reload();
+    const st2 = w.ctx.state; lastStage = st2.blown && st2.blown.stage; last = w.soles().join();
+    while (st2.blown && n++ < 20000) { w.frame(stick, 16); ms += 16; const s = w.soles().join(), sg = st2.blown ? st2.blown.stage : 'done'; if (s !== last && sg === lastStage) moved++; last = s; lastStage = sg; }
+    log = (st2.fallLog || []).slice(); const [sx, sy] = w.soles(); at = [mv.floor, Math.floor(sx / 48), Math.floor(sy / 48)]; msg = w.msgs.slice(-1)[0];
+    w.frame(stick, 16); w.frame(stick, 16); }
+  const want = f === 1 ? ['tip', 'drop', 'dark', 'land', 'done'] : ['tip', 'drop', 'dark', 'gone', 'arrive', 'land', 'done'];
+  const onLanding = P.mechanic.fallLandings.some(l => l.landsOnFloor === at[0] && l.landsAt[0] === at[1] && l.landsAt[1] === at[2]);
+  F.check(`f${f}: the fall plays tip > drop > dark > ${f === 1 ? '' : 'gone > arrive > '}land in order and ends standing (${log.join(' > ')})`, JSON.stringify(log) === JSON.stringify(want), log);
+  F.check(`f${f}: the fall lasts about 1.2-1.8 s from the edge to standing (${ms} ms)`, ms >= 1200 && ms <= 1800, ms);
+  F.check(`f${f}: the stick moves her not at all during the fall (${moved} moved frames)`, moved === 0, moved);
+  F.check(`f${f}: she ends on the plan's landing ${JSON.stringify(at)} with the message`, onLanding && (f === 1 ? /swept you off/ : /floor below/).test(msg || ''), { at, msg });
+}
 F.done('gust-walkways.unit');

@@ -1,0 +1,543 @@
+{
+ "schema": "qok-floorplan-v1",
+ "dungeonId": "mistyGrotto",
+ "floor": 2,
+ "totalFloors": 5,
+ "width": 44,
+ "height": 32,
+ "cellPx": 48,
+ "name": "Darkfang Grotto",
+ "act": 1,
+ "title": "Three torches down",
+ "description": "A winding way from the stairs in the north-east to the stairs in the south-west, with three dark side caves.",
+ "style": "organic",
+ "mockup": true,
+ "legend": {
+  "#": "solid rock or wall",
+  ".": "floor"
+ },
+ "rows": [
+  "############################################",
+  "############################################",
+  "############################################",
+  "#######################################...##",
+  "##################...#.....................#",
+  "##################.........................#",
+  "##################.........................#",
+  "##################......##########.........#",
+  "##################################......####",
+  "#######...########################.....#####",
+  "######.......####################.....######",
+  "######........##################......######",
+  "######.........################......#######",
+  "######.........###############......########",
+  "#####.............###########......#########",
+  "####................#.............##########",
+  "###...............................##########",
+  "##......#...##....................##########",
+  "##.....##...####..................##########",
+  "##.....#....#######.............############",
+  "##.....#....############.......#############",
+  "##.....#....###############.....############",
+  "########...################.....############",
+  "#######......###############.....###########",
+  "######.......################......#########",
+  "######.......################.......########",
+  "######.........###############......########",
+  "######.........################.....########",
+  "########.......################.....########",
+  "###########...#################....#########",
+  "############################################",
+  "############################################"
+ ],
+ "assets": [
+  {
+   "kind": "stairsPrev",
+   "x": 40,
+   "y": 5
+  },
+  {
+   "kind": "stairsNext",
+   "x": 7,
+   "y": 27
+  },
+  {
+   "kind": "chest",
+   "x": 35,
+   "y": 28
+  },
+  {
+   "kind": "chest",
+   "x": 2,
+   "y": 20
+  },
+  {
+   "kind": "chest",
+   "x": 18,
+   "y": 6
+  },
+  {
+   "kind": "torch",
+   "x": 37,
+   "y": 5,
+   "walkable": true
+  },
+  {
+   "kind": "torch",
+   "x": 33,
+   "y": 10,
+   "walkable": true
+  },
+  {
+   "kind": "torch",
+   "x": 29,
+   "y": 15,
+   "walkable": true
+  },
+  {
+   "kind": "torch",
+   "x": 23,
+   "y": 15,
+   "walkable": true
+  },
+  {
+   "kind": "torch",
+   "x": 17,
+   "y": 16,
+   "walkable": true
+  },
+  {
+   "kind": "torch",
+   "x": 11,
+   "y": 16,
+   "walkable": true
+  },
+  {
+   "kind": "torch",
+   "x": 8,
+   "y": 21,
+   "walkable": true
+  },
+  {
+   "kind": "torch",
+   "x": 8,
+   "y": 23,
+   "walkable": true
+  },
+  {
+   "kind": "torch",
+   "x": 7,
+   "y": 25,
+   "walkable": true
+  }
+ ],
+ "zones": [],
+ "mechanic": {
+  "id": "a1-light-misty",
+  "params": {
+   "dark": 8,
+   "first": 18,
+   "mid": 34,
+   "full": 110,
+   "perFloor": true,
+   "spacing": 6.5,
+   "flags": "a1mech.torch.mistyGrotto.f<N>.<x>.<y>",
+   "noExtraTorches": true
+  },
+  "torchOrder": [
+   [
+    37,
+    5
+   ],
+   [
+    33,
+    10
+   ],
+   [
+    29,
+    15
+   ],
+   [
+    23,
+    15
+   ],
+   [
+    17,
+    16
+   ],
+   [
+    11,
+    16
+   ],
+   [
+    8,
+    21
+   ],
+   [
+    8,
+    23
+   ],
+   [
+    7,
+    25
+   ]
+  ]
+ },
+ "rooms": [
+  {
+   "name": "Landing",
+   "rect": [
+    33,
+    3,
+    43,
+    9
+   ]
+  },
+  {
+   "name": "Fang hall",
+   "rect": [
+    21,
+    13,
+    33,
+    20
+   ]
+  },
+  {
+   "name": "West cave",
+   "rect": [
+    6,
+    8,
+    14,
+    15
+   ]
+  },
+  {
+   "name": "Stairs cave",
+   "rect": [
+    5,
+    23,
+    15,
+    29
+   ]
+  },
+  {
+   "name": "Low nook",
+   "rect": [
+    30,
+    24,
+    36,
+    29
+   ]
+  },
+  {
+   "name": "High nook",
+   "rect": [
+    1,
+    18,
+    6,
+    22
+   ]
+  },
+  {
+   "name": "Back nook",
+   "rect": [
+    17,
+    3,
+    23,
+    8
+   ]
+  }
+ ],
+ "route": [
+  [
+   40,
+   5
+  ],
+  [
+   39,
+   5
+  ],
+  [
+   38,
+   5
+  ],
+  [
+   37,
+   5
+  ],
+  [
+   36,
+   5
+  ],
+  [
+   35,
+   5
+  ],
+  [
+   34,
+   5
+  ],
+  [
+   34,
+   6
+  ],
+  [
+   34,
+   7
+  ],
+  [
+   34,
+   8
+  ],
+  [
+   34,
+   9
+  ],
+  [
+   34,
+   10
+  ],
+  [
+   33,
+   10
+  ],
+  [
+   33,
+   11
+  ],
+  [
+   32,
+   11
+  ],
+  [
+   32,
+   12
+  ],
+  [
+   31,
+   12
+  ],
+  [
+   31,
+   13
+  ],
+  [
+   30,
+   13
+  ],
+  [
+   30,
+   14
+  ],
+  [
+   29,
+   14
+  ],
+  [
+   29,
+   15
+  ],
+  [
+   28,
+   15
+  ],
+  [
+   27,
+   15
+  ],
+  [
+   26,
+   15
+  ],
+  [
+   25,
+   15
+  ],
+  [
+   24,
+   15
+  ],
+  [
+   23,
+   15
+  ],
+  [
+   22,
+   15
+  ],
+  [
+   21,
+   15
+  ],
+  [
+   21,
+   16
+  ],
+  [
+   20,
+   16
+  ],
+  [
+   19,
+   16
+  ],
+  [
+   18,
+   16
+  ],
+  [
+   17,
+   16
+  ],
+  [
+   16,
+   16
+  ],
+  [
+   15,
+   16
+  ],
+  [
+   14,
+   16
+  ],
+  [
+   13,
+   16
+  ],
+  [
+   12,
+   16
+  ],
+  [
+   11,
+   16
+  ],
+  [
+   10,
+   16
+  ],
+  [
+   9,
+   16
+  ],
+  [
+   9,
+   17
+  ],
+  [
+   9,
+   18
+  ],
+  [
+   9,
+   19
+  ],
+  [
+   8,
+   19
+  ],
+  [
+   8,
+   20
+  ],
+  [
+   8,
+   21
+  ],
+  [
+   8,
+   22
+  ],
+  [
+   8,
+   23
+  ],
+  [
+   7,
+   23
+  ],
+  [
+   7,
+   24
+  ],
+  [
+   7,
+   25
+  ],
+  [
+   7,
+   26
+  ],
+  [
+   7,
+   27
+  ]
+ ],
+ "tests": {
+  "fails": [],
+  "rockBorder": {
+   "ok": true,
+   "why": "0 floor cells on the map edge"
+  },
+  "objectsOnFloor": {
+   "ok": true,
+   "why": "objects off the floor: []"
+  },
+  "allFloorReachable": {
+   "ok": true,
+   "why": "0 of 439 walkable cells unreachable from the arrival (40, 5)"
+  },
+  "pathsThreeWide": {
+   "ok": true,
+   "why": "0 floor cells in no 3x3 square of floor []"
+  },
+  "objectsReachable": {
+   "ok": true,
+   "why": "3 solid objects, unreachable: []"
+  },
+  "objectsAgainstWall": {
+   "ok": true,
+   "why": "solid objects standing in open ground (snag risk on a 3-wide way): []"
+  },
+  "goalReachable": {
+   "ok": true,
+   "why": "stairs down at (7, 27): 55 steps from the arrival"
+  },
+  "landing_stairsUp": {
+   "ok": true,
+   "why": "stairsUp at (40, 5): 8 walkable cells round it"
+  },
+  "landing_stairsDown": {
+   "ok": true,
+   "why": "stairsDown at (7, 27): 6 walkable cells round it"
+  },
+  "counts": {
+   "chests": 3,
+   "saves": 0,
+   "signs": 0,
+   "boss": 0,
+   "walkable": 439,
+   "routeSteps": 55,
+   "sideWays": 4,
+   "sideCells": 213
+  },
+  "torchesReachable": {
+   "ok": true,
+   "why": "9 torches, all on reachable floor: True"
+  },
+  "firstTorchNearArrival": {
+   "ok": true,
+   "why": "first torch 3 steps from the arrival (floor starts pitch black)"
+  },
+  "eachTorchVisibleFromLast": {
+   "ok": true,
+   "why": "torch chain (straight-line cells, line of sight): (37, 5)->(33, 10) 6.4; (33, 10)->(29, 15) 6.4; (29, 15)->(23, 15) 6.0; (23, 15)->(17, 16) 6.1; (17, 16)->(11, 16) 6.0; (11, 16)->(8, 21) 5.8; (8, 21)->(8, 23) 2.0; (8, 23)->(7, 25) 2.2"
+  },
+  "torchByStairsDown": {
+   "ok": true,
+   "why": "nearest torch 2.0 cells from the stairs down"
+  },
+  "pass": true
+ }
+}

@@ -318,6 +318,24 @@ def forge_lever(plate, on):
     return np.asarray(im.resize((48, 60), Image.LANCZOS)).astype(np.float32)
 
 
+def painted_forge(atlas):
+    """review3 (Chris 2026-12-08): the painted troughs/turntables and lever replace the relief-lit ones in the atlas
+    rows t*/r* and frames lever0/1, at 1x, from the shipped 2x pictures in r3-art/ (cut from the Codex sheets
+    forge-troughs try2 / forge-lever try3 by the install worker). Skipped when those files are absent."""
+    r3 = os.path.join(os.path.dirname(OUT_B), "r3-art")
+    tp = os.path.join(r3, "forge-troughs.webp")
+    if os.path.exists(tp):
+        T = Image.open(tp).convert("RGBA")
+        for m in range(1, 16):
+            for row in (0, 1):
+                atlas[row * TS:(row + 1) * TS, m * TS:(m + 1) * TS] = np.asarray(
+                    T.crop(((m - 1) * 192, row * 192, m * 192, (row + 1) * 192)).resize((TS, TS), Image.LANCZOS), np.float32)
+    for on in (0, 1):
+        lp = os.path.join(r3, f"forge-lever{on}.png")
+        if os.path.exists(lp):
+            atlas[3 * TS:3 * TS + 60, 96 + 48 * on:144 + 48 * on] = np.asarray(Image.open(lp).convert("RGBA").resize((48, 60), Image.LANCZOS), np.float32)
+
+
 def forge():
     did = "volcanicForge"
     floor = mat(did, "floor", 192 * F)
@@ -341,6 +359,7 @@ def forge():
     atlas[y:y + 48, 192:240, :3] = forge_deck(floor)
     atlas[y:y + 48, 192:240, 3] = 255
     atlas[y:y + 96, 288:384] = forge_frame(plate)
+    painted_forge(atlas)
     im = Image.fromarray(np.clip(atlas, 0, 255).astype(np.uint8), "RGBA")
     p = os.path.join(OUT_B, "forge.webp")
     im.save(p, "WEBP", quality=92, method=6, exact=True)

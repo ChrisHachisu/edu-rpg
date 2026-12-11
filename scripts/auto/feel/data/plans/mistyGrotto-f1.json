@@ -1,0 +1,480 @@
+{
+ "schema": "qok-floorplan-v1",
+ "dungeonId": "mistyGrotto",
+ "floor": 1,
+ "totalFloors": 5,
+ "width": 40,
+ "height": 30,
+ "cellPx": 48,
+ "name": "Darkfang Grotto",
+ "act": 1,
+ "title": "Into the dark",
+ "description": "Pitch black from the first step. The first torch lies just inside the mouth; each torch shows the next. Two side caves hold treasure in the dark.",
+ "style": "organic",
+ "mockup": true,
+ "legend": {
+  "#": "solid rock or wall",
+  ".": "floor"
+ },
+ "rows": [
+  "########################################",
+  "########################################",
+  "########################################",
+  "########################################",
+  "########....####################...#####",
+  "######......################.......#####",
+  "#####.......##############.........#####",
+  "#####.......############...........#####",
+  "#####........##########........#########",
+  "#####.........####...........###########",
+  "######.........##...........############",
+  "##########................##############",
+  "###########.............################",
+  "############..........##################",
+  "#############..........#################",
+  "##############..........################",
+  "################.........###############",
+  "###################.......##############",
+  "#####################......#############",
+  "######################.......###########",
+  "#######################......###########",
+  "########################........########",
+  "########...##############..........#####",
+  "########..............##............####",
+  "########............................####",
+  "########........................#...####",
+  "###########...####..........#...########",
+  "#############################...########",
+  "#############################...########",
+  "########################################"
+ ],
+ "assets": [
+  {
+   "kind": "mouth",
+   "x": 30,
+   "y": 28,
+   "side": "down"
+  },
+  {
+   "kind": "save",
+   "x": 35,
+   "y": 24
+  },
+  {
+   "kind": "sign",
+   "x": 25,
+   "y": 22,
+   "text": "dungeon.mistyGrotto.plaque"
+  },
+  {
+   "kind": "stairsNext",
+   "x": 6,
+   "y": 6
+  },
+  {
+   "kind": "chest",
+   "x": 34,
+   "y": 6
+  },
+  {
+   "kind": "chest",
+   "x": 8,
+   "y": 24
+  },
+  {
+   "kind": "torch",
+   "x": 29,
+   "y": 26,
+   "walkable": true
+  },
+  {
+   "kind": "torch",
+   "x": 27,
+   "y": 25,
+   "walkable": true
+  },
+  {
+   "kind": "torch",
+   "x": 24,
+   "y": 20,
+   "walkable": true
+  },
+  {
+   "kind": "torch",
+   "x": 20,
+   "y": 17,
+   "walkable": true
+  },
+  {
+   "kind": "torch",
+   "x": 15,
+   "y": 15,
+   "walkable": true
+  },
+  {
+   "kind": "torch",
+   "x": 11,
+   "y": 11,
+   "walkable": true
+  },
+  {
+   "kind": "torch",
+   "x": 7,
+   "y": 10,
+   "walkable": true
+  },
+  {
+   "kind": "torch",
+   "x": 6,
+   "y": 8,
+   "walkable": true
+  }
+ ],
+ "zones": [],
+ "mechanic": {
+  "id": "a1-light-misty",
+  "params": {
+   "dark": 8,
+   "first": 18,
+   "mid": 34,
+   "full": 110,
+   "perFloor": true,
+   "spacing": 6,
+   "flags": "a1mech.torch.mistyGrotto.f<N>.<x>.<y>",
+   "noExtraTorches": true
+  },
+  "torchOrder": [
+   [
+    29,
+    26
+   ],
+   [
+    27,
+    25
+   ],
+   [
+    24,
+    20
+   ],
+   [
+    20,
+    17
+   ],
+   [
+    15,
+    15
+   ],
+   [
+    11,
+    11
+   ],
+   [
+    7,
+    10
+   ],
+   [
+    6,
+    8
+   ]
+  ]
+ },
+ "rooms": [
+  {
+   "name": "Mouth cave",
+   "rect": [
+    25,
+    20,
+    35,
+    26
+   ]
+  },
+  {
+   "name": "Middle cave",
+   "rect": [
+    13,
+    9,
+    23,
+    16
+   ]
+  },
+  {
+   "name": "Stairs cave",
+   "rect": [
+    4,
+    4,
+    12,
+    10
+   ]
+  },
+  {
+   "name": "East nook",
+   "rect": [
+    29,
+    3,
+    35,
+    8
+   ]
+  },
+  {
+   "name": "West nook",
+   "rect": [
+    7,
+    21,
+    13,
+    26
+   ]
+  }
+ ],
+ "route": [
+  [
+   30,
+   28
+  ],
+  [
+   29,
+   28
+  ],
+  [
+   29,
+   27
+  ],
+  [
+   29,
+   26
+  ],
+  [
+   29,
+   25
+  ],
+  [
+   28,
+   25
+  ],
+  [
+   27,
+   25
+  ],
+  [
+   26,
+   25
+  ],
+  [
+   26,
+   24
+  ],
+  [
+   26,
+   23
+  ],
+  [
+   26,
+   22
+  ],
+  [
+   26,
+   21
+  ],
+  [
+   25,
+   21
+  ],
+  [
+   24,
+   21
+  ],
+  [
+   24,
+   20
+  ],
+  [
+   23,
+   20
+  ],
+  [
+   23,
+   19
+  ],
+  [
+   22,
+   19
+  ],
+  [
+   22,
+   18
+  ],
+  [
+   21,
+   18
+  ],
+  [
+   21,
+   17
+  ],
+  [
+   20,
+   17
+  ],
+  [
+   19,
+   17
+  ],
+  [
+   19,
+   16
+  ],
+  [
+   18,
+   16
+  ],
+  [
+   17,
+   16
+  ],
+  [
+   16,
+   16
+  ],
+  [
+   16,
+   15
+  ],
+  [
+   15,
+   15
+  ],
+  [
+   14,
+   15
+  ],
+  [
+   14,
+   14
+  ],
+  [
+   13,
+   14
+  ],
+  [
+   13,
+   13
+  ],
+  [
+   12,
+   13
+  ],
+  [
+   12,
+   12
+  ],
+  [
+   11,
+   12
+  ],
+  [
+   11,
+   11
+  ],
+  [
+   10,
+   11
+  ],
+  [
+   10,
+   10
+  ],
+  [
+   9,
+   10
+  ],
+  [
+   8,
+   10
+  ],
+  [
+   7,
+   10
+  ],
+  [
+   6,
+   10
+  ],
+  [
+   6,
+   9
+  ],
+  [
+   6,
+   8
+  ],
+  [
+   6,
+   7
+  ],
+  [
+   6,
+   6
+  ]
+ ],
+ "tests": {
+  "fails": [],
+  "rockBorder": {
+   "ok": true,
+   "why": "0 floor cells on the map edge"
+  },
+  "objectsOnFloor": {
+   "ok": true,
+   "why": "objects off the floor: []"
+  },
+  "allFloorReachable": {
+   "ok": true,
+   "why": "0 of 324 walkable cells unreachable from the arrival (30, 28)"
+  },
+  "pathsThreeWide": {
+   "ok": true,
+   "why": "0 floor cells in no 3x3 square of floor []"
+  },
+  "objectsReachable": {
+   "ok": true,
+   "why": "4 solid objects, unreachable: []"
+  },
+  "objectsAgainstWall": {
+   "ok": true,
+   "why": "solid objects standing in open ground (snag risk on a 3-wide way): []"
+  },
+  "goalReachable": {
+   "ok": true,
+   "why": "stairs down at (6, 6): 46 steps from the arrival"
+  },
+  "landing_stairsDown": {
+   "ok": true,
+   "why": "stairsDown at (6, 6): 7 walkable cells round it"
+  },
+  "counts": {
+   "chests": 2,
+   "saves": 1,
+   "signs": 1,
+   "boss": 0,
+   "walkable": 324,
+   "routeSteps": 46,
+   "sideWays": 4,
+   "sideCells": 167
+  },
+  "torchesReachable": {
+   "ok": true,
+   "why": "8 torches, all on reachable floor: True"
+  },
+  "firstTorchNearArrival": {
+   "ok": true,
+   "why": "first torch 3 steps from the arrival (floor starts pitch black)"
+  },
+  "eachTorchVisibleFromLast": {
+   "ok": true,
+   "why": "torch chain (straight-line cells, line of sight): (29, 26)->(27, 25) 2.2; (27, 25)->(24, 20) 5.8; (24, 20)->(20, 17) 5.0; (20, 17)->(15, 15) 5.4; (15, 15)->(11, 11) 5.7; (11, 11)->(7, 10) 4.1; (7, 10)->(6, 8) 2.2"
+  },
+  "torchByStairsDown": {
+   "ok": true,
+   "why": "nearest torch 2.0 cells from the stairs down"
+  },
+  "pass": true
+ }
+}

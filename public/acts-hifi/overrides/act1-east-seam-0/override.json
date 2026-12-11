@@ -1,0 +1,22 @@
+{
+ "id": "act1-east-seam-0",
+ "origin": [
+  154,
+  218
+ ],
+ "rows": 16,
+ "pixelsPerCell": 32,
+ "depths": {
+  "base": 1.26,
+  "front": 10.51
+ },
+ "tiles": [
+  {
+   "x": 154,
+   "cols": 12,
+   "base": "base-0.png"
+  }
+ ],
+ "collision": "unchanged",
+ "note": "day 4 OW-05: whole Act 1 cliff panels over the grass strip and the straight Act 1 / Act 2 line at x 164"
+}

@@ -92,11 +92,43 @@
       g.fillStyle = '#31425e'; g.fillRect(11, 44, 26, 3); g.fillStyle = '#dff1ff'; g.beginPath(); g.arc(24, 50, 3.5, 0, Math.PI * 2); g.fill();
     });
   }
+  // Painted bell (review3 frost-bell try1, Chris 2026-12-08): the frame and the bell are two pictures cut from one sheet,
+  // shipped at 2x in r3-art/ and shown at the drawn 48x64. The frame stands still; the bell hangs at its yoke (PIVOT,
+  // texture px of the 96x128 picture) and only it swings when rung. The drawn bell stands in until both PNGs have
+  // loaded. localStorage 'qok-r2-sprites' = '0': the drawn bell only.
+  var R3 = (function () { var on = true, I = {}; try { on = window.localStorage.getItem('qok-r2-sprites') !== '0'; } catch (e) {}
+    function im(f) { var o = I[f]; if (!o && on && typeof Image === 'function') { o = I[f] = new Image(); o.onload = function () { o.__ok = true; }; o.src = 'acts-dungeons/modules/r3-art/' + f; } return o; }
+    return { pre: function (l) { for (var i = 0; i < l.length; i++) im(l[i]); },
+      key: function (sc, f) { var o = im(f); if (!o || !o.__ok) return null; var k = 'r3_' + f; try { if (!sc.textures.exists(k)) sc.textures.addImage(k, o); } catch (e) { return null; } return k; } }; })();
+  R3.pre(['frost-bell-frame.png', 'frost-bell-bell.png']);
+  var PIVOT = [49.7, 29];
+  function bellLook(ctx, e) {                                                 // once both PNGs are in: painted frame + its own swinging bell
+    if (e.part) return; var sc = ctx.scene, kf = R3.key(sc, 'frost-bell-frame.png'), kb = R3.key(sc, 'frost-bell-bell.png'); if (!kf || !kb) return;
+    e.setTexture(kf); e.setDisplaySize(48, 64);
+    e.part = ctx.own(sc.add.image(e.x + (PIVOT[0] - 48) / 2, e.y - (128 - PIVOT[1]) / 2, kb).setOrigin(PIVOT[0] / 96, PIVOT[1] / 128).setDisplaySize(48, 64).setDepth(e.depth + 0.001));
+  }
+  // Day 4 (DC-10): the block's picture is a boulder on a floor plinth a little wider than its cell. Sorted as one
+  // picture, the plinth's rim hid her right half when she stood beside the block to push it. The plinth lies on
+  // the floor, so the whole picture is now drawn once under her (`.under`), and only the boulder (the picture
+  // without the plinth's rim: BOULDER, texture px) keeps the old in-front / behind sorting.
+  // localStorage 'qok-d4-looks' = '0': one picture, sorted whole, as before.
+  var LOOKS = (function () { try { return window.localStorage.getItem('qok-d4-looks') !== '0'; } catch (e) { return true; } })();
+  var BOULDER = [15, 0, 82, 90];                                             // x, y, w, h of the boulder inside the 112 x 108 picture
+  // Chris 2026-12-10 ("the ice block movement is a bit too quick and the scaling is not realistic"): the block is shown
+  // at ONE fixed size, its plinth exactly one puzzle cell wide (BW x BH: the 112 x 108 picture at 96 / 112), set once
+  // and never tweened (no scale, squash or stretch anywhere: a slide moves x/y only, sinking and the bell only fade).
+  // Before, the picture stood at its own 112 x 108, its plinth 16 px wider than the cell it sat on.
+  // The slide is heavy: it starts from rest, gathers speed and eases to a stop (SLIDE_EASE), about half the old
+  // speed (SLIDE_MS: 180 ms + 140 ms a cell, at most 1.1 s; was 90 + 70 a cell, at most 0.52 s).
+  var BW = C, BH = Math.round(C * 108 / 112), BOY = 5, SLIDE_EASE = 'Sine.easeInOut', SINK_FADE = 320;
+  function slideMs(cells) { return Math.min(1100, 180 + cells * 140); }
+  function both(e) { return e.under ? [e, e.under] : [e]; }
   function build(ctx) {
     var S = ctx.state, K = S.K, sc = ctx.scene, kb = K.art(sc, 'ice-block'), kr = K.art(sc, 'ice-bridge'); if (!kb || !kr) return;
     S.spr = { blk: {}, br: {}, bell: {}, kb: kb, kr: kr };
     for (var i = 0; i < S.rooms.length; i++) { var R = S.rooms[i], j;
-      for (j = 0; j < R.blocks.length; j++) S.spr.blk[R.id + '.' + j] = ctx.own(sc.add.image(0, 0, kb).setOrigin(0.5, 1).setVisible(false));
+      for (j = 0; j < R.blocks.length; j++) { var top = S.spr.blk[R.id + '.' + j] = ctx.own(sc.add.image(0, 0, kb).setOrigin(0.5, 1).setDisplaySize(BW, BH).setVisible(false));
+        if (LOOKS) { top.under = ctx.own(sc.add.image(0, 0, kb).setOrigin(0.5, 1).setDisplaySize(BW, BH).setDepth(ctx.depth.ground + 0.5).setVisible(false)); try { top.setCrop(BOULDER[0], BOULDER[1], BOULDER[2], BOULDER[3]); } catch (x) {} } }
       for (j = 0; j < R.need; j++) { var p = cellPx(R, R.gw + j, R.row);
         S.spr.br[R.id + '.' + j] = ctx.own(sc.add.image(p[0] + C / 2, p[1] + C / 2, kr).setDisplaySize(C + 2, C + 2).setDepth(ctx.depth.ground + 0.2).setVisible(j < R.fill)); }
       if (R.bell) S.spr.bell[R.id] = ctx.own(sc.add.image(R.bell.x * T + T / 2, R.bell.y * T + T - 2, bellTex(sc, K)).setOrigin(0.5, 1));
@@ -105,17 +137,21 @@
   function sync(ctx, R) {                                                     // sprites to the model (no animation)
     var S = ctx.state; if (!S.spr) return;
     for (var j = 0; j < R.blocks.length; j++) { var e = S.spr.blk[R.id + '.' + j], b = R.blocks[j];
-      if (!b) { e.setVisible(false); continue; } var p = cellPx(R, b[0], b[1]); e.setPosition(p[0] + C / 2, p[1] + C + 6).setVisible(true).setAlpha(1); }
+      if (!b) { e.setVisible(false); if (e.under) e.under.setVisible(false); continue; } var p = cellPx(R, b[0], b[1]); e.setPosition(p[0] + C / 2, p[1] + C + BOY).setVisible(true).setAlpha(1);
+      if (e.under) e.under.setPosition(e.x, e.y).setVisible(true).setAlpha(1); }
     for (j = 0; j < R.need; j++) S.spr.br[R.id + '.' + j].setVisible(j < R.fill);
   }
   function slide(ctx, R, k, res) {
-    var S = ctx.state, e = S.spr && S.spr.blk[R.id + '.' + k], p = cellPx(R, res.to[0], res.to[1]), ms = Math.min(520, 90 + res.cells * 70);
-    S.busy = ms + 60;
+    var S = ctx.state, e = S.spr && S.spr.blk[R.id + '.' + k], p = cellPx(R, res.to[0], res.to[1]), ms = slideMs(res.cells);
+    S.busy = ms + 60 + (res.sunk ? SINK_FADE : 0); S.slideMs = ms;
     if (!e) return;
-    var done = function () { if (res.sunk) { e.setVisible(false); var br = S.spr.br[R.id + '.' + (R.fill - 1)]; if (br) { br.setVisible(true).setAlpha(0.2);
-        try { ctx.scene.tweens.add({ targets: br, alpha: 1, duration: 260 }); } catch (x) { br.setAlpha(1); } } } };
-    try { ctx.scene.tweens.add({ targets: e, x: p[0] + C / 2, y: p[1] + C + 6, duration: ms, ease: 'Sine.easeOut', onComplete: done }); }
-    catch (x) { e.setPosition(p[0] + C / 2, p[1] + C + 6); done(); }
+    var done = function () { if (!res.sunk) return;                          // in the water: the block fades out as the bridge fades in (no scaling)
+      var hide = function () { e.setVisible(false).setAlpha(1); if (e.under) e.under.setVisible(false).setAlpha(1); };
+      try { ctx.scene.tweens.add({ targets: both(e), alpha: 0, duration: SINK_FADE, ease: 'Sine.easeIn', onComplete: hide }); } catch (x) { hide(); }
+      var br = S.spr.br[R.id + '.' + (R.fill - 1)]; if (br) { br.setVisible(true).setAlpha(0);
+        try { ctx.scene.tweens.add({ targets: br, alpha: 1, duration: SINK_FADE + 100 }); } catch (x) { br.setAlpha(1); } } };
+    try { ctx.scene.tweens.add({ targets: both(e), x: p[0] + C / 2, y: p[1] + C + BOY, duration: ms, ease: SLIDE_EASE, onComplete: done }); }
+    catch (x) { e.setPosition(p[0] + C / 2, p[1] + C + BOY); if (e.under) e.under.setPosition(e.x, e.y); done(); }
   }
 
   // Which block is she leaning on, and which way? The sole point sits just outside the block's
@@ -143,13 +179,13 @@
   }
   function ring(ctx, R) {
     var S = ctx.state, K = S.K, changed = bell(R); store(ctx, R); sync(ctx, R); S.rings = (S.rings || 0) + 1;
-    if (changed && S.spr) for (var j = 0; j < R.blocks.length; j++) { var e = S.spr.blk[R.id + '.' + j]; e.setAlpha(0.15); try { ctx.scene.tweens.add({ targets: e, alpha: 1, duration: 420 }); } catch (x) { e.setAlpha(1); } }
-    var bs = S.spr && S.spr.bell[R.id]; if (bs) { try { ctx.scene.tweens.add({ targets: bs, angle: 9, duration: 90, yoyo: true, repeat: 3 }); } catch (x) {} }
+    if (changed && S.spr) for (var j = 0; j < R.blocks.length; j++) { var e = S.spr.blk[R.id + '.' + j]; e.setAlpha(0.15); if (e.under) e.under.setAlpha(0.15); try { ctx.scene.tweens.add({ targets: both(e), alpha: 1, duration: 420 }); } catch (x) { e.setAlpha(1); if (e.under) e.under.setAlpha(1); } }
+    var bs = S.spr && S.spr.bell[R.id]; if (bs && bs.part) bs = bs.part; if (bs) { try { ctx.scene.tweens.add({ targets: bs, angle: 9, duration: 90, yoyo: true, repeat: 3 }); } catch (x) {} }
     ctx.say(K.text(changed ? 'd2.ice.bell' : 'd2.ice.bellIdle'));
   }
 
   D.register('push-ice', {
-    logic: { model: model, push: push, bell: bell, pack: pack, cellPx: cellPx, bridgeZone: bridgeZone, solidRect: solidRect, leaning: leaning },
+    logic: { model: model, push: push, bell: bell, pack: pack, cellPx: cellPx, bridgeZone: bridgeZone, solidRect: solidRect, leaning: leaning, slideMs: slideMs, BW: BW, BH: BH, SLIDE_EASE: SLIDE_EASE },
     load: function (ctx) { ready(ctx); },
     tick: function (ctx, dt) {
       if (!ready(ctx)) return;
@@ -157,7 +193,7 @@
       if (S.busy > 0) { S.busy -= dt; if (S.sayAt !== undefined && S.busy <= 0) { S.sayAt = undefined; ctx.say(K.text('d2.ice.bridge')); } }
       if (S.spr) { var h = ctx.hero(); if (!h) return; var k, e;
         for (k in S.spr.blk) { e = S.spr.blk[k]; if (e.visible) { var d = h.footY < e.y - 12 ? 10.5 : 9.5; if (e.depth !== d) e.setDepth(d); } }
-        for (k in S.spr.bell) { e = S.spr.bell[k]; var d2 = h.footY < e.y - 6 ? 10.5 : 9.5; if (e.depth !== d2) e.setDepth(d2); } }
+        for (k in S.spr.bell) { e = S.spr.bell[k]; bellLook(ctx, e); var d2 = h.footY < e.y - 6 ? 10.5 : 9.5; if (e.depth !== d2) { e.setDepth(d2); if (e.part) e.part.setDepth(d2 + 0.001); } } }
     },
     input: function (ctx, stick, px, py) {                                    // leaning on a block for HOLD ms pushes it
       if (!ready(ctx)) return undefined;

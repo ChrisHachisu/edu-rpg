@@ -2,9 +2,9 @@
  "id": "act1-north-seam",
  "origin": [
   16,
-  213
+  211
  ],
- "rows": 12,
+ "rows": 13,
  "pixelsPerCell": 32,
  "depths": {
   "base": 1.26,
@@ -14,45 +14,39 @@
   {
    "x": 64,
    "cols": 16,
-   "base": "base-3.png",
-   "front": "front-3.png"
+   "base": "base-3.png"
   },
   {
    "x": 80,
    "cols": 16,
-   "base": "base-4.png",
-   "front": "front-4.png"
+   "base": "base-4.png"
   },
   {
    "x": 96,
    "cols": 16,
-   "base": "base-5.png",
-   "front": "front-5.png"
+   "base": "base-5.png"
   },
   {
    "x": 112,
    "cols": 16,
-   "base": "base-6.png",
-   "front": "front-6.png"
+   "base": "base-6.png"
   },
   {
    "x": 128,
    "cols": 16,
-   "base": "base-7.png",
-   "front": "front-7.png"
+   "base": "base-7.png"
   },
   {
    "x": 144,
    "cols": 16,
-   "base": "base-8.png",
-   "front": "front-8.png"
+   "base": "base-8.png"
   },
   {
    "x": 160,
-   "cols": 4,
+   "cols": 10,
    "base": "base-9.png"
   }
  ],
  "collision": "unchanged",
- "note": "fix5: replaces the build 91 island edge (water strip + cut tops) where Act 1 meets Act 5"
+ "note": "day 4 OW-05 (OR2): whole Act 1 cliff panels behind Act 1's range at the Act 1 / Act 5 line; Act 1 kit only, no cut panels; shows inside Act 1's plate only over the water strip painted on mountain cells"
 }

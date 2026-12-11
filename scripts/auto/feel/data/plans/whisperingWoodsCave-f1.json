@@ -1,0 +1,452 @@
+{
+ "schema": "qok-floorplan-v1",
+ "dungeonId": "whisperingWoodsCave",
+ "floor": 1,
+ "totalFloors": 3,
+ "width": 36,
+ "height": 30,
+ "cellPx": 48,
+ "name": "Whispering Woods Cave",
+ "act": 1,
+ "title": "Follow the fireflies",
+ "description": "A small root cave. From the middle cave the fireflies run to the stairs; two side caves hold treasure.",
+ "style": "organic",
+ "mockup": true,
+ "legend": {
+  "#": "solid rock or wall",
+  ".": "floor"
+ },
+ "rows": [
+  "####################################",
+  "####################################",
+  "####################################",
+  "####################################",
+  "###########################....#####",
+  "########################.......#####",
+  "#######################........#####",
+  "#######################........#####",
+  "#####...##############.......#######",
+  "####........#######........#########",
+  "####...........##.........##########",
+  "####.....................###########",
+  "####....................############",
+  "###########............#############",
+  "#############..........#############",
+  "#############.........##############",
+  "##############......################",
+  "##############......################",
+  "#############......#################",
+  "#############.....##################",
+  "###########......###################",
+  "#########.......###########....#####",
+  "#########.........########.....#####",
+  "#########......................#####",
+  "##########....................######",
+  "###########...................######",
+  "############...#####################",
+  "############...#####################",
+  "############...#####################",
+  "####################################"
+ ],
+ "assets": [
+  {
+   "kind": "mouth",
+   "x": 13,
+   "y": 28,
+   "side": "down"
+  },
+  {
+   "kind": "save",
+   "x": 9,
+   "y": 22
+  },
+  {
+   "kind": "sign",
+   "x": 10,
+   "y": 24,
+   "text": "dungeon.whisperingWoodsCave.plaque"
+  },
+  {
+   "kind": "stairsNext",
+   "x": 29,
+   "y": 5
+  },
+  {
+   "kind": "chest",
+   "x": 4,
+   "y": 10
+  },
+  {
+   "kind": "chest",
+   "x": 30,
+   "y": 23
+  }
+ ],
+ "zones": [],
+ "mechanic": {
+  "id": "a1-light-woods",
+  "params": {
+   "beat": 3.2,
+   "run": 1.5,
+   "fade": 1.5,
+   "perCell": 0.75,
+   "minFlies": 13,
+   "trigger": "none (fixed beat)"
+  },
+  "fireflies": {
+   "origin": [
+    18,
+    13
+   ],
+   "route": [
+    [
+     18,
+     13
+    ],
+    [
+     19,
+     13
+    ],
+    [
+     20,
+     13
+    ],
+    [
+     21,
+     13
+    ],
+    [
+     22,
+     13
+    ],
+    [
+     22,
+     12
+    ],
+    [
+     23,
+     12
+    ],
+    [
+     23,
+     11
+    ],
+    [
+     24,
+     11
+    ],
+    [
+     24,
+     10
+    ],
+    [
+     25,
+     10
+    ],
+    [
+     25,
+     9
+    ],
+    [
+     26,
+     9
+    ],
+    [
+     26,
+     8
+    ],
+    [
+     27,
+     8
+    ],
+    [
+     28,
+     8
+    ],
+    [
+     28,
+     7
+    ],
+    [
+     29,
+     7
+    ],
+    [
+     29,
+     6
+    ],
+    [
+     29,
+     5
+    ]
+   ],
+   "target": [
+    29,
+    5
+   ]
+  }
+ },
+ "rooms": [
+  {
+   "name": "Mouth cave",
+   "rect": [
+    8,
+    20,
+    18,
+    26
+   ]
+  },
+  {
+   "name": "Middle cave",
+   "rect": [
+    13,
+    9,
+    23,
+    16
+   ]
+  },
+  {
+   "name": "Stairs cave",
+   "rect": [
+    23,
+    3,
+    31,
+    8
+   ]
+  },
+  {
+   "name": "Root nook",
+   "rect": [
+    3,
+    7,
+    9,
+    12
+   ]
+  },
+  {
+   "name": "Moss nook",
+   "rect": [
+    25,
+    20,
+    31,
+    25
+   ]
+  }
+ ],
+ "route": [
+  [
+   13,
+   28
+  ],
+  [
+   14,
+   28
+  ],
+  [
+   14,
+   27
+  ],
+  [
+   14,
+   26
+  ],
+  [
+   14,
+   25
+  ],
+  [
+   15,
+   25
+  ],
+  [
+   15,
+   24
+  ],
+  [
+   15,
+   23
+  ],
+  [
+   15,
+   22
+  ],
+  [
+   15,
+   21
+  ],
+  [
+   15,
+   20
+  ],
+  [
+   16,
+   20
+  ],
+  [
+   16,
+   19
+  ],
+  [
+   17,
+   19
+  ],
+  [
+   17,
+   18
+  ],
+  [
+   18,
+   18
+  ],
+  [
+   18,
+   17
+  ],
+  [
+   19,
+   17
+  ],
+  [
+   19,
+   16
+  ],
+  [
+   19,
+   15
+  ],
+  [
+   20,
+   15
+  ],
+  [
+   21,
+   15
+  ],
+  [
+   21,
+   14
+  ],
+  [
+   22,
+   14
+  ],
+  [
+   22,
+   13
+  ],
+  [
+   22,
+   12
+  ],
+  [
+   23,
+   12
+  ],
+  [
+   23,
+   11
+  ],
+  [
+   24,
+   11
+  ],
+  [
+   24,
+   10
+  ],
+  [
+   25,
+   10
+  ],
+  [
+   25,
+   9
+  ],
+  [
+   26,
+   9
+  ],
+  [
+   26,
+   8
+  ],
+  [
+   27,
+   8
+  ],
+  [
+   28,
+   8
+  ],
+  [
+   28,
+   7
+  ],
+  [
+   29,
+   7
+  ],
+  [
+   29,
+   6
+  ],
+  [
+   29,
+   5
+  ]
+ ],
+ "tests": {
+  "fails": [],
+  "rockBorder": {
+   "ok": true,
+   "why": "0 floor cells on the map edge"
+  },
+  "objectsOnFloor": {
+   "ok": true,
+   "why": "objects off the floor: []"
+  },
+  "allFloorReachable": {
+   "ok": true,
+   "why": "0 of 265 walkable cells unreachable from the arrival (13, 28)"
+  },
+  "pathsThreeWide": {
+   "ok": true,
+   "why": "0 floor cells in no 3x3 square of floor []"
+  },
+  "objectsReachable": {
+   "ok": true,
+   "why": "4 solid objects, unreachable: []"
+  },
+  "objectsAgainstWall": {
+   "ok": true,
+   "why": "solid objects standing in open ground (snag risk on a 3-wide way): []"
+  },
+  "goalReachable": {
+   "ok": true,
+   "why": "stairs down at (29, 5): 39 steps from the arrival"
+  },
+  "landing_stairsDown": {
+   "ok": true,
+   "why": "stairsDown at (29, 5): 8 walkable cells round it"
+  },
+  "counts": {
+   "chests": 2,
+   "saves": 1,
+   "signs": 1,
+   "boss": 0,
+   "walkable": 265,
+   "routeSteps": 39,
+   "sideWays": 3,
+   "sideCells": 130
+  },
+  "fireflyOriginInMiddle": {
+   "ok": true,
+   "why": "origin (18, 13), centroid (18,16), reachable True"
+  },
+  "fireflyRouteToStairs": {
+   "ok": true,
+   "why": "firefly route 20 cells from the cave middle to the stairs"
+  },
+  "pass": true
+ }
+}

@@ -129,10 +129,13 @@ T['lava-channels'] = () => {
 
 
 // ---- guard-lanterns -----------------------------------------------------------------------------
+// The plan's lit cells (localStorage 'qok-guard-cones' = '0', the kill switch of the 10 Dec vision cones below).
 T['guard-lanterns'] = () => {
   for (const fid of U.floorsOf('demonBarracks')) {
     const H = U.load('guard-lanterns'), c = H.ctxFor(fid), M = H.mod, Lg = M.logic;
+    H.win.localStorage = { getItem: k => (k === 'qok-guard-cones' ? '0' : null) };
     M.load(c); const S = c.state, md = S.M, P = c.mechanic.params.periodTicks;
+    ok(`${fid}: the switch at '0' plays the plan's lit cells`, !md.cones);
     const assets = c.plan.mech.filter(a => a.kind === 'guard');
     ok(`${fid}: every guard modelled, period ${P}`, md.guards.length === assets.length && md.guards.length > 0 && md.period === P);
     for (const g of md.guards) {
@@ -168,12 +171,67 @@ T['guard-lanterns'] = () => {
 };
 
 
+// ---- guard-lanterns: the vision cone (owner, 10 Dec 2026: "The field should represent the enemies visual field.") ----
+// The light is each guard's field of view: from its eyes along its facing, out to the range, cut by walls and pillars,
+// turning with it; one polygon, drawn and tested (her soles inside it = seen).
+T['guard-cones'] = () => {
+  let coneHidden = 0;
+  for (const fid of U.floorsOf('demonBarracks')) {
+    const H = U.load('guard-lanterns'), c = H.ctxFor(fid), M = H.mod, Lg = M.logic;
+    M.load(c); const S = c.state, md = S.M, P = c.mechanic.params.periodTicks, prm = c.mechanic.params;
+    if (!ok(`${fid}: the vision cone is the default`, md.cones === true && Lg.conesOn && Lg.conesOn() === true, { cones: md.cones })) continue;
+    const solid = (x, y) => { const ch = c.terrain(Math.floor(x / 48), Math.floor(y / 48)); return ch === '#' || ch === 'p'; };
+    let far = 0, through = 0, wide = 0, n = 0, aimBad = 0, turns = 0, turnBad = 0;
+    for (const g of md.guards) for (let t = 0; t < P; t += 0.5) {
+      const poly = Lg.visionPoly(c, md, g, t), [ex, ey, ang] = poly.eye; n++;
+      if (Number.isInteger(t)) { const q = g.seq[t]; if (Math.abs(Math.cos(ang) - q[2]) > 1e-6 || Math.abs(Math.sin(ang) - q[3]) > 1e-6) aimBad++; }
+      for (const [x, y] of poly) { const L = Math.hypot(x - ex, y - ey); if (L > md.Rpx + 1e-6) far++;
+        for (let d = 2; d < L - 0.5; d += 2) if (solid(ex + (x - ex) * d / L, ey + (y - ey) * d / L)) { through++; break; }
+        let da = Math.atan2(y - ey, x - ex) - ang; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+        if (Math.abs(da) > md.half + 1e-6 && L > md.ring + 1e-6) wide++; }
+      const a = Math.floor(t), q0 = g.seq[a % P], q1 = g.seq[(a + 1) % P];
+      if (t !== a && (q0[2] !== q1[2] || q0[3] !== q1[3])) { turns++; const a0 = Math.atan2(q0[3], q0[2]), a1 = Math.atan2(q1[3], q1[2]);
+        const off = v => { let d = v; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return Math.abs(d); };
+        if (!(off(ang - a0) > 0.2 && off(ang - a1) > 0.2)) turnBad++; }
+    }
+    ok(`${fid}: the cone reaches the plan's range (+half a cell) and no further (${n} cones)`, far === 0 && Math.abs(md.Rpx - (prm.coneRangeTiles + 0.5) * 48) < 1e-9);
+    ok(`${fid}: no wall or pillar lies between the eyes and any edge of the cone (rays stop at walls)`, through === 0, { through });
+    ok(`${fid}: the cone is only as wide as the plan's half angle (${prm.coneHalfAngleDeg} deg); behind it only the small ring`, wide === 0, { wide });
+    ok(`${fid}: on each tick the cone looks the way the guard walks`, aimBad === 0, { aimBad });
+    ok(`${fid}: the cone turns with the guard (between two facings it looks in between: ${turns} turns)`, turns > 0 && turnBad === 0, { turns, turnBad });
+    // the drawn polygon is the trigger: just inside the drawn edge she is seen, just outside it she is not
+    const g0 = md.guards[0], tt = 7.5; S.clk = tt * S.ms; S.grace = 0;
+    const far0 = Lg.visionPoly(c, md, g0, tt), [ex, ey, ang] = far0.eye;
+    let inPt = null; for (let d = 140; d > 60 && !inPt; d -= 4) { const x = ex + Math.cos(ang) * d, y = ey + Math.sin(ang) * d; if (Lg.inPoly(far0, x, y) && !solid(x, y)) inPt = [x, y]; }
+    let outPt = null; for (let k = 0; k < far0.length && !outPt; k++) { const [x, y] = far0[k], L = Math.hypot(x - ex, y - ey); if (L < md.Rpx - 30 && L > md.ring + 10) { const px = ex + (x - ex) * (L + 6) / L, py = ey + (y - ey) * (L + 6) / L; if (!solid(px, py) && !Lg.inPoly(far0, px, py)) outPt = [px, py]; } }
+    if (!outPt) { const x = ex - Math.cos(ang) * (md.ring + 8), y = ey - Math.sin(ang) * (md.ring + 8); if (!solid(x, y)) outPt = [x, y]; }
+    H.stand(c, outPt[0], outPt[1]); M.tick(c, 0);
+    const drawn = S.vis && S.vis[g0.id];
+    ok(`${fid}: just outside the drawn edge (or behind its back, past the ring): not seen`, !!drawn && !Lg.inPoly(drawn, outPt[0], outPt[1]) && H.said.length === 0 && !S.busy, { outPt });
+    H.stand(c, inPt[0], inPt[1]); M.tick(c, 0);
+    ok(`${fid}: inside the drawn cone: she is held and told`, Lg.inPoly(S.vis[g0.id], inPt[0], inPt[1]) && H.scene.isMoving === true && H.said.length === 1 && S.busy, H.said);
+    M.tick(c, 16); H.runTimers(700);
+    ok(`${fid}: ... then a battle against a demon of this zone, and that guard is gone for good (flag)`, H.battles.length === 1 && g0.gone && H.state.storyFlags[c.flagKey('gone.' + g0.id)] === true, H.battles);
+    // a wall between: a point in range and angle but behind a wall is not seen
+    let hidden = 0, tried = 0;
+    for (const g of md.guards) for (let t = 0; t < P; t += 5) { if (g.gone) continue; const poly = Lg.visionPoly(c, md, g, t), [x0, y0, a0] = poly.eye, nr = Math.ceil(2 * md.half / (2 * Math.PI / 180));
+      for (let k = 0; k <= nr; k++) { const a = a0 - md.half + 2 * md.half * k / nr, ux = Math.cos(a), uy = Math.sin(a), L = Lg.rayLen(c, x0, y0, ux, uy, md.Rpx);
+        if (L > md.Rpx - 12) continue; for (let d = L + 4; d < md.Rpx; d += 4) { const x = x0 + ux * d, y = y0 + uy * d; if (solid(x, y)) continue; tried++; if (Lg.inPoly(poly, x, y)) hidden++; } } }
+    ok(`${fid}: behind a wall or pillar, along the guard's line of sight, is never seen (${tried} floor points beyond the walls)`, hidden === 0, { tried, hidden }); coneHidden += tried;
+  }
+  ok(`all floors: the wall test met floor hidden behind walls or pillars (${coneHidden} points)`, coneHidden > 50);
+};
+
+
 // ---- push-ice -----------------------------------------------------------------------------------
 T['push-ice'] = () => {
   const DIR = { E: [1, 0], S: [0, 1], W: [-1, 0], N: [0, -1] };
   for (const fid of U.floorsOf('frostfallCavern')) {
     const H = U.load('push-ice'), c = H.ctxFor(fid), M = H.mod, Lg = M.logic;
     M.load(c); const S = c.state;
+    const seen = [], add0 = H.scene.tweens.add; H.scene.tweens.add = cfg => { seen.push(cfg); return add0(cfg); };   // every tween the module asks for
+    const addS = H.scene.add; H.scene.add = new Proxy({}, { get: (o, k) => (...a) => { const t = addS[k](...a); t.part = null; return t; } });   // a bell's painted part is set only once its PNG loads (never here)
+    M.tick(c, 16);                                                       // the sprites are built on the first tick
     ok(`${fid}: every chamber modelled`, S.rooms.length === c.mechanic.rooms.length && S.rooms.length > 0);
     for (const rp of c.mechanic.rooms) {
       const R = S.rooms.find(r => r.id === rp.room);
@@ -201,7 +259,7 @@ T['push-ice'] = () => {
         if (Lg.pack(R) !== before) { ok(`${fid} ${R.id}: a brush against a block does not push it`, false); good = false; break; }
         H.wall.now += 200; M.input(c, { x: dxw, y: dyw, m: 1 }, H.hero.x, H.hero.y); H.flushTweens(); n++;
         if (Lg.pack(R) === before && R.fill === 0 && !S.last.moved) { ok(`${fid} ${R.id}: "${st}" moves the block`, false, S.last); good = false; break; }
-        for (let i = 0; i < 60; i++) M.tick(c, 16);
+        for (let i = 0; i < 100; i++) M.tick(c, 16);                     // a slide is up to 1.1 s (+ a 0.32 s fade into the water) since 2026-12-10
       }
       ok(`${fid} ${R.id}: the plan's ${rp.solution.length} pushes, done by leaning on the blocks, fill the gap`, good && R.fill === R.need && n === rp.fewestPushes, { fill: R.fill, need: R.need, n });
       ok(`${fid} ${R.id}: the bridge is walkable bank to bank and its flag is set`, M.free(c, mid[0], mid[1]) === true && H.state.storyFlags[c.flagKey('fill.' + R.id)] === R.need);
@@ -218,6 +276,18 @@ T['push-ice'] = () => {
       ok(`${fid} ${R.id}: the bell forms every block again at its start; the bridge stays`, Lg.pack(R) === R.start.map(b => b.join(',')).join('|') && R.fill === R.need && M.free(c, mid[0], mid[1]) === true && /bell/.test(H.said[H.said.length - 1]));
       ok(`${fid} ${R.id}: a block is solid where it stands`, M.free(c, Lg.cellPx(R, R.start[0][0], R.start[0][1])[0] + 48, Lg.cellPx(R, R.start[0][0], R.start[0][1])[1] + 48) === false);
     }
+    // Chris 2026-12-10 "too quick ... the scaling is not realistic": one fixed block size (its plinth one cell wide), no
+    // tween ever scales anything, a slide is heavy (eased in AND out, about half the old speed), sinking is a fade
+    const blkS = Object.values(S.spr.blk).flatMap(e => e.under ? [e, e.under] : [e]), want = [96, Math.round(96 * 108 / 112)];
+    ok(`${fid}: every ice block picture is set once to one cell's size (${want.join(' x ')})`, blkS.length > 0 && blkS.every(e => Array.isArray(e.displaySize) && e.displaySize[0] === want[0] && e.displaySize[1] === want[1]), blkS.map(e => e.displaySize).slice(0, 3));
+    const SCALE = ['scale', 'scaleX', 'scaleY', 'displayWidth', 'displayHeight', 'width', 'height'];
+    ok(`${fid}: no tween scales, squashes or stretches anything (${seen.length} tweens)`, seen.length > 0 && seen.every(t => SCALE.every(k => !(k in t))), seen.filter(t => SCALE.some(k => k in t)).slice(0, 2));
+    const slides = seen.filter(t => 'x' in t && 'y' in t);
+    ok(`${fid}: every slide starts from rest and eases to a stop (Sine.easeInOut), 320-1100 ms (old: 160-520 ms, ease-out only)`, slides.length > 0 && slides.every(t => t.ease === 'Sine.easeInOut' && t.duration >= 320 && t.duration <= 1100), slides.map(t => [t.ease, t.duration]).slice(0, 4));
+    ok(`${fid}: a one-cell slide takes 320 ms and a three-cell slide 600 ms (about twice the old 160 / 300 ms)`, Lg.slideMs(1) === 320 && Lg.slideMs(3) === 600);
+    const fades = seen.filter(t => 'alpha' in t && !('x' in t));
+    ok(`${fid}: a block that drops into the water fades out (alpha 0) as its bridge fades in (alpha 1)`, fades.some(t => t.alpha === 0) && fades.some(t => t.alpha === 1));
+    H.scene.tweens.add = add0;
     // Save -> Continue mid-puzzle: push once, new visit, same blocks
     const H2 = U.load('push-ice'), d = H2.ctxFor(fid); H2.mod.load(d);
     const R2 = d.state.rooms[0], rp2 = d.mechanic.rooms[0], m2 = /^push (\d+),(\d+) ([ESWN])$/.exec(rp2.solution[0]);
@@ -231,10 +301,13 @@ T['push-ice'] = () => {
 
 
 // ---- storm-terrace ------------------------------------------------------------------------------
+// The plan's strike groups (localStorage 'qok-storm-patches' = '0', the kill switch of the 10 Dec patch storm below).
 T['storm-terrace'] = () => {
   for (const fid of U.floorsOf('stormreachSpire')) {
     const H = U.load('storm-terrace'), c = H.ctxFor(fid), M = H.mod, Lg = M.logic, P = c.mechanic.params;
+    H.win.localStorage = { getItem: k => (k === 'qok-storm-patches' ? '0' : null) };
     M.load(c); const S = c.state, md = S.M;
+    ok(`${fid}: the switch at '0' plays the plan's strike groups`, S.mode !== 'patch' && Lg.patchOn() === false);
     ok(`${fid}: the bundle's wind is off`, H.scene.windTowerEnabled === false);
     const zones = c.plan.zones.filter(z => z.kind === 'strikeGroup');
     ok(`${fid}: ${P.groups} groups, period ${P.periodTicks}`, md.G === P.groups && md.period === P.periodTicks && zones.length === P.groups);
@@ -267,6 +340,100 @@ T['storm-terrace'] = () => {
     ok(`${fid}: one strike never hits twice`, H.state.hp === 90);
     let waited = 0; while (H.state.hp === 90 && waited < md.period * S.ms * 1.5) { M.tick(c, 50); waited += 50; }
     ok(`${fid}: ... but a later strike does, as a float text`, H.state.hp === 80 && H.said.length === 1, { waited });
+  }
+};
+
+
+// ---- storm-terrace: the patch storm (owner, 10 Dec 2026) ----------------------------------------
+// "Most of the screen needs to be covered and only some small patches should be open ... The player needs to be forced to
+// walk between safe patches." Every turn: the whole floor glows then is struck but for a few 1-2 cell patches chosen from
+// her cell, all within the cells a child walks in the warning (her real 260 px/s at 0.85, after the tier's reaction time).
+// A robot walks patch to patch as a child would (waits its reaction time, then walks at the child's pace to the patch
+// nearest the stairs and stands still) on every floor at every grade tier.
+const STORM_TIERS = { young: '1', mid: '3', high: '5', plan: null };
+function stormRobot(H, c, opts = {}) {
+  const M = H.mod, Lg = M.logic, S = c.state, P = S.P, Tm = S.Tm, plan = c.rawPlan, W = P.W, speed = opts.speed || Lg.KID_PX_S;
+  const goal = plan.assets.find(a => a.kind === 'stairsNext' || a.kind === 'boss');
+  const path = (a, b) => { const prev = new Map(), q = [a]; prev.set(a.join(), null);
+    for (let h = 0; h < q.length; h++) { const [x, y] = q[h]; if (x === b[0] && y === b[1]) { const out = []; let k = q[h]; while (k) { out.push(k); k = prev.get(k.join()); } return out.reverse(); }
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = [x + dx, y + dy]; if (prev.has(n.join()) || !P.walk[n[1] * W + n[0]]) continue; prev.set(n.join(), [x, y]); q.push(n); } }
+    return null; };
+  let t = 0, seq = S.seq, cells = [], react = 0, arrived = false; const turns = [], bad = [];
+  while (t < (opts.maxMs || 240000) && !arrived) {
+    M.tick(c, 16); t += 16;
+    const s = H.kit.soles(c);
+    if (S.seq !== seq && S.pick) { seq = S.seq; react = Tm.react; const pk = S.pick, tg = pk.fwd[0];
+      let vis = 0, str = 0; const x0 = s.x - 195, y0 = s.y - 422;                 // her phone screen (390 x 844 css px, camera zoom 1) round her
+      for (let y = 0; y < P.H; y++) for (let x = 0; x < W; x++) { const px = x * 48 + 24, py = y * 48 + 24;
+        if (px < x0 || px > x0 + 390 || py < y0 || py > y0 + 844 || !P.walk[y * W + x]) continue; vis++; if (Lg.struckCell(P, pk, x, y)) str++; }
+      const own = Lg.struckCell(P, null, s.cx, s.cy) && !Lg.struckCell(P, pk, s.cx, s.cy);
+      const far = pk.safe.filter(q => !(pk.reach[q.join()] >= 1 && pk.reach[q.join()] <= Tm.reach));
+      const gd = q => P.dist[q[1] * W + q[0]], hd = gd([s.cx, s.cy]);
+      turns.push({ vis, frac: vis ? str / vis : 1, n: pk.safe.length });
+      if (own || far.length || !tg || !(gd(tg) < hd || hd < 0)) bad.push({ at: [s.cx, s.cy], own, far, tg, gt: tg && gd(tg), hd });
+      cells = tg ? (path([s.cx, s.cy], tg) || []).slice(1) : []; }
+    if (react > 0) { react -= 16; continue; }
+    if (cells.length) { const [nx, ny] = cells[0], tx = nx * 48 + 24, ty = ny * 48 + 24, dx = tx - s.x, dy = ty - s.y, d = Math.hypot(dx, dy), st = speed * 16 / 1000;
+      if (d <= st) { H.stand(c, tx, ty); cells.shift(); } else H.stand(c, s.x + dx / d * st, s.y + dy / d * st); }
+    const s2 = H.kit.soles(c); if (Math.abs(s2.cx - goal.x) + Math.abs(s2.cy - goal.y) <= 1) arrived = true;
+  }
+  return { arrived, secs: +(t / 1000).toFixed(1), turns, bad, struck: S.struck || 0 };
+}
+T['storm-patches'] = () => {
+  for (const fid of U.floorsOf('stormreachSpire')) for (const tn in STORM_TIERS) {
+    const H = U.load('storm-terrace'), c = H.ctxFor(fid), M = H.mod, Lg = M.logic, plan = c.rawPlan, tag = `${fid} [${tn}]`;
+    if (STORM_TIERS[tn]) H.state.quizDifficulty = STORM_TIERS[tn];
+    H.standCell(c, plan.route[0][0], plan.route[0][1]); M.load(c); const S = c.state, P = S.P, Tm = S.Tm, W = P && P.W;
+    if (!ok(`${tag}: the patch storm is the default`, S.mode === 'patch' && Lg.patchOn && Lg.patchOn() === true && Tm.tier === tn, { mode: S.mode })) continue;
+    // the warning is long enough for the reach at a child's pace, from anywhere in her cell to 10 px inside the patch
+    const walkMs = (Tm.reach * 48 + 10) / Lg.KID_PX_S * 1000, warnMs = Tm.glow * S.ms;
+    ok(`${tag}: reach ${Tm.reach} cells fits the warning (${Math.round(warnMs)} ms = reaction ${Tm.react} + walk ${Math.round(walkMs)})`, Tm.reach >= 2 && Tm.react + walkMs <= warnMs + 1e-6 && Tm.turn === Tm.calm + Tm.glow + Tm.strike, Tm);
+    if (tn === 'young') ok(`${tag}: the youngest get the longest warning`, Tm.glow * S.ms >= 1450);
+    // no soft lock: from every cell she can stand on, the turn's first patch is nearer the stairs, and every patch is in reach
+    let lock = [], far = 0, own = 0, sizes = 0, many = 0;
+    for (let y = 0; y < P.H; y++) for (let x = 0; x < W; x++) { if (!P.walk[y * W + x] || P.dist[y * W + x] <= 1) continue;
+      for (const sq of [1, 2, 3]) { const pk = Lg.choose(P, Tm, x, y, sq);
+        if (!pk.fwd.length || !(P.dist[pk.fwd[0][1] * W + pk.fwd[0][0]] < P.dist[y * W + x])) lock.push([x, y]);
+        if (pk.safe.some(q => !(pk.reach[q.join()] >= 1 && pk.reach[q.join()] <= Tm.reach))) far++;
+        if (pk.safe.some(q => q[0] === x && q[1] === y)) own++;
+        if (pk.safe.length > 8) many++;
+        // patches are 1-2 cells: group the safe cells by 4-neighbour touch
+        const left = new Set(pk.safe.map(q => q.join())); while (left.size) { const st = [left.values().next().value]; left.delete(st[0]); let n = 0;
+          while (st.length) { const [a, b] = st.pop().split(',').map(Number); n++; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (a + dx) + ',' + (b + dy); if (left.has(k)) { left.delete(k); st.push(k); } } }
+          if (n > 2) sizes++; } } }
+    ok(`${tag}: from every cell, the first patch leads nearer the stairs (no soft lock)`, lock.length === 0, lock.slice(0, 6));
+    ok(`${tag}: every patch is within her reach, never her own cell, a few patches of 1-2 cells`, far === 0 && own === 0 && sizes === 0 && many === 0, { far, own, sizes, many });
+    // the robot: patch to patch at a child's pace, reaction first, to the stairs, no hit
+    const r = stormRobot(H, c);
+    const fr = r.turns.map(q => q.frac), minF = Math.min(...fr);
+    ok(`${tag}: a child-paced robot walks patch to patch to the stairs without a hit (${r.secs} s, ${r.turns.length} turns)`, r.arrived && r.struck === 0 && H.state.hp === 100 && r.bad.length === 0, { arrived: r.arrived, struck: r.struck, bad: r.bad.slice(0, 3) });
+    ok(`${tag}: every turn strikes at least 70% of the walkable cells on her screen (min ${Math.round(minF * 100)}%)`, r.turns.length > 3 && minF >= 0.7, fr.map(f => Math.round(f * 100)));
+    // standing still on a patch through the strike: never hit (every patch of a few turns, her soles on its centre)
+    const H2 = U.load('storm-terrace'), c2 = H2.ctxFor(fid); if (STORM_TIERS[tn]) H2.state.quizDifficulty = STORM_TIERS[tn];
+    const mid = plan.route[Math.floor(plan.route.length / 2)]; H2.standCell(c2, mid[0], mid[1]); H2.mod.load(c2); const S2 = c2.state; S2.grace = 0;
+    let stood = 0, hit = 0, struckOff = 0;
+    for (let k = 0; k < 4; k++) { const sq = S2.seq; while (S2.seq === sq) H2.mod.tick(c2, 16);
+      const pk = S2.pick, cell = pk.safe[k % pk.safe.length]; H2.standCell(c2, cell[0], cell[1]); const n0 = S2.struck || 0;
+      while (!Lg.pphase(S2.Tm, S2.tick).strike) H2.mod.tick(c2, 16);
+      while (Lg.pphase(S2.Tm, S2.tick).strike) H2.mod.tick(c2, 16);
+      stood++; if ((S2.struck || 0) > n0) hit++; }
+    ok(`${tag}: standing still on a safe patch through its strike is never hit (${stood} patches)`, stood === 4 && hit === 0 && H2.state.hp === 100);
+    // ... and standing on any other stone is: small damage, knocked back a tile, the rule told once
+    { const sq = S2.seq; while (S2.seq === sq) H2.mod.tick(c2, 16); }
+    const pk = S2.pick, from = pk.from, nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(d => [from[0] + d[0], from[1] + d[1]]).find(q => Lg.struckCell(P, pk, q[0], q[1])) || from;
+    S2.trail = []; for (let i = 48; i >= 0; i -= 6) { H2.stand(c2, from[0] * 48 + 24 + (nb[0] - from[0]) * (48 - i), from[1] * 48 + 24 + (nb[1] - from[1]) * (48 - i)); H2.mod.tick(c2, 1); }
+    const n1 = S2.struck || 0; let guard = 0; while ((S2.struck || 0) === n1 && guard++ < 400) H2.mod.tick(c2, 16);
+    const s1 = H2.kit.soles(c2);
+    ok(`${tag}: stone that is not a patch is struck: a tenth of her HP, a box once, knocked back about a tile`, Lg.struckCell(P, pk, nb[0], nb[1]) && (S2.struck || 0) === n1 + 1 && H2.state.hp === 90 && H2.said.length === 1 && Math.hypot(s1.x - (nb[0] * 48 + 24), s1.y - (nb[1] * 48 + 24)) >= 30, { nb, hp: H2.state.hp, said: H2.said.length });
+    // a turn already under way when she comes in (arrival, Save -> Continue) neither glows nor strikes: her first turn is a whole one
+    const H3 = U.load('storm-terrace'), c3 = H3.ctxFor(fid); if (STORM_TIERS[tn]) H3.state.quizDifficulty = STORM_TIERS[tn];
+    H3.state.storyFlags[c3.flagKey('clk')] = Math.round((Tm.calm + Tm.glow + 0.5) * S.ms);   // saved mid-strike
+    H3.standCell(c3, mid[0], mid[1]); H3.mod.load(c3); const S3 = c3.state; S3.grace = 0; let lit = 0;
+    while (Lg.pphase(S3.Tm, S3.tick).strike) { H3.mod.tick(c3, 16); if (S3.spr && S3.spr.glow && S3.spr.glow.alpha > 0) lit++; }
+    ok(`${tag}: the turn under way when she comes in neither glows nor strikes`, (S3.struck || 0) === 0 && H3.state.hp === 100 && lit === 0 && S3.pick === null, { struck: S3.struck, lit });
+    // the landings beside the stairs and the way in are never struck
+    const hv = []; for (let i = 0; i < P.walk.length; i++) if (P.haven[i]) hv.push(i);
+    ok(`${tag}: the landings by the stairs and the way in are never struck (${hv.length} cells)`, hv.length >= 2 && hv.every(i => !Lg.struckCell(P, null, i % W, Math.floor(i / W))));
   }
 };
 
@@ -317,6 +484,31 @@ T['maze-hunter'] = () => {
     for (let i = 0; i < 60; i++) { M.tick(c, 16); far = Math.max(far, Math.hypot(S.h.x - q0[0], S.h.y - q0[1])); }
     const sp = P.hunterMovesPerHeroCellMoves.split('/');
     ok(`${fid}: it walks at ${P.hunterMovesPerHeroCellMoves} of her pace`, far <= 260 * (sp[0] / sp[1]) * 0.96 + 1 && far > 0, { far, max: 260 * (sp[0] / sp[1]) * 0.96 });
+    // Chris 2026-12-10 "the enemy did not seem to successfully follow the player": it hunts her along the corridors.
+    // Awake in its home hall, she stands still at three spots (a hall centre 2, 3 and 4 halls away, a step to the side
+    // of it): the way it still has to go (counted on the floor's tiles) only ever shrinks, it never walks past her, it
+    // stays on the floor, and it reaches her within the time its path and its speed allow (and well within 20 s).
+    { const spd = 260 * sp[0] / sp[1], tileOf = (x, y) => [Math.floor(x / 48), Math.floor(y / 48)], res = [];
+      const walkT = (x, y) => { const t = tileOf(x, y); return '.=gtzqh'.includes(c.terrain(t[0], t[1])); };
+      const dh0 = Lg.dists(md, md.home);
+      for (const n of [2, 3, 4]) { const spot = Object.keys(dh0).find(k => dh0[k] === n && !md.safe[k]); if (!spot) continue;
+        const ce = Lg.centre(md, spot.split(',').map(Number)), stand = [ce[0] + 30, ce[1] - 20];
+        if (!walkT(...stand)) continue;
+        // start: awake at home, no grace, she is already there
+        const c3 = H.ctxFor(fid); M.load(c3); const S3 = c3.state; H.scene.isMoving = false; H.said.length = 0;
+        H.stand(c3, stand[0], stand[1]); M.tick(c3, 16); const hm = Lg.centre(md, md.home); Object.assign(S3.h, { at: md.home.slice(), to: null, x: hm[0], y: hm[1], awake: true, walked: md.wake }); S3.grace = 0;
+        const left = () => { const d = (Lg.flood || ((cc, x, y) => { const w = cc.plan.width, hh = cc.plan.height, dd = new Int32Array(w * hh).fill(-1), q = [x, y]; dd[y * w + x] = 0; for (let i = 0; i < q.length; i += 2) { const qx = q[i], qy = q[i + 1]; for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = qx + ax, ny = qy + ay; if (nx < 0 || ny < 0 || nx >= w || ny >= hh || dd[ny * w + nx] >= 0 || !".=gtzqh".includes(cc.terrain(nx, ny))) continue; dd[ny * w + nx] = dd[qy * w + qx] + 1; q.push(nx, ny); } } return dd; }))(c3, ...tileOf(stand[0], stand[1])), t = tileOf(S3.h.x, S3.h.y), v = d[t[1] * c3.plan.width + t[0]]; return v; };
+        let ms = 0, worse = 0, prev = left(), minD = 1e9, back = 0, offFloor = 0; const path0 = prev;
+        while (!H.scene.isMoving && ms < 20000) { M.tick(c3, 16); ms += 16; const d = Math.hypot(S3.h.x - stand[0], S3.h.y - stand[1]);
+          if (!walkT(S3.h.x, S3.h.y)) offFloor++;
+          if (minD < 70 && d > minD + 24) back++; minD = Math.min(minD, d);
+          if (ms % 160 === 0) { const v = left(); if (v >= 0 && prev >= 0 && v > prev) worse++; if (v >= 0) prev = v; } }
+        const bound = ((path0 + 2) * 48 / spd) * 1000 * 1.25 + 600;
+        res.push({ n, path0, ms, bound: Math.round(bound), worse, back, offFloor, caught: H.scene.isMoving });
+        H.scene.isMoving = false; }
+      if (process.env.MH_DEBUG) console.log(fid, JSON.stringify(res));
+      ok(`${fid}: standing still 2-4 halls away, it closes in along the corridors every time (path never longer, never past her, never off the floor) and reaches her in time (< 20 s)`,
+        res.length >= 2 && res.every(r => r.caught && r.worse === 0 && r.back === 0 && r.offFloor === 0 && r.ms <= Math.min(20000, r.bound)), res); }
   }
 };
 
@@ -332,20 +524,30 @@ T['matching-portals'] = () => {
       && new Set(S.pads.map(p => p.colour)).size === P.pairs);
     const start = plan.route[0]; H.standCell(c, start[0], start[1]); M.tick(c, 16);
     ok(`${fid}: nothing happens away from a pad`, S.hops === 0 && S.asleep === null);
+    // a hop runs for HOP_MS on the module's clock (Chris 2026-12-10: smoother, slower): tick it through, watching each frame
+    const through = () => { const fr = [], look = () => { const s0 = H.kit.soles(c), cam = M.camera ? M.camera(c, s0.x - 195, s0.y - 422) : null;
+        fr.push({ t: S.hop ? S.hop.t : null, a: S.hop ? S.hop.alpha : 1, x: s0.x, y: s0.y, inp: M.input ? M.input(c, { x: 1, y: 0, m: 1 }) : undefined, cam, k: S.hop ? S.hop.cam : null, step: M.step(c, 0, 0, 0, 0) }); };
+      for (let i = 0; i < 90 && (S.hop || !fr.length); i++) { look(); M.tick(c, 16); } look(); return fr; };   // the last frame: after the hop
     for (const pr of c.mechanic.pairs) {
       const a = S.pads.find(p => p.pair === pr.pair && p.x === pr.a[0] && p.y === pr.a[1]), b = a.twin;
       H.stand(c, a.px - 100, a.py); M.tick(c, 16);
       ok(`${fid} ${pr.colour}: near a portal its twin shines, others do not`, b.shine === true && S.pads.filter(p => p.shine).every(p => Math.hypot(p.twin.px - (a.px - 100), p.twin.py - a.py) <= 3.2 * 48 + 1));
       H.stand(c, a.px - 30, a.py); M.tick(c, 16); const n0 = S.hops;
       ok(`${fid} ${pr.colour}: beside the pad is not on it`, H.kit.soles(c).x === a.px - 30);
-      H.stand(c, a.px - 8, a.py + 6); M.tick(c, 16); let s = H.kit.soles(c);
+      H.stand(c, a.px - 8, a.py + 6); M.tick(c, 16); const fr = through(); let s = H.kit.soles(c);
       ok(`${fid} ${pr.colour}: stepping on a takes her to b`, S.hops === n0 + 1 && s.x === b.px && s.y === b.py && S.asleep === b, { s, b: [b.px, b.py] });
+      { const Lm = M.logic, onA = fr.filter(q => q.x === a.px - 8), onB = fr.filter(q => q.x === b.px), last = fr[fr.length - 1], outF = fr.filter(q => q.t !== null && q.t < Lm.OUT_MS), inF = fr.filter(q => q.t !== null && q.t >= Lm.OUT_MS + Lm.PAN_MS);
+        const dur = fr.filter(q => q.t !== null).length * 16, panK = fr.filter(q => q.k !== null && q.k !== undefined).map(q => q.k);
+        const mono = (l, up) => l.every((q, i) => !i || (up ? q.a >= l[i - 1].a - 1e-9 : q.a <= l[i - 1].a + 1e-9));
+        ok(`${fid} ${pr.colour}: the hop takes about 1 s (${dur} ms; was instant under a 0.22 s flash): she stays on a while she fades out, then lands on b`, Lm.HOP_MS >= 900 && dur >= Lm.HOP_MS - 32 && dur <= Lm.HOP_MS + 48 && onA.length * 16 >= Lm.OUT_MS - 32 && onB.length > 0 && onA.every(q => fr.indexOf(q) < fr.indexOf(onB[0])), { dur, onA: onA.length, onB: onB.length });
+        ok(`${fid} ${pr.colour}: she fades out (eased), stays hidden for the short hold, fades in on b; the stick and encounter rolls wait meanwhile`, outF.length > 3 && mono(outF, false) && outF[0].a > 0.9 && inF.length > 3 && mono(inF, true) && fr.some(q => q.a === 0) && last.a === 1 && last.t === null && fr.filter(q => q.t !== null).every(q => q.inp === null && q.step === false) && last.inp === undefined, { out: outF.map(q => +q.a.toFixed(2)).slice(0, 6), in: inF.map(q => +q.a.toFixed(2)).slice(-6) });
+        ok(`${fid} ${pr.colour}: the camera glides to b eased in and out (no snap)`, panK.length > 5 && panK[0] < 0.08 && panK.every((k, i) => !i || k >= panK[i - 1]) && panK[panK.length - 1] === 1 && Math.max(...panK.map((k, i) => i ? k - panK[i - 1] : 0)) < 0.12, panK.map(k => +k.toFixed(2))); }
       for (let i = 0; i < 30; i++) M.tick(c, 16); s = H.kit.soles(c);
       ok(`${fid} ${pr.colour}: the pad she arrived on sleeps while she stands on it (and no encounter roll there)`, S.hops === n0 + 1 && s.x === b.px && M.step(c, 0, 0, 0, 0) === false);
       H.stand(c, b.px + 26, b.py); M.tick(c, 16); H.stand(c, b.px, b.py); M.tick(c, 16);
       ok(`${fid} ${pr.colour}: a shuffle that stays on the pad does not re-arm it`, S.hops === n0 + 1);
       H.stand(c, b.px + 50, b.py); M.tick(c, 16); ok(`${fid} ${pr.colour}: stepping off re-arms`, S.asleep === null && M.step(c, 0, 0, 0, 0) === undefined);
-      H.stand(c, b.px + 5, b.py); M.tick(c, 16); s = H.kit.soles(c);
+      H.stand(c, b.px + 5, b.py); M.tick(c, 16); through(); s = H.kit.soles(c);
       ok(`${fid} ${pr.colour}: and on again goes back to a (two-way)`, S.hops === n0 + 2 && s.x === a.px && s.y === a.py);
       H.stand(c, a.px - 100, a.py); M.tick(c, 16);
     }

@@ -20,7 +20,7 @@ const ROOT = path.resolve(__dirname, '../../..');
 const NAVDIR = process.env.D2_NAV || '/home/user/work/e1/nav';
 const acts = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/acts-hifi/manifest.json'), 'utf8'));
 const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/acts-dungeons/manifest.json'), 'utf8'));
-const QUESTS = { emberMines: ['flameCloak'], obsidianCavern: ['lunasProphecy'], oasisDepths: ['lunasMap'], scorchedRuins: ['ancientRelic'] };
+const QUESTS = { whisperingWoodsCave: ['owlsLesson'], coastalReef: ['drakeCargo'], emberMines: ['flameCloak'], obsidianCavern: ['lunasProphecy'], oasisDepths: ['lunasMap'], scorchedRuins: ['ancientRelic'] };
 const CELL = 48;
 const rows = [], shots = [];
 const rec = (dungeon, check, ok, note) => { const r = { dungeon, check, status: ok === true ? 'PASS' : ok === false ? 'FAIL' : String(ok), note: note === undefined ? '' : (typeof note === 'string' ? note : JSON.stringify(note)).slice(0, 700) };
@@ -116,7 +116,10 @@ class Run {
   }
   // Walk her soles to a nav cell chosen by goalFn(gx,gy).
   async go(N, goalFn, opts = {}) {
-    const s = await this.st(); const from = nearestNav(N, s.hx, s.hy + N.footDy);
+    // A message box left open (an arrival line, a sign) holds her: tap it away first, as a player does.
+    // The text is kept in the log (window.__D2P.msgs()), so a wrong message is still visible to a check that reads it.
+    let s = await this.st(); if (s.msg && s.field) { await this.ev(() => window.__D2P.dismiss()); s = await this.st(); }
+    const from = nearestNav(N, s.hx, s.hy + N.footDy);
     if (!from) return { ok: false, why: 'off-grid', at: [s.hx, s.hy] };
     const p = astar(N, from, goalFn); if (!p) return { ok: false, why: 'no-path', from };
     return this.ev(([pts, o]) => window.__D2P.drive(pts, o), [toPts(N, p), { maxMs: opts.maxMs || 90000, tol: opts.tol || 7, hold: opts.hold || 0 }]);
@@ -156,9 +159,9 @@ class Run {
       if (!s.active) return { entered: true, won: !s.over, rounds: roundsN, monster };
       monster = monster || s.mon;
       if (s.phase === 'playerMenu') { await tap('[data-act="battleMenu"][data-i="0"]'); await page.waitForTimeout(500); }
-      else if (/quiz/i.test(String(s.phase)) || (await page.evaluate(() => { const e = document.querySelector('[data-act="quizAns"]'); return !!(e && e.offsetParent !== null); }))) {
+      else if (/quiz/i.test(String(s.phase)) || (await page.evaluate(() => { const e = document.querySelector('#qok-ui .kpad, [data-act="quizAns"]'); return !!(e && e.offsetParent !== null); }))) {
         const idx = await page.evaluate(() => { const b = window.__PHASER_GAME__.scene.getScene('BattleScene'); const a = (b.quizQuestion && b.quizQuestion.answers) || []; return a.findIndex(x => !!x.isCorrect); }); roundsN++;
-        if (idx < 0) await page.waitForTimeout(500); else { await tap(`[data-act="quizAns"][data-i="${idx}"]`); await page.waitForTimeout(800); } }
+        if (idx < 0) await page.waitForTimeout(500); else { for (const qs of await L.quizTaps(page, idx)) await tap(qs); await page.waitForTimeout(800); } }
       else if (s.phase === 'message') { const t = await tap('[data-act="battleAdvance"]', 1500); if (!t) await page.mouse.click(195, 600).catch(() => {}); await page.waitForTimeout(450); }
       else { await page.waitForTimeout(300); await tap('[data-act="battleAdvance"]', 400); }
     }
@@ -166,6 +169,10 @@ class Run {
   }
 }
 
+function act1Landmark(id) {
+  const g = { window: {}, document: {} }; try { new Function('window', 'document', fs.readFileSync(path.join(ROOT, 'public/act1-world-map.js'), 'utf8'))(g.window, g.document); } catch (e) { return null; }
+  const l = ((g.window.__ACT1_WORLD_MAP__ || {}).landmarks || []).find(a => a.mapId === id); return l ? { mapId: id, at: [l.at.x, l.at.y], exit: [l.exit.x, l.exit.y] } : null;
+}
 async function runDungeon(spec) {
   let [id, mode] = spec.split(':');
   // A mechanic dungeon is played end to end by its own probe (mech/<mechanic>.cjs): here it gets the
@@ -174,7 +181,7 @@ async function runDungeon(spec) {
   const D0 = man.dungeons[id]; if (!mode && D0 && D0.mechanic && D0.mechanic !== 'none') mode = 'layout';
   const layout = mode === 'layout', smoke = mode === 'smoke' || layout;
   const D = man.dungeons[id]; if (!D) { rec(id, 'in the manifest', false); return; }
-  const LM = acts.landmarks.find(l => l.mapId === id && !l.toFloor && !l.virtual);
+  const LM = acts.landmarks.find(l => l.mapId === id && !l.toFloor && !l.virtual) || act1Landmark(id);   // A1D2: Act 1 mouths live in act1-world-map.js
   const { browser, page, errors } = await L.launch();
   const R = new Run(page, id);
   try {
@@ -201,9 +208,12 @@ async function runDungeon(spec) {
       for (const k of ['load', 'unload', 'tick', 'input', 'free', 'bump', 'step', 'interact']) { const o = m[k]; m[k] = function () { h[k]++; return o ? o.apply(this, arguments) : undefined; }; }
       return true; });
     await hookUp();
-    const enter = async () => { const r = await L.walkCells(page, [[LM.at[0], LM.at[1]]], { maxMs: 25000 }); await page.waitForTimeout(1200); await page.evaluate(PILOT); return r; };
+    const enter = async () => { await page.evaluate(() => window.__D2P && window.__D2P.dismiss());   // an open message box (a save repair, a quest line) holds her
+      const r = await L.walkCells(page, [[LM.at[0], LM.at[1]]], { maxMs: 25000 }); await page.waitForTimeout(1200); await page.evaluate(PILOT); return r; };
     let r = await enter(); let s = await R.st();
-    if (layout) { await R.settle(); rec(id, `the real ${D0.mechanic} module is running on floor 1`, await wrapLive(), await R.st().then(x => x.d2)); }
+    // A1D2: an Act 1 mechanic (a1-*.js) is loaded by dq-tiles and not registered as a d2 module; its own mech/ probe plays it
+    if (layout && D.act === 1) rec(id, `the ${D0.mechanic} mechanic is an Act 1 module (mech/${D0.mechanic.replace(/-(misty|woods)$/, '')}.cjs plays it)`, 'SKIP');
+    else if (layout) { await R.settle(); rec(id, `the real ${D0.mechanic} module is running on floor 1`, await wrapLive(), await R.st().then(x => x.d2)); }
     if (!rec(id, 'walking into the overworld mouth enters floor 1', s.map === id && s.floor === 1, { r, s })) return;
     if (mode === 'off') {                                          // kill switch: nothing fetched, the bundle's generated floor, and she can walk on it
       await page.waitForTimeout(2500); s = await R.st(); const F = man.floors[`${id}-f1`];
@@ -245,8 +255,16 @@ async function runDungeon(spec) {
       if (!rec(id, `f${f}: on the authored floor`, s.map === id && s.floor === f && s.w === FL.width && s.h === FL.height && s.d2.art === 'ready' && s.d2.mask === 'ready', s)) return;
       if (f > 1) { const want = FL.land.fromPrev; rec(id, `f${f}: arrives beside the stairs back`, want && s.x === want.x && s.y === want.y, { at: [s.x, s.y], want }); await R.shot(`f${f}-arrive`); }
       if (smoke) { await R.ev(() => window.__D2P.clearMsgs());
-        const pts = N.route.filter((_, i) => i % 4 === 0).slice(0, 8); let reached = 0;
-        for (const c of pts) { const g = await R.go(N, R.nearCell(N, c[0], c[1], 0), { maxMs: 30000 }); if (g.ok && g.why === 'arrived') reached++; else break; }
+        // The plan's route begins ON the mouth tile (2 cells outside the landing). For a south-facing mouth her centre stays
+        // a row above it, but for a west/east-facing one walking there walks her out of the dungeon: start at the landing,
+        // and never aim at a staircase or mouth tile.
+        const land = f === 1 ? FL.land.mouth : FL.land.fromPrev, way = new Set(FL.assets.filter(a => /^(stairsUp|stairsDown|mouth|mouth2)$/.test(a.kind)).map(a => a.x + ',' + a.y));
+        const dl = c => Math.abs(c[0] - land.x) + Math.abs(c[1] - land.y);
+        const k0 = land ? N.route.reduce((b, c, i) => (dl(c) < dl(N.route[b]) ? i : b), 0) : 0;   // the route point nearest the landing
+        const pts = N.route.slice(k0).filter((c, i) => i % 4 === 0 && !way.has(c[0] + ',' + c[1])).slice(0, 8); let reached = 0;
+        for (const c of pts) { let g = await R.go(N, R.nearCell(N, c[0], c[1], 0), { maxMs: 30000 });
+          if (g.why === 'message') g = await R.go(N, R.nearCell(N, c[0], c[1], 0), { maxMs: 30000 });
+          if (g.ok && g.why === 'arrived') reached++; else break; }
         rec(id, `f${f} (smoke): the first stretch of the route is walkable on the painted floor`, reached >= Math.min(3, pts.length), { reached, of: pts.length });
         await R.shot(`f${f}-smoke`);
         for (const c of FL.assets.filter(a => a.kind === 'chest').slice(0, 1)) { const g = await R.go(N, R.nearCell(N, c.x, c.y, 16), { maxMs: 60000 }); if (g.ok) await R.shot(`f${f}-smoke-chest`); }
@@ -384,7 +402,7 @@ async function runDungeon(spec) {
       }
     }
     const hk = await page.evaluate(() => window.__d2hook);
-    rec(id, 'mechanic module API: load/unload/tick/input/free/step/interact hooks all fired' + (layout ? ' on the real module' : smoke ? '' : ', bump too (walking into the boss)'),
+    if (layout && D.act === 1) rec(id, 'mechanic module API hooks (Act 1 module: not a d2 registration)', 'SKIP'); else rec(id, 'mechanic module API: load/unload/tick/input/free/step/interact hooks all fired' + (layout ? ' on the real module' : smoke ? '' : ', bump too (walking into the boss)'),
       !!hk && hk.load > 0 && hk.unload > 0 && hk.tick > 30 && hk.input > 30 && (layout || hk.free > 100) && hk.step > 3 && hk.interact > 30 && (smoke || hk.bump > 0) && hk.mech && hk.mech.id === D.mechanic, hk);
     const bad = errors.filter(e => !/favicon|audio|\.mp3|\.ogg/.test(e.m));
     rec(id, 'no page errors or failed requests', bad.length === 0, bad.slice(0, 5));

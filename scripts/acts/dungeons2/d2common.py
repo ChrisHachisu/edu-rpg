@@ -61,20 +61,50 @@ DUNGEONS = {
         act=2, sheet="mat-tower-sky", theme="sky tower",
         target={"floor": (160, 150, 128), "wall": (86, 94, 112)},
         hazards={"_": "chasm", "^": "chasm"}, void_style="sky", sky=((112, 152, 200), (228, 238, 248)),
-        cliff=0.95, cliff_gain=1.9, top_accent=0.0, floor_calm=0.60, floor_soft=0.6),
+        cliff=0.95, cliff_gain=1.9, top_accent=0.0, floor_calm=0.60, floor_soft=0.6,
+        built_diag=True),                            # owner 7 Dec: the octagon ring keeps 8 sides, straight 45 degree walls
     "shadowCave": dict(
         act=2, sheet="mat-shadow-cave", theme="shadow cave",
         target={"floor": (98, 84, 120), "wall": (30, 24, 44)},
         top_accent=0.22, floor_calm=0.40, floor_soft=0.8),
     # forest-rooms. The "rock" is trees: root-and-trunk walls with fern and mist on their tops.
+    # Act 1 on the new system (owner 11 Dec: "update all dungeons to the approved new version").
+    # Sheets: design/act1-dungeon-interiors/materials/<id>/ (already quilted); Crystal Cave = the
+    # approved mat-crystalCave-v2 try2 (review2-art 38348bb). Plans: pending/act1/.
+    "sunkenCellar": dict(
+        act=1, sheet="mat-sunken-cellar", theme="sunken cellar", built=True,
+        target={"floor": (138, 121, 92), "wall": (68, 69, 68)},
+        top_accent=0.0, floor_calm=0.45, floor_soft=0.8),
+    "whisperingWoodsCave": dict(
+        act=1, sheet="mat-woods-cave", theme="whispering woods cave",
+        target={"floor": (114, 88, 59), "wall": (59, 42, 29)},
+        top_accent=0.30, floor_calm=0.45, floor_soft=0.8),
+    "coastalReef": dict(
+        act=1, sheet="mat-coastal-reef", theme="tidal coral reef",
+        target={"floor": (166, 162, 137), "wall": (69, 66, 63)},
+        hazards={"w": "water"}, top_accent=0.20, floor_calm=0.45, floor_soft=0.8),
+    "mistyGrotto": dict(
+        act=1, sheet="mat-misty-grotto", theme="misty grotto",
+        target={"floor": (78, 80, 80), "wall": (35, 37, 40)},
+        top_accent=0.15, floor_calm=0.40, floor_soft=0.8),
+    "crystalCave": dict(
+        act=1, sheet="mat-crystalCave-v2", theme="crystal cave",
+        target={"floor": (135, 145, 205), "wall": (60, 68, 120)},
+        top_accent=0.45, floor_calm=0.45, floor_soft=0.8),
     "hauntedForest": dict(
         act=2, sheet="mat-forest-maze", theme="haunted forest",
         target={"floor": (116, 92, 64), "wall": (30, 38, 26)},
-        top_accent=0.55, floor_calm=0.45, floor_soft=0.8, floor_sat=0.60, floor_coarse=0.70),
+        top_accent=0.55, floor_calm=0.45, floor_soft=0.8, floor_sat=0.60, floor_coarse=0.70,
+        keep_walls=True),                            # a maze: Act 1's neck pass may not open a plan wall (owner 7 Dec)
     # glyph-plates. Each plate zone is a blank stone slab let into the floor; glyphs are the module's.
     "desertTomb": dict(
         act=3, sheet="mat-tomb", theme="desert tomb",
-        target={"floor": (186, 150, 96), "wall": (84, 58, 30)},
+        # owner 7 Dec: "Walls need to be lighter and closer to the floor tile color". The wall is
+        # graded to a pale sand just under the floor's value, its lighting falloff lifted
+        # (wall_light), a firmer dark line where a wall top meets the floor (edge_dark) so it
+        # still reads as wall. The unreachable rock behind stays dark (deep_tone): it frames the tomb.
+        target={"floor": (186, 150, 96), "wall": (162, 128, 80)},
+        wall_light=0.25, face_dark=0.38, edge_dark=0.70, deep_tone=0.18,
         plate_zones=("glyphPlate",), top_accent=0.0, floor_calm=0.55, floor_soft=0.6),
     "banditHideout": dict(
         act=3, sheet="mat-bandit-hideout", theme="bandit hideout",
@@ -114,7 +144,8 @@ DUNGEONS = {
         act=5, sheet="mat-tower-storm", theme="storm spire",
         target={"floor": (122, 116, 108), "wall": (40, 46, 56)},
         hazards={"_": "chasm", "^": "chasm"}, void_style="sky", sky=((30, 36, 54), (104, 112, 134)),
-        cliff=0.95, cliff_gain=1.9, top_accent=0.0, floor_calm=0.50, floor_soft=0.7),
+        cliff=0.95, cliff_gain=1.9, top_accent=0.0, floor_calm=0.50, floor_soft=0.7,
+        built_diag=True),                            # the same octagon ring as Storm Nest
     "sunkenTempleDungeon": dict(
         act=5, sheet="mat-sunken-temple", theme="sunken temple",
         target={"floor": (98, 114, 92), "wall": (32, 50, 46)},
@@ -151,6 +182,27 @@ DUNGEONS = {
         open="wd", plate_zones=("channel",), plate_gain=0.78, plate_tint=(0.90, 1.0, 1.08),
         top_accent=0.0, floor_calm=0.50, floor_soft=0.8),
 }
+
+
+# BUILT dungeons (owner, 7 Dec: "Storm Nest corridors and paths should be right angles since it is a
+# built structure, not an organic one. This needs to be applied to all non-organic structures";
+# Desert Tomb: "it is a built structure so it should have right angles and have brick walls").
+# render_plan.py paints these on the plan's cell grid: straight wall/floor and hazard edges with
+# square corners, laid-brick wall faces, straight cut ledges over a drop; the walk mask is cut from
+# that same straight field. Every other dungeon keeps the organic Act 1 cave boundary.
+# A dungeon's own table entry may also say `built=True`; `render_plan.py --style` overrides both.
+# `built_diag=True` (built mode only): a wall or hazard staircase of single-cell steps at least
+# render_plan.DIAG_MIN long is drawn as ONE straight 45 degree edge (an octagonal tower ring);
+# shorter notches stay square.
+BUILT = frozenset({
+    "stormNest", "desertTomb", "scorchedRuins", "volcanicForge", "demonBarracks",
+    "stormreachSpire", "sunkenTempleDungeon", "twilightDungeon", "demonCastle",
+})
+
+
+def style_of(did):
+    """'built' (right angles on the cell grid) or 'organic' (Act 1's warped cave edge)."""
+    return "built" if (did in BUILT or DUNGEONS.get(did, {}).get("built")) else "organic"
 
 
 def plan_path(fid):
