@@ -92,9 +92,106 @@ def field(D,box):
   m=wat&np.isfinite(inn); F[m]=-inn[m]*G
   return F,inb
 
-import base64, json
+import base64, json, sys
+DIRS=[(0,0),(1,0),(1,1),(0,1),(-1,1),(-1,0),(-1,-1),(0,-1),(1,-1)]
+def finish(D,F,hi,lo,gate,gated,S,goal,A,key,label,escape=False,near=None):
+  h,w=D['h'],D['w']
+  wetmax=(F<hi+24)
+  ys,xs=np.nonzero(wetmax); y0,y1,x0,x1=ys.min()-2,ys.max()+3,xs.min()-2,xs.max()+3
+  y0=max(0,y0);x0=max(0,x0);y1=min(h,y1);x1=min(w,x1)
+  sub=F[y0:y1,x0:x1]
+  enc=np.where(sub>=hi+24,255,np.clip(np.round((sub+128)/2),0,254)).astype(np.uint8)
+  # nudge directions: ascend F among legal blocks; fallback: descend escape distance to always-dry legal
+  L=D['legal']; dry=L&(F>=hi+16)
+  if near is not None:                # A1D2: real open sand on the floor's main side (not the wall-side sliver by the zone, not the cut-off pocket)
+    dry&=~near; dry&=(bfs(L,[S],F<hi)>=0)
+  E=dij(L,list(zip(*np.nonzero(dry))))
+  dirs=np.zeros((y1-y0,x1-x0),np.uint8)
+  for yy in range(y0,y1):
+    for xx in range(x0,x1):
+      if F[yy,xx]>=hi+16: continue
+      best=0; bv=F[yy,xx]
+      if not escape:
+        for k,(dx,dy) in enumerate(DIRS[1:],1):
+          ny,nx=yy+dy,xx+dx
+          if 0<=ny<h and 0<=nx<w and L[ny,nx] and F[ny,nx]>bv+0.01: bv=F[ny,nx]; best=k
+      # A1D2 (escape=True): the zone is bounded by rock, so up the water field can end in a corner that floods
+      # last but still floods; the way out is down the walking distance to sand that never floods
+      if best==0 and np.isfinite(E[yy,xx]):
+        be=E[yy,xx]
+        for k,(dx,dy) in enumerate(DIRS[1:],1):
+          ny,nx=yy+dy,xx+dx
+          if 0<=ny<h and 0<=nx<w and L[ny,nx] and E[ny,nx]<be: be=E[ny,nx]; best=k
+      dirs[yy-y0,xx-x0]=best
+  # sanity
+  dh=bfs(D['legal'],[S],F<hi); dl=bfs(D['legal'],[S],F<lo)
+  ok=dict(goalHigh=bool((dh[goal]>=0).any()),startDry=bool(F[S]>=hi),assetsDry=all(not (F[a['y']*6:(a['y']+1)*6,a['x']*6:(a['x']+1)*6]<hi).any() for a in A if a['kind']!='chest'),
+          gatedLow=all((dl[near_cell(D,g[0],g[1],12)]>=0).any() for g in gated))
+  print(key,label,'gate',gate,'lo',lo,'hi',hi,'gated',gated,'box',(x0,y0,x1-x0,y1-y0),ok)
+  assert all(ok.values()), ok
+  return dict(key=key,G=G,x0=int(x0),y0=int(y0),w=int(x1-x0),h=int(y1-y0),lo=int(lo),hi=int(hi),gate=(None if gate is None else int(gate)),
+     chests=gated,field=base64.b64encode(enc.tobytes()).decode(),dirs=base64.b64encode(dirs.tobytes()).decode())
+
+if '--d2' in sys.argv:
+  # A1D2 (11 Dec): the reef on the acts-dungeons system. Water = the plan's 'w' cells (never walkable);
+  # each tideZone is sand that floods from the water it touches; its 'gates' chests wait for low tide.
+  # Reads the plans (D2_PLANS or pending/act1), the exported floors (manifest) and walk masks
+  # (public/acts-dungeons/coastalReef/) -> public/acts-dungeons/modules/a1-tide-zones-d2.js (keys '<floor>#d2').
+  PL=os.environ.get('D2_PLANS') or os.path.join(ROOT,'scripts/acts/dungeons2/pending/act1')
+  MAN=json.load(open(os.path.join(ROOT,'public/acts-dungeons/manifest.json')))['floors']
+  out=[]
+  for f in (1,2,3):
+    key='coastalReef-f%d'%f; p=json.load(open(os.path.join(PL,key+'.json'))); fl=MAN[key]; A=fl['assets']
+    wk=np.asarray(Image.open(os.path.join(ROOT,'public/acts-dungeons/coastalReef/%s-walk.png'%key)).convert('L'))>127
+    H,W=wk.shape; h,w=H//G,W//G; K=T//G
+    wb=wk[:h*G,:w*G].reshape(h,G,w,G).min(axis=(1,3))
+    legal=shift_and(wb,(FOOT+G-1)//G); prop=np.zeros((h,w),bool)
+    for a in A:
+      if a['kind'] in ('chest','save','boss','sign'): prop[a['y']*K:(a['y']+1)*K, a['x']*K:(a['x']+1)*K]=True
+    wc=np.array([[c=='w' for c in r] for r in p['rows']])
+    D=dict(fl=fl,legal=legal&~prop,prop=prop,h=h,w=w,wb=wb)
+    st=[a for a in A if a['kind'] in ('mouth','stairsUp') and not a.get('extra')][0]; go=[a for a in A if a['kind'] in ('stairsDown','boss')][0]
+    S=nearest_legal(D,st['x'],st['y']); goal=near_cell(D,go['x'],go['y'],30)
+    for z in p['zones']:
+      if z['kind']!='tideZone': continue
+      zc=np.zeros_like(wc)
+      for x,y in z['cells']: zc[y,x]=True
+      # the water this zone rises from: every 'w' pool (4-connected) that touches the zone
+      seen=np.zeros_like(wc); pool=np.zeros_like(wc)
+      for y,x in zip(*np.nonzero(wc)):
+        if seen[y,x]: continue
+        st2=[(y,x)]; seen[y,x]=True; comp=[]
+        while st2:
+          cy,cx=st2.pop(); comp.append((cy,cx))
+          for dy,dx in ((1,0),(-1,0),(0,1),(0,-1)):
+            ny,nx=cy+dy,cx+dx
+            if 0<=ny<wc.shape[0] and 0<=nx<wc.shape[1] and wc[ny,nx] and not seen[ny,nx]: seen[ny,nx]=True; st2.append((ny,nx))
+        if any(zc[max(0,cy-1):cy+2,max(0,cx-1):cx+2].any() for cy,cx in comp):
+          for cy,cx in comp: pool[cy,cx]=True
+      assert pool.any(), (key,z['id'],'zone touches no water')
+      up=lambda c: np.kron(c,np.ones((K,K),bool))[:h,:w]
+      wat=up(pool); zb=up(zc)&wb; area=wat|zb
+      outd=dij(area,list(zip(*np.nonzero(wat))))
+      edge=area&~wat; nb=np.zeros_like(wat)
+      nb[1:]|=edge[:-1]; nb[:-1]|=edge[1:]; nb[:,1:]|=edge[:,:-1]; nb[:,:-1]|=edge[:,1:]
+      inn=dij(wat,list(zip(*np.nonzero(wat&nb))))
+      F=np.full((h,w),9999.0); m=zb&np.isfinite(outd); F[m]=outd[m]*G
+      m=wat&np.isfinite(inn); F[m]=-inn[m]*G
+      hi=int(np.ceil(F[zb&np.isfinite(outd)].max()))+8; lo=-8
+      gated=[list(g) for g in z.get('gates',[])]; gate=None
+      if gated:
+        Ac=near_cell(D,gated[0][0],gated[0][1],12)
+        for R in range(-64,hi+4,4):
+          d=bfs(D['legal'],[S],F<R)
+          if not (d[Ac]>=0).any(): gate=R; break
+        if gate is not None: hi=gate+56; lo=min(-8,gate-48)   # as the old bake: the water rises just past the gate, so the chest's low-tide window is a child's walk
+      out.append(finish(D,F,hi,lo,gate,gated,S,goal,A,key+'#d2',z['id'],escape=True,near=~shift_and(~zb,K)))
+  hdr='/* GENERATED by the reef tide bake (scripts/acts/a1mech/tide_bake.py --d2): Coastal Reef tidal zones of the\n   acts-dungeons floors (A1D2). Same encoding as a1-tide-zones.js; keys <floor>#d2. */\n'
+  open(os.path.join(ROOT,'public/acts-dungeons/modules/a1-tide-zones-d2.js'),'w').write(hdr+'window.__QOK_A1TIDE_ZONES_D2__='+json.dumps(out,separators=(',',':'))+';\n')
+  sys.exit(0)
+
 ZONES=[(1,dict(chest=(37,14))),(2,dict(chest=(16,55))),(2,dict(chest=(36,44))),(3,dict(box=(28,9,41,24),hi=56,lo=-8))]
-out=[]; DIRS=[(0,0),(1,0),(1,1),(0,1),(-1,1),(-1,0),(-1,-1),(0,-1),(1,-1)]
+out=[]
 for f,z in ZONES:
   D=load(f); A=D['fl']['assets']; h,w=D['h'],D['w']
   st=[a for a in A if a['kind'] in ('mouth','stairsUp')][0]; go=[a for a in A if a['kind'] in ('stairsDown','boss')][0]
@@ -113,35 +210,6 @@ for f,z in ZONES:
     gated=[[cx,cy]]   # the chest the zone is built for (the coarse 8 px model also flags f1 (29,24), which the live mover reaches dry: a1-tide probe)
   else:
     bx=z['box']; F,inb=field(D,bx); hi=z['hi']; lo=z['lo']; gate=None
-  wetmax=(F<hi+24)
-  ys,xs=np.nonzero(wetmax); y0,y1,x0,x1=ys.min()-2,ys.max()+3,xs.min()-2,xs.max()+3
-  y0=max(0,y0);x0=max(0,x0);y1=min(h,y1);x1=min(w,x1)
-  sub=F[y0:y1,x0:x1]
-  enc=np.where(sub>=hi+24,255,np.clip(np.round((sub+128)/2),0,254)).astype(np.uint8)
-  # nudge directions: ascend F among legal blocks; fallback: descend escape distance to always-dry legal
-  L=D['legal']; dry=L&(F>=hi+16)
-  E=dij(L,list(zip(*np.nonzero(dry))))
-  dirs=np.zeros((y1-y0,x1-x0),np.uint8)
-  for yy in range(y0,y1):
-    for xx in range(x0,x1):
-      if F[yy,xx]>=hi+16: continue
-      best=0; bv=F[yy,xx]
-      for k,(dx,dy) in enumerate(DIRS[1:],1):
-        ny,nx=yy+dy,xx+dx
-        if 0<=ny<h and 0<=nx<w and L[ny,nx] and F[ny,nx]>bv+0.01: bv=F[ny,nx]; best=k
-      if best==0 and np.isfinite(E[yy,xx]):
-        be=E[yy,xx]
-        for k,(dx,dy) in enumerate(DIRS[1:],1):
-          ny,nx=yy+dy,xx+dx
-          if 0<=ny<h and 0<=nx<w and L[ny,nx] and E[ny,nx]<be: be=E[ny,nx]; best=k
-      dirs[yy-y0,xx-x0]=best
-  # sanity
-  dh=bfs(D['legal'],[S],F<hi); dl=bfs(D['legal'],[S],F<lo)
-  ok=dict(goalHigh=bool((dh[goal]>=0).any()),startDry=bool(F[S]>=hi),assetsDry=all(not (F[a['y']*6:(a['y']+1)*6,a['x']*6:(a['x']+1)*6]<hi).any() for a in A if a['kind']!='chest'),
-          gatedLow=all((dl[near_cell(D,g[0],g[1],12)]>=0).any() for g in gated))
-  print('F%d'%f,z,'gate',gate,'lo',lo,'hi',hi,'gated',gated,'box',(x0,y0,x1-x0,y1-y0),ok)
-  assert all(ok.values()), ok
-  out.append(dict(key='coastalReef-f%d'%f,G=G,x0=int(x0),y0=int(y0),w=int(x1-x0),h=int(y1-y0),lo=int(lo),hi=int(hi),gate=(None if gate is None else int(gate)),
-     chests=gated,field=base64.b64encode(enc.tobytes()).decode(),dirs=base64.b64encode(dirs.tobytes()).decode()))
+  out.append(finish(D,F,hi,lo,gate,gated,S,goal,A,'coastalReef-f%d'%f,'F%d %s'%(f,z)))
 hdr='/* GENERATED by the reef tide bake (scripts/acts/a1mech/tide_bake.py): Coastal Reef tidal zones.\n   field: uint8 per 8x8 world-px block, value v -> signed px from the painted water = v*2-128 (255 = never floods).\n   dirs: per block 0 = none, 1..8 = E,SE,S,SW,W,NW,N,NE: which neighbour block the water nudges her to. */\n'
 open(os.path.join(ROOT,'public/acts-dungeons/modules/a1-tide-zones.js'),'w').write(hdr+'window.__QOK_A1TIDE_ZONES__='+json.dumps(out,separators=(',',':'))+';\n')

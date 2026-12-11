@@ -14,7 +14,12 @@ const fs = require('fs'), path = require('path');
 const L = require('../lib.cjs');
 const ROOT = path.resolve(__dirname, '../../../..');
 const PILOT = fs.readFileSync(path.join(__dirname, '_a-pilot.js'), 'utf8');
-const floors = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/act1-dungeon-floors.json'), 'utf8')).floors;
+// A1D2 (11 Dec): by default the acts-dungeons floors (manifest, zones baked by tide_bake.py --d2, keys '<floor>#d2');
+// A1D2=0: the old baked floors with localStorage qok-a1d2='0' (today's game).
+const OLD = process.env.A1D2 === '0', ZS = OLD ? '' : '#d2', A1D2LS = OLD ? { 'qok-a1d2': '0' } : {};
+const floors = OLD ? JSON.parse(fs.readFileSync(path.join(ROOT, 'public/act1-dungeon-floors.json'), 'utf8')).floors
+  : JSON.parse(fs.readFileSync(path.join(ROOT, 'public/acts-dungeons/manifest.json'), 'utf8')).floors;
+if (!OLD) for (const k of Object.keys(floors)) floors[k + ZS] = floors[k];
 const SHOTS = process.env.PROBE_SHOTS || '/mnt/project-files/edu-rpg/a1mech/';
 const FORCE_OFF = process.env.A1MECH_FORCE_OFF === '1';
 const ONLY = process.argv[2] ? [+process.argv[2]] : [1, 2, 3];
@@ -25,13 +30,14 @@ const rec = (name, ok, note) => { if (!ok) fail++; rows.push({ name, ok, note })
 
 function spot(key) {
   const fl = floors[key], a = fl.assets.find(x => x.kind === 'mouth') || fl.assets.find(x => x.kind === 'stairsUp');
+  const ld = !OLD && fl.land && (fl.land.mouth || fl.land.fromPrev); if (ld) return [ld.x, ld.y];   // a new floor's own baked landing
   for (const [dx, dy] of [[0, -1], [0, 1], [1, 0], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1], [0, 2], [0, -2]]) {
     const x = a.x + dx, y = a.y + dy; if (fl.rows[y] && fl.rows[y][x] === '.' && !fl.assets.some(b => b.x === x && b.y === y)) return [x, y]; }
   throw new Error('no spot ' + key);
 }
 async function boot(page, floor, ls, at) {
   const [x, y] = at || spot(`coastalReef-f${floor}`);
-  await L.bootSave(page, L.save({ mapId: 'coastalReef', floor, x, y }), { extra: ls, settle: 2500 });
+  await L.bootSave(page, L.save({ mapId: 'coastalReef', floor, x, y }), { extra: { ...A1D2LS, ...(ls || {}) }, settle: 2500 });
   await page.evaluate(PILOT);
   await page.evaluate(() => { const D = window.__QOK_DNG2__, H = window.__A1MECH_HOST__, w = () => window.__PHASER_GAME__.scene.getScene('WorldMapScene');
     const f0 = D.free, d0 = D.footDy; D.free = (x, y) => D.ctx() ? f0(x, y) : H.free(w(), x, y); D.footDy = () => D.ctx() ? d0() : H.footDy(w());
@@ -84,7 +90,7 @@ const HELP = () => {
 };
 
 async function floorRun(page, f) {
-  const key = `coastalReef-f${f}`, fl = floors[key], ls = FORCE_OFF ? { 'qok-a1mech-tide': '0' } : {};
+  const key = `coastalReef-f${f}${ZS}`, fl = floors[key], ls = FORCE_OFF ? { 'qok-a1mech-tide': '0' } : {};
   const tgt = fl.assets.find(a => a.kind === 'stairsDown') || fl.assets.find(a => a.kind === 'boss');
   const ok = await boot(page, f, ls); await T(page, HELP);
   await page.waitForFunction(() => window.__QOK_A1TIDE__.state().views > 0, null, { timeout: 8000 }).catch(() => {});
@@ -118,15 +124,18 @@ async function floorRun(page, f) {
       out.n = A.state().nudges - n0; return out; });
     if (nd.shotAt) { if (f === 1 || f === 2) await shot(page, `f${f}-z${i}-rising-water-nudges-her`); await T(page, () => window.__QOK_A1TIDE__.freeze(false)); }
     const after = await T(page, async () => { const A = window.__QOK_A1TIDE__, TH = window.__TH; const t0 = performance.now();
-      while (performance.now() - t0 < 6000) { const s = A.state(); if (s.phase === 'high' && !s.nudging) break; await new Promise(r => requestAnimationFrame(r)); }
+      const tr = []; let last = '';
+      while (performance.now() - t0 < 6000) { const s = A.state(); const so0 = TH.sole(), e = [Math.round(so0[0]), Math.round(so0[1]), s.nudging ? 1 : 0, s.phase[0]].join(); if (e !== last && tr.length < 60) { tr.push(e); last = e; }
+        if (s.phase === 'high' && !s.nudging) break; await new Promise(r => requestAnimationFrame(r)); }
+      window.__A1T_TR = tr;
       await new Promise(r => setTimeout(r, 400)); A.freeze(true);
       const so = TH.sole(), s = A.state(), k = s.key;
       const wetNow = s.zones.some((z, i) => A.fieldAt(k, i, so[0], so[1]) < z.level);
-      return { so, phase: s.phase, nudges: s.nudges, wetNow, free: TH.freeSole(so[0], so[1]), hp: window.__GAME_STATE__.player.state.hp, hp0: window.__A1T_HP }; });
+      return { tr: window.__A1T_TR, so, phase: s.phase, nudges: s.nudges, wetNow, free: TH.freeSole(so[0], so[1]), hp: window.__GAME_STATE__.player.state.hp, hp0: window.__A1T_HP }; });
     const moved = Math.hypot(after.so[0] - spotT.sx, after.so[1] - spotT.sy);
     rec(`f${f} zone ${i}: the rising water nudges her back to dry sand, smoothly, no HP lost`,
       nd.n > 0 && after.phase === 'high' && !after.wetNow && after.free && after.hp === after.hp0 && moved > 8 && moved < 260,
-      { nudgeStarts: nd.n, movedPx: +moved.toFixed(1), standsDry: !after.wetNow, walkable: after.free, hp: [after.hp0, after.hp] });
+      { nudgeStarts: nd.n, movedPx: +moved.toFixed(1), from: [spotT.sx, spotT.sy], to: after.so.map(v => +v.toFixed(0)), path: nd.path.filter((p, j, a) => j === 0 || p[2] || p[3] !== a[j - 1][3] || p[4] !== a[j - 1][4]).slice(0, 16), shotAt: nd.shotAt, tr: process.env.A1T_TRACE ? after.tr : undefined, standsDry: !after.wetNow, walkable: after.free, hp: [after.hp0, after.hp] });
     if (f === 3 && i === 0) await shot(page, `f${f}-high-tide`);
     // gated chests: cut off at high tide, reached at low tide at child speed, opened
     for (const c of z.chests) {
@@ -169,7 +178,7 @@ async function floorRun(page, f) {
 
 async function killSwitch(page) {
   for (const f of ONLY) {
-    const key = `coastalReef-f${f}`;
+    const key = `coastalReef-f${f}${ZS}`;
     await boot(page, f, { 'qok-a1mech-tide': '0' }); await T(page, HELP); await page.waitForTimeout(1200);
     const z = (await T(page, k => window.__QOK_A1TIDE__.zonesFor(k), key))[0];
     const s = await T(page, ([k, z]) => { const A = window.__QOK_A1TIDE__, TH = window.__TH;

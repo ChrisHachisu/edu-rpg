@@ -71,7 +71,9 @@
   var Z=null;                                               // key -> [zone]
   function b64(s){ var b=atob(s), u=new Uint8Array(b.length); for(var i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u; }
   function zones(key){
-    if(!Z){ var src=window.__QOK_A1TIDE_ZONES__; if(!src) return null; Z={};
+    var s1=window.__QOK_A1TIDE_ZONES__, s2=window.__QOK_A1TIDE_ZONES_D2__, zn=(s1?s1.length:0)+(s2?s2.length:0);
+    if(Z&&Z.__n!==zn) Z=null;                                  // a zones file that landed after the first ask
+    if(!Z){ var src=(s1||[]).concat(s2||[]); if(!src.length) return null; Z={}; Object.defineProperty(Z,'__n',{value:zn});
       src.forEach(function(z){ var f=b64(z.field), d=b64(z.dirs), n=z.w*z.h, F=new Float32Array(n), cap=z.hi+48;
         for(var i=0;i<n;i++) F[i]=f[i]===255?cap:Math.min(cap,f[i]*2-128);
         (Z[z.key]=Z[z.key]||[]).push({key:z.key,G:z.G,x0:z.x0,y0:z.y0,w:z.w,h:z.h,lo:z.lo,hi:z.hi,gate:z.gate,chests:z.chests||[],F:F,D:d}); }); }
@@ -92,7 +94,10 @@
 
   // ---- the clock (per floor; restarts at the turn of the tide on every arrival) -----------------
   var S={ key:null, t:0, frozen:false, scene:null, views:[], gfx:null, lastDraw:0, nudging:0, nudges:0, stuck:0, bang:0 };
-  function keyOf(scene){ try{ return scene.currentMapId+'-f'+(scene.currentFloor||1); }catch(e){ return null; } }
+  // A1D2: a floor on the acts-dungeons system (plan mechanic a1-tide) reads the zones baked from ITS art
+  // (a1-tide-zones-d2.js, keys '<floor>#d2'); the old baked floors keep a1-tide-zones.js.
+  function isD2(scene){ try{ var h=window.__A1MECH_HOST__, fl=h&&h.floor(scene); return !!(fl&&fl.mechanic&&fl.mechanic.id==='a1-tide'); }catch(e){ return false; } }
+  function keyOf(scene){ try{ return scene.currentMapId+'-f'+(scene.currentFloor||1)+(isD2(scene)?'#d2':''); }catch(e){ return null; } }
   function level(z,t){ return z.lo+(z.hi-z.lo)*wOf(t===undefined?S.t:t,timing()); }
   function live(scene){ if(off()||!scene||scene.currentMapId!=='coastalReef') return null; var k=keyOf(scene); return zones(k)?k:null; }
   function wetAt(key,wx,wy,margin){
@@ -189,6 +194,9 @@
     if(freeDry(nx,ny)){ x=nx; y=ny; moved=true; }
     else if(dv[0]&&freeDry(nx,y)){ x=nx; moved=true; }
     else if(dv[1]&&freeDry(x,ny)){ y=ny; moved=true; }
+    if(!moved && c){                                           // A1D2: the baked step is blocked by a lip of the mask: the same way, turned 45 then 90 degrees
+      var rot=[1,-1,2,-2]; for(var r3=0;r3<rot.length&&!moved;r3++){ var c3=((c-1+rot[r3]+8)%8)+1, a3=DIRS[c3], l3=Math.sqrt(a3[0]*a3[0]+a3[1]*a3[1]);
+        var ax=x+a3[0]/l3*s, ay=y+a3[1]/l3*s; if(freeDry(ax,ay)){ x=ax; y=ay; moved=true; dv=a3; len=l3; } } }
     if(!moved){ S.stuck+=dt; if(S.stuck>0.6){ S.stuck=0; return false; } } else S.stuck=0;   // let a1mStep's own unstick find her a spot
     hero.x=x; hero.y=y; S.nudging+=dt; if(S.nudging<=dt) S.nudges++;
     try{ hero.setFrame(scene.heroDir*3+((S.nudging*8|0)%2?1:2)); }catch(e){}

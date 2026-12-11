@@ -1,0 +1,525 @@
+{
+ "schema": "qok-floorplan-v1",
+ "dungeonId": "coastalReef",
+ "floor": 1,
+ "totalFloors": 3,
+ "width": 44,
+ "height": 34,
+ "cellPx": 48,
+ "name": "Coastal Reef",
+ "act": 1,
+ "title": "The lagoon",
+ "description": "A coral cave with a pool in its great hall. A lagoon in the north floods with the tide: wait for low tide to reach its chest.",
+ "style": "organic",
+ "mockup": true,
+ "legend": {
+  "#": "solid rock or wall",
+  ".": "floor",
+  "w": "water (never walkable; the tide module floods tideZone sand)"
+ },
+ "rows": [
+  "############################################",
+  "############################################",
+  "############################################",
+  "############################################",
+  "##########################..........########",
+  "##########################.............#####",
+  "##########################.............#####",
+  "###########################............#####",
+  "##########################....wwwwwwww######",
+  "##########################....#wwwww########",
+  "##########################....##############",
+  "##########################....##############",
+  "########################ww......############",
+  "####################...wwww......###########",
+  "##################.....wwwww......##########",
+  "################........www.......####....##",
+  "#############.....................####.....#",
+  "###########......................#####.....#",
+  "##########......................#######....#",
+  "#########........#####...##......######....#",
+  "#######.......##############......#####....#",
+  "#####.........###############......###.....#",
+  "#####.........################.....###....##",
+  "#####.........#################.....#.....##",
+  "######........###############............###",
+  "#######.....#################............###",
+  "#######....##################...........####",
+  "######.....###################..........####",
+  "######.....####################.......######",
+  "######.....######################...########",
+  "######.....######################...########",
+  "#################################...########",
+  "#################################...########",
+  "############################################"
+ ],
+ "assets": [
+  {
+   "kind": "mouth",
+   "x": 34,
+   "y": 32,
+   "side": "down"
+  },
+  {
+   "kind": "save",
+   "x": 39,
+   "y": 26
+  },
+  {
+   "kind": "sign",
+   "x": 29,
+   "y": 25,
+   "text": "dungeon.coastalReef.plaque"
+  },
+  {
+   "kind": "stairsNext",
+   "x": 7,
+   "y": 22
+  },
+  {
+   "kind": "chest",
+   "x": 38,
+   "y": 5
+  },
+  {
+   "kind": "chest",
+   "x": 41,
+   "y": 15
+  },
+  {
+   "kind": "chest",
+   "x": 6,
+   "y": 29
+  },
+  {
+   "kind": "chest",
+   "x": 18,
+   "y": 14
+  },
+  {
+   "kind": "chest",
+   "x": 30,
+   "y": 22
+  }
+ ],
+ "zones": [
+  {
+   "kind": "tideZone",
+   "id": "lagoon",
+   "cells": [
+    [
+     30,
+     4
+    ],
+    [
+     31,
+     4
+    ],
+    [
+     32,
+     4
+    ],
+    [
+     33,
+     4
+    ],
+    [
+     34,
+     4
+    ],
+    [
+     30,
+     5
+    ],
+    [
+     31,
+     5
+    ],
+    [
+     32,
+     5
+    ],
+    [
+     33,
+     5
+    ],
+    [
+     34,
+     5
+    ],
+    [
+     30,
+     6
+    ],
+    [
+     31,
+     6
+    ],
+    [
+     32,
+     6
+    ],
+    [
+     33,
+     6
+    ],
+    [
+     34,
+     6
+    ],
+    [
+     30,
+     7
+    ],
+    [
+     31,
+     7
+    ],
+    [
+     32,
+     7
+    ],
+    [
+     33,
+     7
+    ],
+    [
+     34,
+     7
+    ]
+   ],
+   "gates": [
+    [
+     38,
+     5
+    ]
+   ],
+   "note": "the lagoon below the north rocks",
+   "color": [
+    150,
+    200,
+    220
+   ],
+   "alpha": 120
+  }
+ ],
+ "mechanic": {
+  "id": "a1-tide",
+  "params": {
+   "cycle": "low 4 + rise 2 + high 2 + fall 2 s (K-2: 7/2.5/2/2.5, 3-4: 5.5/2.25/2/2.25)",
+   "bake": "re-run scripts/acts/a1mech/tide_bake.py on the new art with these zones"
+  }
+ },
+ "rooms": [
+  {
+   "name": "Entry cave",
+   "rect": [
+    29,
+    23,
+    39,
+    29
+   ]
+  },
+  {
+   "name": "Coral hall",
+   "rect": [
+    17,
+    10,
+    33,
+    19
+   ]
+  },
+  {
+   "name": "Stairs cave",
+   "rect": [
+    4,
+    19,
+    13,
+    25
+   ]
+  },
+  {
+   "name": "Lagoon",
+   "rect": [
+    25,
+    3,
+    39,
+    8
+   ]
+  },
+  {
+   "name": "Shell nook",
+   "rect": [
+    37,
+    14,
+    42,
+    19
+   ]
+  },
+  {
+   "name": "Low nook",
+   "rect": [
+    5,
+    27,
+    11,
+    31
+   ]
+  }
+ ],
+ "route": [
+  [
+   34,
+   32
+  ],
+  [
+   33,
+   32
+  ],
+  [
+   33,
+   31
+  ],
+  [
+   33,
+   30
+  ],
+  [
+   33,
+   29
+  ],
+  [
+   33,
+   28
+  ],
+  [
+   32,
+   28
+  ],
+  [
+   31,
+   28
+  ],
+  [
+   31,
+   27
+  ],
+  [
+   31,
+   26
+  ],
+  [
+   31,
+   25
+  ],
+  [
+   31,
+   24
+  ],
+  [
+   31,
+   23
+  ],
+  [
+   31,
+   22
+  ],
+  [
+   31,
+   21
+  ],
+  [
+   30,
+   21
+  ],
+  [
+   29,
+   21
+  ],
+  [
+   29,
+   20
+  ],
+  [
+   28,
+   20
+  ],
+  [
+   28,
+   19
+  ],
+  [
+   27,
+   19
+  ],
+  [
+   27,
+   18
+  ],
+  [
+   26,
+   18
+  ],
+  [
+   25,
+   18
+  ],
+  [
+   24,
+   18
+  ],
+  [
+   23,
+   18
+  ],
+  [
+   22,
+   18
+  ],
+  [
+   21,
+   18
+  ],
+  [
+   20,
+   18
+  ],
+  [
+   19,
+   18
+  ],
+  [
+   18,
+   18
+  ],
+  [
+   17,
+   18
+  ],
+  [
+   16,
+   18
+  ],
+  [
+   15,
+   18
+  ],
+  [
+   14,
+   18
+  ],
+  [
+   13,
+   18
+  ],
+  [
+   12,
+   18
+  ],
+  [
+   11,
+   18
+  ],
+  [
+   10,
+   18
+  ],
+  [
+   10,
+   19
+  ],
+  [
+   9,
+   19
+  ],
+  [
+   9,
+   20
+  ],
+  [
+   8,
+   20
+  ],
+  [
+   7,
+   20
+  ],
+  [
+   7,
+   21
+  ],
+  [
+   7,
+   22
+  ]
+ ],
+ "tests": {
+  "fails": [],
+  "rockBorder": {
+   "ok": true,
+   "why": "0 floor cells on the map edge"
+  },
+  "objectsOnFloor": {
+   "ok": true,
+   "why": "objects off the floor: []"
+  },
+  "allFloorReachable": {
+   "ok": true,
+   "why": "0 of 377 walkable cells unreachable from the arrival (34, 32)"
+  },
+  "pathsThreeWide": {
+   "ok": true,
+   "why": "0 floor cells in no 3x3 square of floor []"
+  },
+  "objectsReachable": {
+   "ok": true,
+   "why": "7 solid objects, unreachable: []"
+  },
+  "objectsAgainstWall": {
+   "ok": true,
+   "why": "solid objects standing in open ground (snag risk on a 3-wide way): []"
+  },
+  "goalReachable": {
+   "ok": true,
+   "why": "stairs down at (7, 22): 45 steps from the arrival"
+  },
+  "landing_stairsDown": {
+   "ok": true,
+   "why": "stairsDown at (7, 22): 8 walkable cells round it"
+  },
+  "counts": {
+   "chests": 5,
+   "saves": 1,
+   "signs": 1,
+   "boss": 0,
+   "walkable": 377,
+   "routeSteps": 45,
+   "sideWays": 4,
+   "sideCells": 214
+  },
+  "waterNeverWalkable": {
+   "ok": true,
+   "why": "27 water cells, none walkable"
+  },
+  "highTideKeepsTheWay": {
+   "ok": true,
+   "why": "at high tide stairs/boss/save/sign reachable and dry; failing: []"
+  },
+  "ungatedChestsDryAtHighTide": {
+   "ok": true,
+   "why": "4 un-gated chests; cut off at high tide: []"
+  },
+  "tideGatesItsChests": {
+   "ok": true,
+   "why": "1 tide-pool chests, closed at high tide: 1"
+  },
+  "nudgeHasDrySand": {
+   "ok": true,
+   "why": "20 tide cells; with no dry reachable sand within 3 cells: 0"
+  },
+  "tideRisesFromWater": {
+   "ok": true,
+   "why": "tide zones not touching painted water: []"
+  },
+  "pass": true
+ }
+}

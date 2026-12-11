@@ -15,7 +15,15 @@ const fs = require('fs'), path = require('path');
 const L = require('../lib.cjs');
 const ROOT = path.resolve(__dirname, '../../../..');
 const PILOT = fs.readFileSync(path.join(__dirname, '_a-pilot.js'), 'utf8');
-const floors = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/act1-dungeon-floors.json'), 'utf8')).floors;
+// A1D2 (11 Dec): by default the floors are the acts-dungeons ones (manifest, act:1); A1D2=0 runs the old
+// baked floors with localStorage qok-a1d2='0' (today's game). On a new floor the torches are the plan's
+// mechanic objects (fl.mech) and there is no EXTRA torch.
+const OLD = process.env.A1D2 === '0';
+const floors = OLD ? JSON.parse(fs.readFileSync(path.join(ROOT, 'public/act1-dungeon-floors.json'), 'utf8')).floors
+  : JSON.parse(fs.readFileSync(path.join(ROOT, 'public/acts-dungeons/manifest.json'), 'utf8')).floors;
+const MISTY_FLOORS = OLD ? [1, 2, 3] : [1, 2, 3, 4, 5];
+const torchesOf = fl => (fl.mech || []).concat(fl.assets).filter(a => a.kind === 'torch');
+const A1D2LS = OLD ? { 'qok-a1d2': '0' } : {};
 const SHOTS = process.env.PROBE_SHOTS || '/mnt/project-files/edu-rpg/a1mech/';
 const FORCE_OFF = process.env.A1MECH_FORCE_OFF === '1';
 const ONLY = process.argv[2] || 'all';
@@ -25,13 +33,14 @@ const rec = (name, ok, note) => { if (!ok) fail++; rows.push({ name, ok, note })
 
 function spot(key) {                       // where she stands on arrival: beside the way in
   const fl = floors[key], a = fl.assets.find(x => x.kind === 'mouth') || fl.assets.find(x => x.kind === 'stairsUp');
+  const ld = !OLD && fl.land && (fl.land.mouth || fl.land.fromPrev); if (ld) return [ld.x, ld.y];   // a new floor's own baked landing
   for (const [dx, dy] of [[0, -1], [0, 1], [1, 0], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1], [0, 2], [0, -2]]) {
     const x = a.x + dx, y = a.y + dy; if (fl.rows[y] && fl.rows[y][x] === '.' && !fl.assets.some(b => b.x === x && b.y === y)) return [x, y]; }
   throw new Error('no spot ' + key);
 }
 async function boot(page, map, floor, ls, at) {
   const key = `${map}-f${floor}`, [x, y] = at || spot(key);
-  await L.bootSave(page, L.save({ mapId: map, floor, x, y }), { extra: ls, settle: 3000 });
+  await L.bootSave(page, L.save({ mapId: map, floor, x, y }), { extra: { ...A1D2LS, ...(ls || {}) }, settle: 3000 });
   await page.evaluate(PILOT);
   // the pilot asks __QOK_DNG2__ (an Acts 2-5 floor's context) where she may stand; on an Act 1 floor ask the same mover through the host
   await page.evaluate(() => { const D = window.__QOK_DNG2__, H = window.__A1MECH_HOST__, w = () => window.__PHASER_GAME__.scene.getScene('WorldMapScene');
@@ -132,11 +141,11 @@ async function woods(page) {
 
 // Chris 10 Dec: light is per floor (every floor starts pitch black), small first step, the floor's last torch lights most of it.
 const rf = (n, tot) => n <= 0 ? 8 : (n >= tot ? 110 : (tot <= 2 ? 18 : 18 + (34 - 18) * (n - 1) / (tot - 2)));
-const EXTRA = { 'mistyGrotto-f2': [43, 5], 'mistyGrotto-f3': [8, 5] };
+const EXTRA = OLD ? { 'mistyGrotto-f2': [43, 5], 'mistyGrotto-f3': [8, 5] } : {};
 async function misty(page) {
   const on = FORCE_OFF ? { 'qok-a1mech-misty': '0' } : {};
-  for (const f of [1, 2, 3]) {
-    const key = `mistyGrotto-f${f}`, fl = floors[key], torches = fl.assets.filter(a => a.kind === 'torch').concat(EXTRA[key] ? [{ kind: 'torch', x: EXTRA[key][0], y: EXTRA[key][1], extra: true }] : []);
+  for (const f of MISTY_FLOORS) {
+    const key = `mistyGrotto-f${f}`, fl = floors[key], torches = torchesOf(fl).concat(EXTRA[key] ? [{ kind: 'torch', x: EXTRA[key][0], y: EXTRA[key][1], extra: true }] : []);
     const tgt = fl.assets.find(a => a.kind === 'stairsDown') || fl.assets.find(a => a.kind === 'boss');
     const ready = await boot(page, 'mistyGrotto', f, on);
     let s = await st(page), M = s && s.misty;
@@ -185,7 +194,7 @@ async function misty(page) {
   // mouth's only way on runs over a torch, so every visit picks that one up)
   {
     const ready = await boot(page, 'mistyGrotto', 2, on); const fl = floors['mistyGrotto-f2'], tgt = fl.assets.find(a => a.kind === 'stairsDown');
-    const avoid = fl.assets.filter(a => a.kind === 'torch').map(a => a.x + ',' + a.y);   // the stairs torch (EXTRA) is on the only way out, like f1's mouth torch
+    const avoid = torchesOf(fl).map(a => a.x + ',' + a.y);   // the stairs torch (EXTRA) is on the only way out, like f1's mouth torch
     const r = await go(page, { centre: [tgt.x, tgt.y] }, { hold: 900, maxMs: 150000, avoid });
     await page.waitForTimeout(1500); const p = await L.pos(page);
     const fl3 = await page.evaluate(() => Object.keys(window.__GAME_STATE__.player.state.storyFlags).filter(k => k.startsWith('a1mech.torch.')).length);
@@ -193,7 +202,7 @@ async function misty(page) {
   }
   // kill switch: no torches, today's light, walking over a torch does nothing
   await boot(page, 'mistyGrotto', 1, { 'qok-a1mech-misty': '0' });
-  const t = floors['mistyGrotto-f1'].assets.find(a => a.kind === 'torch' && a.x === 39);
+  const t = OLD ? floors['mistyGrotto-f1'].assets.find(a => a.kind === 'torch' && a.x === 39) : torchesOf(floors['mistyGrotto-f1'])[0];
   await go(page, { cell: [t.x, t.y], grow: -6 }, { maxMs: 60000 }); await page.waitForTimeout(1200);
   const s = await st(page), g = await glowsVisible(page);
   const fl2 = await page.evaluate(() => Object.keys(window.__GAME_STATE__.player.state.storyFlags).filter(k => k.startsWith('a1mech.')).length);

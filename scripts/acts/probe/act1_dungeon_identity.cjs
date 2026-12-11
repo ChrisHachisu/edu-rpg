@@ -24,7 +24,7 @@ const info = page => page.evaluate(() => { const w = window.__PHASER_GAME__.scen
 async function run(url, tag) {
   const { browser, page, errors } = await L.launch(); const out = { spots: {}, push: {}, entry: null, errors: 0 };
   for (const [map, floor, kind] of SPOTS) { const key = `${map}-f${floor}`, [x, y] = spotNear(key, kind);
-    await L.bootSave(page, L.save({ mapId: map, floor, x, y }), { url, settle: 5000 });
+    await L.bootSave(page, L.save({ mapId: map, floor, x, y }), { url, settle: 5000, extra: process.env.A1D2 === '0' ? { 'qok-a1d2': '0' } : {} });
     await page.evaluate(() => { window.__PHASER_GAME__.scene.getScene('WorldMapScene').hero.setFrame(0); });
     await page.waitForTimeout(600);
     out.spots[key] = { info: await info(page), shot: await page.screenshot({ clip: CLIP }) };
@@ -43,9 +43,9 @@ async function run(url, tag) {
     if (ends.length && typeof ends[ends.length - 1][0][0] === 'string') { /* a door fired: the walk stops here, as before */ }
     out.push[key] = ends.map(d => d.slice()); }
   // the real way in
-  await L.bootSave(page, L.save({ x: 80, y: 262 }), { url, settle: 3000 });
+  await L.bootSave(page, L.save({ x: 80, y: 262 }), { url, settle: 3000, extra: process.env.A1D2 === '0' ? { 'qok-a1d2': '0' } : {} });
   const lm = await page.evaluate(() => { const wm = window.__ACT1_WORLD_MAP__, l = wm && wm.landmarks && wm.landmarks.find(a => a.mapId === 'sunkenCellar'); return l ? { at: [l.at.x, l.at.y], exit: [l.exit.x, l.exit.y] } : null; });
-  if (lm) { await L.bootSave(page, L.save({ x: lm.exit[0], y: lm.exit[1] }), { url, settle: 4000 });
+  if (lm) { await L.bootSave(page, L.save({ x: lm.exit[0], y: lm.exit[1] }), { url, settle: 4000, extra: process.env.A1D2 === '0' ? { 'qok-a1d2': '0' } : {} });
     const r = await L.walkCells(page, [lm.at], { maxMs: 25000 }); await page.waitForTimeout(4500);
     await page.evaluate(() => { window.__PHASER_GAME__.scene.getScene('WorldMapScene').hero.setFrame(9); }); await page.waitForTimeout(500);
     out.entry = { r: r.why, info: await info(page), shot: await page.screenshot({ clip: CLIP }) };

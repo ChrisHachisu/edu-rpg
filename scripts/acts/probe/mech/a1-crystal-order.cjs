@@ -10,7 +10,35 @@
 // PROBE_ONLY=switch runs just the kill-switch part; PROBE_EXPECT_OFF=1 runs everything with the switch off
 // (used to show the probe fails on the old game).
 const L = require('../lib.cjs');
-const MAP = 'crystalCave', UP = { 1: [76, 32], 2: [49, 60], 3: [26, 25], 4: [44, 69], 5: [26, 18] };   // generated floors are frozen
+const MAP = 'crystalCave', UP_OLD = { 1: [76, 32], 2: [49, 60], 3: [26, 25], 4: [44, 69], 5: [26, 18] };   // generated floors are frozen
+// A1D2 (11 Dec): by default the acts-dungeons floors (manifest act:1; the puzzle comes from the plan); A1D2=0 = the old
+// procedural floors with localStorage qok-a1d2='0'. The kill-switch part always runs on the old game (both switches off).
+const OLD = process.env.A1D2 === '0', A1D2LS = OLD ? { 'qok-a1d2': '0' } : {};
+const MAN = OLD ? null : JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../../../../public/acts-dungeons/manifest.json'), 'utf8')).floors;
+const UP = OLD ? UP_OLD : Object.fromEntries([1, 2, 3, 4, 5].map(f => { const l = MAN[`${MAP}-f${f}`].land, a = l.mouth || l.fromPrev; return [f, [a.x, a.y]]; }));
+// A1D2: on a new floor she moves freely (no tile steps); walks go through the acts pilot (_a-pilot.js, planned on her mover)
+const APILOT = require('fs').readFileSync(require('path').join(__dirname, '_a-pilot.js'), 'utf8');
+const GOC = () => {
+  const W = () => window.__PHASER_GAME__.scene.getScene('WorldMapScene'), A = window.__A, H = window.__A1MECH_HOST__, D = window.__QOK_DNG2__;
+  if (D && !D.__a1c) { D.__a1c = 1; const f0 = D.free, d0 = D.footDy; D.free = (x, y) => D.ctx() ? f0(x, y) : H.free(W(), x, y); D.footDy = () => D.ctx() ? d0() : H.footDy(W()); }
+  const soles = () => { const w = W(); return [Math.floor(w.hero.x / 48), Math.floor((w.hero.y + H.footDy(w)) / 48)]; };
+  const goal = (t, beside) => beside ? { beside: t, reach: 12 } : { centre: t };
+  window.__C.go = async (targets, { beside = false, maxSteps = 400 } = {}) => {
+    const w = W(); if (w.showingMessage) await window.__C.dismiss();
+    const m0 = w.currentMapId + w.currentFloor; let best = null;
+    for (const t of targets) { const p = A.plan(goal(t, beside)); if (p && (!best || p.length < best.p.length)) best = { t, p }; }
+    if (!best) return { ok: false, why: 'no path', at: soles() };
+    if (maxSteps === 1) return { ok: true, why: 'path', at: soles() };
+    let r = null;
+    for (let tries = 0; tries < 4; tries++) {                    // a stuck pilot re-plans from where it stands (a lip of the mask)
+      r = await A.go(goal(best.t, beside), { hold: beside ? 0 : 900, maxMs: 90000 });
+      if (r.ok || r.why !== 'stuck' || w.currentMapId + w.currentFloor !== m0) break;
+      const back = [[-1, 0], [1, 0], [0, -1], [0, 1]][tries]; await A.push(back[0], back[1], 250); }
+    await new Promise(r2 => setTimeout(r2, 300));
+    if (w.currentMapId + w.currentFloor !== m0) return { ok: true, map: w.currentMapId, floor: w.currentFloor };
+    return { ok: !!r.ok, why: r.why, at: soles() };
+  };
+};
 const results = []; let pass = 0, fail = 0;
 const rec = (name, ok, info) => { results.push({ name, ok: !!ok, info }); ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok || info === undefined ? '' : '  ' + JSON.stringify(info).slice(0, 400)}`); };
 const OFF = process.env.PROBE_EXPECT_OFF === '1';
@@ -54,9 +82,9 @@ const PILOT = () => {
     return { ok: false, why: 'steps', at: [w.heroTileX, w.heroTileY] };
   };
   // stand next to (tx,ty), face it, and tap the pill
-  const use = async (tx, ty) => { const w = W(); const g = await go([[tx, ty]], { beside: true }); if (!g.ok) return { ok: false, g };
-    const dx = tx - w.heroTileX, dy = ty - w.heroTileY, k = Object.keys(DIRS).find(n => DIRS[n][0] === dx && DIRS[n][1] === dy);
-    await press(k); await wait(150);
+  const use = async (tx, ty) => { const w = W(); const g = await window.__C.go([[tx, ty]], { beside: true }); if (!g.ok) return { ok: false, g };
+    const at = g.at || [w.heroTileX, w.heroTileY], dx = tx - at[0], dy = ty - at[1], k = Object.keys(DIRS).find(n => DIRS[n][0] === dx && DIRS[n][1] === dy);
+    if (k && !window.__A) await press(k); await wait(250);
     const el = document.getElementById('a1cInteract'); if (!el || !el.classList.contains('a1c-show')) return { ok: false, why: 'no pill', at: [w.heroTileX, w.heroTileY] };
     const verb = el.textContent; el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); await wait(200);
     return { ok: true, verb }; };
@@ -80,9 +108,10 @@ const PILOT = () => {
 async function boot(page, floor, { grade = '3', ls = {}, at } = {}) {
   const s = L.save({ mapId: MAP, x: (at || UP[floor])[0], y: (at || UP[floor])[1], floor, flags: { 'boss.giantToad.defeated': true } });
   s.player.quizDifficulty = grade;
-  await L.bootSave(page, s, { extra: { ...(OFF ? { 'qok-a1mech-crystal': '0' } : {}), ...ls } });
+  await L.bootSave(page, s, { extra: { ...A1D2LS, ...(OFF ? { 'qok-a1mech-crystal': '0' } : {}), ...ls } });
   await page.waitForFunction(() => { const A = window.__QOK_A1CRYSTAL__; const s = A && A.state(); return s && (s.none || s.built); }, { timeout: 15000 }).catch(() => {});
   await page.evaluate(PILOT); await page.evaluate(() => window.__C.hook());
+  if (!OLD) { await page.evaluate(APILOT); await page.evaluate(GOC); }
 }
 async function cont(page) {   // reload the page and Continue the slot's auto save (no localStorage change)
   await page.reload({ waitUntil: 'load' }); await L.toTitle(page);
@@ -93,6 +122,7 @@ async function cont(page) {   // reload the page and Continue the slot's auto sa
   await page.waitForTimeout(2500); await L.noEncounters(page);
   await page.waitForFunction(() => { const A = window.__QOK_A1CRYSTAL__; const s = A && A.state(); return s && (s.none || s.built); }, { timeout: 15000 }).catch(() => {});
   await page.evaluate(PILOT); await page.evaluate(() => window.__C.hook());
+  if (!OLD) { await page.evaluate(APILOT); await page.evaluate(GOC); }
 }
 const shot = async (page, n) => { const f = require('path').join(SHOTS, n + '.png'); await page.screenshot({ path: f }).catch(() => {}); return f; };
 const ev = (page, fn, a) => page.evaluate(fn, a);
@@ -128,7 +158,10 @@ async function solve(page, f) {
       const front = await ev(page, s => window.__C.go(s.bars, { beside: true }), st);
       const bar = st.bars.find(b => Math.abs(b[0] - front.at[0]) + Math.abs(b[1] - front.at[1]) === 1);
       const dir = bar ? ({ '-1,0': 'ArrowLeft', '1,0': 'ArrowRight', '0,-1': 'ArrowUp', '0,1': 'ArrowDown' })[(bar[0] - front.at[0]) + ',' + (bar[1] - front.at[1])] : null;
-      const moved = dir ? await ev(page, d => window.__C.press(d), dir) : null;
+      let moved = dir ? await ev(page, d => window.__C.press(d), dir) : null;
+      // A1D2: on a new floor she moves freely, so a press changes her (waist) cell; what counts is that her SOLES never enter the wall
+      if (!OLD && moved) moved = await ev(page, s => { const w = window.__PHASER_GAME__.scene.getScene('WorldMapScene'), H = window.__A1MECH_HOST__;
+        const c = [Math.floor(w.hero.x / 48), Math.floor((w.hero.y + H.footDy(w)) / 48)]; return s.bars.some(b => b[0] === c[0] && b[1] === c[1]); }, st);
       rec('f1: the crystal wall blocks the way to the stairs', blocked && reach.why === 'no path' && front.ok && moved === false, { blocked, reach, front, moved });
       await shot(page, 'f1-wall-and-plaque');
       // crystals reachable without passing the wall
@@ -221,6 +254,9 @@ async function solve(page, f) {
         await boot(page, f, { grade: '2' });
         st = await ev(page, () => window.__C.st());
         const want = f <= 3 ? 3 : 4;
+        if (MAN) { const me = MAN[`${MAP}-f${f}`].mechanic, KS = me.crystals.map(c => c.color);
+          rec(`f${f}: the puzzle is the plan's (wall, crystals, order, plaque)`, st && JSON.stringify(st.bars) === JSON.stringify(me.gate) && JSON.stringify(st.plaque) === JSON.stringify(me.plaque)
+            && st.crystals.map(c => c.x + ',' + c.y + ',' + c.kind).join() === me.crystals.map(c => c.x + ',' + c.y + ',' + c.color).join() && st.order.join() === me.order.map(i => KS[i]).join(), { st: st && { bars: st.bars, plaque: st.plaque, order: st.order }, plan: { gate: me.gate, plaque: me.plaque, order: me.order } }); }
         rec(`f${f}: ${want} crystals, a wall, a plaque by the wall`, st && st.built && st.crystals.length === want && st.bars.length && st.plaque &&
           st.bars.some(b => Math.max(Math.abs(b[0] - st.plaque[0]), Math.abs(b[1] - st.plaque[1])) <= 2), st);
         if (!st || !st.built) continue;
@@ -245,7 +281,7 @@ async function solve(page, f) {
       }
     }
     // ---------------- kill switch ----------------------------------------------------------------------
-    await boot(page, 1, { ls: { 'qok-a1mech-crystal': '0' } });
+    await boot(page, 1, { ls: { 'qok-a1mech-crystal': '0', 'qok-a1d2': '0' }, at: UP_OLD[1] });
     const off = await ev(page, () => { const w = window.__PHASER_GAME__.scene.getScene('WorldMapScene'); let n20 = 0; w.mapData.forEach(r => r.forEach(t => { if (t === 20) n20++; }));
       return { mod: !!window.__QOK_A1CRYSTAL__, pill: !!document.getElementById('a1cInteract'), n20, pillars: (w.crystalPillars || []).length, seq: (w.crystalSequenceColors || []).slice() }; });
     rec('switch off: the module is not loaded and the old colored-keys puzzle is there (tile-20 wall, old pillars)', !off.mod && !off.pill && off.n20 > 0 && off.pillars > 0, off);

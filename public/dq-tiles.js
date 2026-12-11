@@ -4659,6 +4659,19 @@
   var A2D_SMOKE=(function(){ try{ return localStorage.getItem('qok-dungeons2-smoke')==='1' || /[?&]d2smoke=1/.test(location.search); }catch(e){ return false; } })();
   var A2D_ASC={save:1.3,chest:1.12,chestOpen:1.12,sign:1.1};               // live prop size, in authored cells (as the Act 1 bake seats them)
   function a2dIs(id){ return A1D_MAPS[id]===2; }
+  /* A1D2 (11 Dec, owner: "update all dungeons to the approved new version"): the five Act 1 dungeons
+     run on this system too when the manifest carries them with act:1. Kill switch: localStorage
+     'qok-a1d2'='0' or ?a1d2=0 = today's game exactly (baked Act 1 floors, procedural Crystal Cave /
+     Misty B4F-B5F). a1Is(id) = an Act 1 dungeon on either path (Act 1 rules: light, tide, crystals). */
+  var A1D2_OFF=(function(){ try{ return localStorage.getItem('qok-a1d2')==='0' || /[?&]a1d2=0/.test(location.search); }catch(e){ return false; } })();
+  var A1D_ACT1={coastalReef:1,sunkenCellar:1,whisperingWoodsCave:1,mistyGrotto:1,crystalCave:1};
+  function a1Is(id){ return A1D_MAPS[id]===1 || (A1D_MAPS[id]===2 && !!A1D_ACT1[id]); }
+  function a1d2Want(id){ return !!A1D_ACT1[id] && !A1D2_OFF && !A2D_OFF; }      // an Act 1 entry must wait for the manifest
+  function a1d2Purge(id){                                                   // baked Act 1 art/mask asked before the manifest landed
+    var pre=id+'-f', cs=[a1dArt,a1dArtReq,a1dLayer,a1mMasks,a1mReq], i, k;
+    for(i=0;i<cs.length;i++) for(k in cs[i]) if(k.indexOf(pre)===0) delete cs[i][k];
+    a1dEcKey=null; a1dMouthKey=null; a1dKey=null; a1dChanged=true;
+  }
   function a2dUrl(key,name,ext){
     var id=String(key).replace(/-f\d+$/,'');
     return a2dIs(id) ? 'acts-dungeons/'+id+'/'+key+'-'+name+'.'+ext : null;
@@ -4668,10 +4681,12 @@
     var ds=A2D.dungeons||{}, fs=A2D.floors||{}, id, k, d;
     if(!a1dFloors) a1dFloors={};
     for(id in ds){ d=ds[id];
-      if(!d || A1D_MAPS[id]===1 || (d.enabled===false && !A2D_SMOKE)) continue;   // never an Act 1 dungeon; a smoke entry needs the debug flag
+      if(!d || (d.act===1 ? A1D2_OFF : A1D_MAPS[id]===1) || (d.enabled===false && !A2D_SMOKE)) continue;   // Act 1 only through an act:1 entry (A1D2); a smoke entry needs the debug flag
+      if(A1D_MAPS[id]!==2 && A1D_ACT1[id]) a1d2Purge(id);
       A1D_MAPS[id]=2;
       if(d.bossId && typeof A1D_BOSS_ID!=='undefined') A1D_BOSS_ID[id]=d.bossId; }
     for(k in fs){ if(a2dIs(k.replace(/-f\d+$/,''))) a1dFloors[k]=fs[k]; }
+    for(k in a1dFloors){ id=k.replace(/-f\d+$/,''); if(A1D_ACT1[id] && a2dIs(id) && !fs[k]) delete a1dFloors[k]; }   // A1D2: no baked Act 1 floor (Crystal Cave's unused f6) beside the new ones
     A2D.merged=true;
     try{ var sv=JSON.parse(localStorage.getItem('edu-rpg-save')||'null'), p=sv&&sv.player&&sv.player.position;   // same early ask as Act 1's, below
          if(p&&a2dIs(p.mapId)){ var pk=p.mapId+'-f'+(p.floor||1); a1dArtFor(pk); a1mMaskFor(pk); } }catch(e){}
@@ -4690,19 +4705,26 @@
      and nudges her back). The mechanic lives in acts-dungeons/modules/a1-tide.js + its baked zones
      a1-tide-zones.js; this loads them. Its kill switch ('qok-a1mech-tide' = '0') is read live by the module. */
   (function(){
-    ['acts-dungeons/modules/a1-tide-zones.js','acts-dungeons/modules/a1-tide.js'].forEach(function(u){
+    ['acts-dungeons/modules/a1-tide-zones.js','acts-dungeons/modules/a1-tide-zones-d2.js','acts-dungeons/modules/a1-tide.js'].forEach(function(u){
       try{ var sc=document.createElement('script'); sc.src=u; sc.async=false; (document.head||document.documentElement).appendChild(sc); }catch(e){} });
   })();
   var a1tSkip=false;                                                         // a1mFree with the tide ignored (the nudge's own test)
   function a1tFreeDry(scene,m,x,y){ a1tSkip=true; try{ return a1mFree(scene,m,x,y); } finally { a1tSkip=false; } }
   /* A1MECH tide END */
-  function a2dFetch(){
-    if(a2dAsked||A2D_OFF) return; a2dAsked=true;
+  function a2dGot(r){
+    try{ if(A2D||!(r.status>=200&&r.status<300)) return; var m=JSON.parse(r.responseText);
+      if(m&&m.schema==='qok-dungeons2-v1'){ A2D=m; a2dMerge(true);
+        (m.modules||[]).forEach(function(u){ if(typeof u!=='string'||/^[a-z]+:|^\/\//i.test(u)) return;   // same-origin files only
+          var sc=document.createElement('script'); sc.src=u; sc.async=true; document.head.appendChild(sc); }); } }catch(e){}
+  }
+  function a2dFetch(sync){
+    if(A2D_OFF||A2D) return;
+    if(sync){                                                               // A1D2: entering an Act 1 dungeon before the async ask answered
+      try{ var q=new XMLHttpRequest(); q.open('GET','acts-dungeons/manifest.json',false); q.send(); a2dGot(q); }catch(e){}
+      return; }
+    if(a2dAsked) return; a2dAsked=true;
     try{ var r=new XMLHttpRequest(); r.open('GET','acts-dungeons/manifest.json',true);
-      r.onload=function(){ try{ if(r.status>=200&&r.status<300){ var m=JSON.parse(r.responseText);
-        if(m&&m.schema==='qok-dungeons2-v1'){ A2D=m; a2dMerge(true);
-          (m.modules||[]).forEach(function(u){ if(typeof u!=='string'||/^[a-z]+:|^\/\//i.test(u)) return;   // same-origin files only
-            var sc=document.createElement('script'); sc.src=u; sc.async=true; document.head.appendChild(sc); }); } } }catch(e){} };
+      r.onload=function(){ a2dGot(r); };
       r.onerror=function(){ setTimeout(function(){ a2dAsked=false; },3000); };
       r.send();
     }catch(e){}
@@ -5256,6 +5278,7 @@
     var orig=scene.loadMap;
     a2dWrapTransition(scene); a2dWrapMechanics(scene); a2dWrapHud(scene); a2dWrapGlyphIntro(scene);
     scene.loadMap=function(id){
+      try{ if(a1d2Want(id) && !A2D) a2dFetch(true); }catch(e){}            // A1D2: never build an Act 1 floor from the old data by racing the manifest
       try{ a2dLeave(this,id); }catch(e){}
       // The frozen transition path sets currentMapId to the source map until this
       // call. A save restore loads a map whose id is already current, so this is a
@@ -6216,7 +6239,7 @@
     var wx=x, wy=y+a1mFootDy(scene,m);                                       // solver-space px: canonical on overworld
     var fx=wx-m.ox, fy=wy-m.oy;                                              // FIELD px: 0 offset for a dungeon mask
     if(fx<1||fy<1||fx>=m.W-1||fy>=m.H-1) return false;
-    if(!m.ow && !a2dCtx && !a1tSkip && window.__QOK_A1TIDE__ && window.__QOK_A1TIDE__.wet(scene,wx,wy)) return false;   /* A1MECH tide (one line): water is never walkable */
+    if(!m.ow && (!a2dCtx || A1D_ACT1[scene.currentMapId]) && !a1tSkip && window.__QOK_A1TIDE__ && window.__QOK_A1TIDE__.wet(scene,wx,wy)) return false;   /* A1MECH tide (one line): water is never walkable */
     var gx=fx|0, gy=fy|0;
     var t=a1mTileAt(scene,wx,wy);
     if(t===undefined) return false;
@@ -7585,7 +7608,7 @@
              before the fade-in's first rendered frame -- to overwrite the wrong position with the
              entrance crystal's own landing tile. The player never sees the wrong placement; the
              screen is still opaque black at that point. */
-          var landing=A1M_ENTRANCE_LANDING[scene.currentMapId]||a2dEntranceSpot(scene.currentMapId);
+          var landing=a2dEntranceSpot(scene.currentMapId)||A1M_ENTRANCE_LANDING[scene.currentMapId];   // A1D2: a new Act 1 floor has its own baked landing
           if(landing && scene.cameras && scene.cameras.main){
             scene.cameras.main.once('camerafadeoutcomplete', function(){
               try{
@@ -7852,7 +7875,7 @@
     if(!a1mState || a1mState.scene!==scene || a1mState.key!==key)
       a1mState={ scene:scene, key:key, phase:0, bump:0 };
     /* A1MECH tide BEGIN: the tide's clock and water, and its nudge, which owns the frame while she is in the water */
-    if(!a2dCtx && window.__QOK_A1TIDE__){ var a1tN=false;
+    if((!a2dCtx || A1D_ACT1[scene.currentMapId]) && window.__QOK_A1TIDE__){ var a1tN=false;
       try{ a1tN=window.__QOK_A1TIDE__.step(scene,m.ow?null:m,dtms,m.ow||a1mHalted(scene),function(x,y){ return a1tFreeDry(scene,m,x,y); },m.ow?0:a1mFootDy(scene,m)); }catch(e){ if(window.__DQ_DEBUG__) console.log('a1 tide '+e); }
       if(a1tN) return; }
     /* A1MECH tide END */
@@ -8758,7 +8781,7 @@
     art:function(sc){ return a1dArt[sc.currentMapId+'-f'+(sc.currentFloor||1)]||null; },
     baseR:function(){ return (typeof window.__DQ_FOG_R__==='number')?window.__DQ_FOG_R__:34; } };
   function a1mechLight(scene){
-    if(A1D_MAPS[scene.currentMapId]!==1) return null;
+    if(!a1Is(scene.currentMapId)) return null;                                 // A1D2: new Act 1 floors keep their light
     var L=window.__A1LIGHT__;
     if(!L){ if(!a1mechAsked){ a1mechAsked=true; try{ var sc=document.createElement('script'); sc.src='acts-dungeons/modules/a1-light.js'; sc.async=true;
       sc.onerror=function(){ setTimeout(function(){ a1mechAsked=false; },3000); }; document.head.appendChild(sc); }catch(e){} } return null; }

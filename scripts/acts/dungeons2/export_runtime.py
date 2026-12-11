@@ -223,7 +223,10 @@ def build(fid, problems):
             problems.append(f"{fid}: no standable landing inside the {kind}")
     up, down = first("stairsUp"), first("stairsDown")
     if up:
-        land["fromPrev"] = F.spot(ring((up["x"], up["y"])), away((up["x"], up["y"])))
+        # a plan may name the landing (`land`: [x, y]) where the ring's first free cell would face her
+        # away from the floor (Misty B3F: the floor lies east of a corner staircase)
+        pre = [tuple(up["land"])] if up.get("land") else []
+        land["fromPrev"] = F.spot(pre + ring((up["x"], up["y"])), away((up["x"], up["y"])))
         if not land["fromPrev"]:
             problems.append(f"{fid}: no standable landing beside the stairs back"); del land["fromPrev"]
     if down:
@@ -333,7 +336,8 @@ def main():
                 man["dungeons"][did] = d
                 man["floors"].update({k: v for k, v in old.get("floors", {}).items() if k.rsplit("-f", 1)[0] == did})
     md = os.path.join(C.PUBLIC, "modules")
-    man["modules"] = sorted(f"acts-dungeons/modules/{f}" for f in os.listdir(md) if f.endswith(".js")) if os.path.isdir(md) else []
+    # a1-*.js (Act 1 mechanics) are loaded by dq-tiles itself, also for the old floors: never twice
+    man["modules"] = sorted(f"acts-dungeons/modules/{f}" for f in os.listdir(md) if f.endswith(".js") and not f.startswith("a1-")) if os.path.isdir(md) else []
     force_on = {x for x in a.enable.split(",") if x}
     problems, notes, report = [], [], []
     os.makedirs(os.path.join(C.WORK, "nav"), exist_ok=True)

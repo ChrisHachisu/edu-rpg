@@ -1,0 +1,264 @@
+{
+ "schema": "qok-floorplan-v1",
+ "dungeonId": "sunkenCellar",
+ "floor": 1,
+ "totalFloors": 3,
+ "width": 30,
+ "height": 26,
+ "cellPx": 48,
+ "name": "Sunken Cellar",
+ "act": 1,
+ "title": "The cellar door",
+ "description": "Down the cellar steps: a hall, a corridor north to the stairs room, and two store rooms with treasure.",
+ "style": "built",
+ "mockup": true,
+ "legend": {
+  "#": "solid rock or wall",
+  ".": "floor"
+ },
+ "rows": [
+  "##############################",
+  "##############################",
+  "##############################",
+  "##############################",
+  "########################....##",
+  "#########.............##....##",
+  "#########...................##",
+  "#########...................##",
+  "#########...................##",
+  "#########.............##....##",
+  "##############...#######....##",
+  "##############...#############",
+  "##############...#############",
+  "##############...#############",
+  "##############...#############",
+  "###.....######...#############",
+  "###.....######...#############",
+  "###.....##...........#########",
+  "###..................#########",
+  "###..................#########",
+  "###..................#########",
+  "###.....##...........#########",
+  "##############...#############",
+  "##############...#############",
+  "##############...#############",
+  "##############################"
+ ],
+ "assets": [
+  {
+   "kind": "mouth",
+   "x": 15,
+   "y": 24,
+   "side": "down"
+  },
+  {
+   "kind": "save",
+   "x": 20,
+   "y": 18
+  },
+  {
+   "kind": "sign",
+   "x": 11,
+   "y": 17,
+   "text": "dungeon.sunkenCellar.plaque"
+  },
+  {
+   "kind": "stairsNext",
+   "x": 11,
+   "y": 6
+  },
+  {
+   "kind": "chest",
+   "x": 3,
+   "y": 16
+  },
+  {
+   "kind": "chest",
+   "x": 27,
+   "y": 5
+  }
+ ],
+ "zones": [],
+ "mechanic": {
+  "id": "none",
+  "params": {}
+ },
+ "rooms": [
+  {
+   "name": "Hall",
+   "rect": [
+    10,
+    17,
+    20,
+    21
+   ]
+  },
+  {
+   "name": "Stairs room",
+   "rect": [
+    9,
+    5,
+    21,
+    9
+   ]
+  },
+  {
+   "name": "West store",
+   "rect": [
+    3,
+    15,
+    7,
+    21
+   ]
+  },
+  {
+   "name": "East store",
+   "rect": [
+    24,
+    4,
+    27,
+    10
+   ]
+  }
+ ],
+ "route": [
+  [
+   15,
+   24
+  ],
+  [
+   14,
+   24
+  ],
+  [
+   14,
+   23
+  ],
+  [
+   14,
+   22
+  ],
+  [
+   14,
+   21
+  ],
+  [
+   14,
+   20
+  ],
+  [
+   14,
+   19
+  ],
+  [
+   14,
+   18
+  ],
+  [
+   14,
+   17
+  ],
+  [
+   14,
+   16
+  ],
+  [
+   14,
+   15
+  ],
+  [
+   14,
+   14
+  ],
+  [
+   14,
+   13
+  ],
+  [
+   14,
+   12
+  ],
+  [
+   14,
+   11
+  ],
+  [
+   14,
+   10
+  ],
+  [
+   14,
+   9
+  ],
+  [
+   13,
+   9
+  ],
+  [
+   12,
+   9
+  ],
+  [
+   11,
+   9
+  ],
+  [
+   11,
+   8
+  ],
+  [
+   11,
+   7
+  ],
+  [
+   11,
+   6
+  ]
+ ],
+ "tests": {
+  "fails": [],
+  "rockBorder": {
+   "ok": true,
+   "why": "0 floor cells on the map edge"
+  },
+  "objectsOnFloor": {
+   "ok": true,
+   "why": "objects off the floor: []"
+  },
+  "allFloorReachable": {
+   "ok": true,
+   "why": "0 of 221 walkable cells unreachable from the arrival (15, 24)"
+  },
+  "pathsThreeWide": {
+   "ok": true,
+   "why": "0 floor cells in no 3x3 square of floor []"
+  },
+  "objectsReachable": {
+   "ok": true,
+   "why": "4 solid objects, unreachable: []"
+  },
+  "objectsAgainstWall": {
+   "ok": true,
+   "why": "solid objects standing in open ground (snag risk on a 3-wide way): []"
+  },
+  "goalReachable": {
+   "ok": true,
+   "why": "stairs down at (11, 6): 22 steps from the arrival"
+  },
+  "landing_stairsDown": {
+   "ok": true,
+   "why": "stairsDown at (11, 6): 8 walkable cells round it"
+  },
+  "counts": {
+   "chests": 2,
+   "saves": 1,
+   "signs": 1,
+   "boss": 0,
+   "walkable": 221,
+   "routeSteps": 22,
+   "sideWays": 3,
+   "sideCells": 132
+  },
+  "pass": true
+ }
+}

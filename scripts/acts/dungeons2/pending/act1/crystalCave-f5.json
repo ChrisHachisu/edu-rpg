@@ -1,0 +1,513 @@
+{
+ "schema": "qok-floorplan-v1",
+ "dungeonId": "crystalCave",
+ "floor": 5,
+ "totalFloors": 5,
+ "width": 54,
+ "height": 40,
+ "cellPx": 48,
+ "name": "Crystal Cave",
+ "act": 1,
+ "title": "The serpent's pool",
+ "description": "The last crystal wall stands before the Sea Serpent's cave. Four crystals in four side caves; the save crystal waits in the hall by the wall. Past the serpent, the north mouth opens to the next land once it is defeated.",
+ "style": "organic",
+ "mockup": true,
+ "legend": {
+  "#": "solid rock or wall",
+  ".": "floor"
+ },
+ "rows": [
+  "######################################################",
+  "##########################...#########################",
+  "##########################...#########################",
+  "##########################...#########################",
+  "########################.....#########################",
+  "#######################........#######################",
+  "######################..........######################",
+  "######################..........######################",
+  "######################...........#####################",
+  "######################...........#####################",
+  "######################...........#####################",
+  "#######################..........#####################",
+  "#########.....############...#############.....#######",
+  "#######.......############...############......#######",
+  "#######.......############...############......#######",
+  "#######.........##########...##########........#######",
+  "########..........########...########..........#######",
+  "############........######...######........#...#######",
+  "#############.........###......##.........############",
+  "###############........#................##############",
+  "#################.....................################",
+  "###################.................##################",
+  "#####################.............####################",
+  "#####################..........#######################",
+  "#########....#########.......###############......####",
+  "####.........#############...##############.......####",
+  "####.........#############...##############.......####",
+  "####.........#############...##############.......####",
+  "####...........###########...###########..........####",
+  "#####............#########...#########............####",
+  "#####....#..........######...######..............#####",
+  "###########............#.....###...............#######",
+  "##############...............##..........#############",
+  "#################.....................################",
+  "###################.................##################",
+  "######################............####################",
+  "#######################..........#####################",
+  "######################################################",
+  "######################################################",
+  "######################################################"
+ ],
+ "assets": [
+  {
+   "kind": "stairsPrev",
+   "x": 24,
+   "y": 34
+  },
+  {
+   "kind": "mouth",
+   "x": 27,
+   "y": 1,
+   "side": "up",
+   "sealedUntil": "bossDefeated",
+   "leadsTo": "overworld (172,306), the way to Act 2"
+  },
+  {
+   "kind": "boss",
+   "x": 27,
+   "y": 8,
+   "id": "serpent"
+  },
+  {
+   "kind": "save",
+   "x": 35,
+   "y": 21
+  },
+  {
+   "kind": "chest",
+   "x": 4,
+   "y": 28
+  },
+  {
+   "kind": "chest",
+   "x": 49,
+   "y": 28
+  },
+  {
+   "kind": "chest",
+   "x": 22,
+   "y": 8
+  },
+  {
+   "kind": "crystal",
+   "x": 8,
+   "y": 25,
+   "color": "blue",
+   "walkable": false
+  },
+  {
+   "kind": "crystal",
+   "x": 46,
+   "y": 24,
+   "color": "red",
+   "walkable": false
+  },
+  {
+   "kind": "crystal",
+   "x": 10,
+   "y": 12,
+   "color": "green",
+   "walkable": false
+  },
+  {
+   "kind": "crystal",
+   "x": 44,
+   "y": 12,
+   "color": "gold",
+   "walkable": false
+  },
+  {
+   "kind": "orderPlaque",
+   "x": 28,
+   "y": 17,
+   "walkable": true,
+   "shows": [
+    "gold",
+    "blue",
+    "green",
+    "red"
+   ]
+  }
+ ],
+ "zones": [
+  {
+   "kind": "crystalGate",
+   "cells": [
+    [
+     26,
+     15
+    ],
+    [
+     27,
+     15
+    ],
+    [
+     28,
+     15
+    ]
+   ],
+   "color": [
+    200,
+    80,
+    230
+   ],
+   "alpha": 200
+  }
+ ],
+ "mechanic": {
+  "id": "a1-crystal-order",
+  "params": {
+   "wallTile": 23,
+   "plaqueWalkable": true,
+   "orderHudGrades": "K-2",
+   "flags": "a1crystal.crystalCave.f<N>.solved / .read",
+   "tourSteps": 289,
+   "chestsBehindWall": 1
+  },
+  "gate": [
+   [
+    26,
+    15
+   ],
+   [
+    27,
+    15
+   ],
+   [
+    28,
+    15
+   ]
+  ],
+  "plaque": [
+   28,
+   17
+  ],
+  "order": [
+   3,
+   0,
+   2,
+   1
+  ],
+  "crystals": [
+   {
+    "x": 8,
+    "y": 25,
+    "color": "blue"
+   },
+   {
+    "x": 46,
+    "y": 24,
+    "color": "red"
+   },
+   {
+    "x": 10,
+    "y": 12,
+    "color": "green"
+   },
+   {
+    "x": 44,
+    "y": 12,
+    "color": "gold"
+   }
+  ]
+ },
+ "rooms": [
+  {
+   "name": "Landing",
+   "rect": [
+    21,
+    31,
+    33,
+    37
+   ]
+  },
+  {
+   "name": "West cave",
+   "rect": [
+    3,
+    23,
+    12,
+    30
+   ]
+  },
+  {
+   "name": "East cave",
+   "rect": [
+    41,
+    23,
+    50,
+    30
+   ]
+  },
+  {
+   "name": "Wall hall",
+   "rect": [
+    20,
+    18,
+    34,
+    24
+   ]
+  },
+  {
+   "name": "Green nook",
+   "rect": [
+    6,
+    11,
+    13,
+    17
+   ]
+  },
+  {
+   "name": "Gold nook",
+   "rect": [
+    40,
+    11,
+    47,
+    17
+   ]
+  },
+  {
+   "name": "Serpent's pool",
+   "rect": [
+    20,
+    4,
+    34,
+    11
+   ]
+  }
+ ],
+ "route": [
+  [
+   24,
+   34
+  ],
+  [
+   25,
+   34
+  ],
+  [
+   26,
+   34
+  ],
+  [
+   26,
+   33
+  ],
+  [
+   26,
+   32
+  ],
+  [
+   26,
+   31
+  ],
+  [
+   26,
+   30
+  ],
+  [
+   26,
+   29
+  ],
+  [
+   26,
+   28
+  ],
+  [
+   26,
+   27
+  ],
+  [
+   26,
+   26
+  ],
+  [
+   26,
+   25
+  ],
+  [
+   26,
+   24
+  ],
+  [
+   26,
+   23
+  ],
+  [
+   26,
+   22
+  ],
+  [
+   26,
+   21
+  ],
+  [
+   26,
+   20
+  ],
+  [
+   26,
+   19
+  ],
+  [
+   26,
+   18
+  ],
+  [
+   26,
+   17
+  ],
+  [
+   26,
+   16
+  ],
+  [
+   26,
+   15
+  ],
+  [
+   26,
+   14
+  ],
+  [
+   26,
+   13
+  ],
+  [
+   26,
+   12
+  ],
+  [
+   26,
+   11
+  ],
+  [
+   26,
+   10
+  ],
+  [
+   26,
+   9
+  ],
+  [
+   26,
+   8
+  ],
+  [
+   26,
+   7
+  ],
+  [
+   27,
+   7
+  ],
+  [
+   27,
+   6
+  ],
+  [
+   27,
+   5
+  ],
+  [
+   27,
+   4
+  ],
+  [
+   27,
+   3
+  ],
+  [
+   27,
+   2
+  ],
+  [
+   27,
+   1
+  ]
+ ],
+ "tests": {
+  "fails": [],
+  "rockBorder": {
+   "ok": true,
+   "why": "0 floor cells on the map edge"
+  },
+  "objectsOnFloor": {
+   "ok": true,
+   "why": "objects off the floor: []"
+  },
+  "allFloorReachable": {
+   "ok": true,
+   "why": "0 of 568 walkable cells unreachable from the arrival (24, 34)"
+  },
+  "pathsThreeWide": {
+   "ok": true,
+   "why": "0 floor cells in no 3x3 square of floor []"
+  },
+  "objectsReachable": {
+   "ok": true,
+   "why": "9 solid objects, unreachable: []"
+  },
+  "objectsAgainstWall": {
+   "ok": true,
+   "why": "solid objects standing in open ground (snag risk on a 3-wide way): []"
+  },
+  "goalReachable": {
+   "ok": true,
+   "why": "boss at (27, 8): 28 steps from the arrival"
+  },
+  "secondMouthAfterBoss": {
+   "ok": true,
+   "why": "sealed north mouth (27, 1) 8 steps past the boss"
+  },
+  "landing_stairsUp": {
+   "ok": true,
+   "why": "stairsUp at (24, 34): 8 walkable cells round it"
+  },
+  "counts": {
+   "chests": 3,
+   "saves": 1,
+   "signs": 0,
+   "boss": 1,
+   "walkable": 568,
+   "routeSteps": 28,
+   "sideWays": 6,
+   "sideCells": 406
+  },
+  "gateBlocksGoal": {
+   "ok": true,
+   "why": "with the crystal wall closed the goal (27, 8) is unreachable (good)"
+  },
+  "crystalsOnHerSide": {
+   "ok": true,
+   "why": "4 crystals, unreachable with the wall closed: []"
+  },
+  "plaqueOnHerSide": {
+   "ok": true,
+   "why": "plaque (28, 17) reachable with the wall closed"
+  },
+  "plaqueByGate": {
+   "ok": true,
+   "why": "plaque 2 cells from the wall (owner: small plaque by the gate)"
+  },
+  "crystalCount": {
+   "ok": true,
+   "why": "4 crystals on floor 5 (module countFor: 2/3/3/4/4)"
+  },
+  "crystalsSoftLockFree": {
+   "ok": true,
+   "why": "with the crystals standing (solid) 0 cells are cut off"
+  },
+  "pass": true
+ }
+}

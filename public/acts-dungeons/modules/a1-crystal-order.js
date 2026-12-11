@@ -205,6 +205,27 @@
     return { bars:bars, up:up, goal:goal, plaque:plaque, crystals:C, seq:seq, old23:old23, old18:old18, R:R, W:W, H:H };
   }
 
+  // ---- A1D2 (11 Dec): a floor on the acts-dungeons system carries its puzzle in the plan --------------
+  // mechanic {id:'a1-crystal-order', gate:[[x,y]..], crystals:[{x,y,color}], order:[crystal index..], plaque:[x,y]}.
+  // Nothing is searched for on such a floor: no tile 20, no old pillars, no seeded spots.
+  function planOwned(scene){ var id=''; try{ var h=window.__A1MECH_HOST__, fl=h&&h.floor(scene); id=fl&&fl.mechanic&&fl.mechanic.id; }catch(e){} return !!id; }
+  function planFloor(scene){
+    try{ var h=window.__A1MECH_HOST__, fl=h&&h.floor(scene), me=fl&&fl.mechanic;
+      return (me&&me.id==='a1-crystal-order'&&me.gate&&me.crystals)?fl:null; }catch(e){ return null; }
+  }
+  function layoutPlan(map,fl){
+    var me=fl.mechanic, W=map[0].length, H=map.length, A=fl.assets||[], up=null, goal=null, i;
+    for(i=0;i<A.length&&!up;i++) if(A[i].kind==='stairsUp'||(A[i].kind==='mouth'&&!A[i].extra)) up=[A[i].x,A[i].y];
+    for(i=0;i<A.length&&!goal;i++) if(A[i].kind==='stairsDown'||A[i].kind==='boss') goal=[A[i].x,A[i].y];
+    if(!up) return null;
+    var bars=me.gate.map(function(c){ return [c[0],c[1]]; }), isBar={}; bars.forEach(function(b){ isBar[b[0]+','+b[1]]=1; });
+    var C=me.crystals.map(function(c){ var k=KINDS.indexOf(c.color); return {x:c.x,y:c.y,kind:k<0?0:k}; }), isC={};
+    C.forEach(function(c){ isC[c.x+','+c.y]=1; });
+    var R=flood(map,[up],function(x,y){ return isBar[x+','+y]||isC[x+','+y]||(!!BLOCK[map[y][x]]&&!(x===up[0]&&y===up[1])); });
+    var seq=(me.order&&me.order.length===C.length)?me.order.slice():C.map(function(c,ix){ return ix; });
+    return { bars:bars, up:up, goal:goal, plaque:me.plaque||null, crystals:C, seq:seq, old23:[], old18:[], R:R, W:W, H:H, plan:true };
+  }
+
   // ---- runtime -----------------------------------------------------------------------------------
   var L=null;            // the live floor
   var pillEl=null, pillTarget=null, panelEl=null;
@@ -218,7 +239,7 @@
     teardown();
     if(!src||!src.length) return;
     if(flags()['pillars.'+MAP+'.f'+floor+'.solved']){ L={scene:scene,floor:floor,mapRef:src,none:true,objs:[]}; return; }   // the old puzzle opened it already
-    var lay=layout(src,floor);
+    var pf=planFloor(scene), lay=pf?layoutPlan(src,pf):(planOwned(scene)?null:layout(src,floor));
     if(!lay){ L={scene:scene,floor:floor,mapRef:src,none:true,objs:[]}; return; }
     var m=src.map(function(r){ return r.slice(); }), solved=solvedFlag(floor);
     lay.old23.forEach(function(c){ m[c[1]][c[0]]=0; }); lay.old18.forEach(function(c){ m[c[1]][c[0]]=0; });
@@ -237,6 +258,7 @@
       if(BLOCK[m[y][x]]) continue; var d=Math.abs(x-hx)+Math.abs(y-hy); if(d<bd){ bd=d; best=[x,y]; } }
     if(!best) return;
     scene.heroTileX=best[0]; scene.heroTileY=best[1]; scene.hero.x=best[0]*TILE+TILE/2; scene.hero.y=best[1]*TILE+TILE/2;
+    if(L&&L.lay&&L.lay.plan){ try{ scene.hero.y-=window.__A1MECH_HOST__.footDy(scene); }catch(e){} }   // A1D2: her soles on that cell
     try{ scene.updatePosition(); scene.updateCamera(); }catch(e){}
   }
   function build(){
@@ -338,7 +360,7 @@
     var close=function(e){ if(Date.now()-tabT<250) return; if(e){ e.preventDefault(); e.stopPropagation(); } tabletClose(); };
     el.addEventListener('pointerdown',close);
     (document.getElementById('touch-controls')||document.body).appendChild(el);
-    tabEl=el; tabT=Date.now(); tabAt=[sc.heroTileX,sc.heroTileY]; sfx('confirm');
+    tabEl=el; tabT=Date.now(); tabAt=heroCell(sc); sfx('confirm');
   }
   function tabletClose(){ if(tabEl){ try{ tabEl.parentNode.removeChild(tabEl); }catch(e){} } tabEl=null; tabAt=null; }
   window.addEventListener('keydown',function(e){ if(tabEl&&Date.now()-tabT>250&&/^(Arrow\w+|[wasdzx ]|Enter|Escape)$/i.test(e.key||'')) tabletClose(); },true);
@@ -375,9 +397,21 @@
   }
   function pillShow(t){ var el=pillEnsure(); pillTarget=t; if(el.textContent!==t.verb) el.textContent=t.verb; el.classList.add('a1c-show'); }
   function pillHide(){ if(pillEl) pillEl.classList.remove('a1c-show'); pillTarget=null; }
+  // A1D2: on a new floor she moves freely; the cell her SOLES stand on is what "beside" means (heroTileY
+  // can name the cell of her waist, one row north). The old procedural floors keep heroTileX/Y.
+  function heroCell(sc){
+    if(L&&L.lay&&L.lay.plan&&sc.hero){ try{ var h=window.__A1MECH_HOST__; return [Math.floor(sc.hero.x/TILE),Math.floor((sc.hero.y+h.footDy(sc))/TILE)]; }catch(e){} }
+    return [sc.heroTileX,sc.heroTileY];
+  }
   function nearTarget(sc){
-    var hx=sc.heroTileX, hy=sc.heroTileY, lay=L.lay, d=[[0,1],[-1,0],[1,0],[0,-1]], f=d[sc.heroDir]||[0,0], best=null, bs=1e9;
-    function consider(x,y,o){ var dx=x-hx, dy=y-hy; if(Math.abs(dx)+Math.abs(dy)!==1) return; var s=(dx===f[0]&&dy===f[1])?0:1; if(s<bs){ bs=s; best=o; } }
+    var hc=heroCell(sc), hx=hc[0], hy=hc[1], lay=L.lay, d=[[0,1],[-1,0],[1,0],[0,-1]], f=d[sc.heroDir]||[0,0], best=null, bs=1e9;
+    // A1D2: on a new floor "beside" is how close her soles are to the object's cell (any side, diagonals
+    // too), as the free mover never stops on a cell grid; facing it wins a tie
+    var sx=0, sy=0; if(lay.plan){ try{ sx=sc.hero.x; sy=sc.hero.y+window.__A1MECH_HOST__.footDy(sc); }catch(e){ sx=hx*TILE+TILE/2; sy=hy*TILE+TILE/2; } }
+    function consider(x,y,o){ var dx=x-hx, dy=y-hy;
+      if(lay.plan){ var ex=Math.max(Math.abs(sx-(x*TILE+TILE/2))-TILE/2,0), ey=Math.max(Math.abs(sy-(y*TILE+TILE/2))-TILE/2,0), dd=Math.sqrt(ex*ex+ey*ey);
+        if(dd>22) return; var s2=dd+((Math.sign(dx)===f[0]&&Math.sign(dy)===f[1])?0:10); if(s2<bs){ bs=s2; best=o; } return; }
+      if(Math.abs(dx)+Math.abs(dy)!==1) return; var s=(dx===f[0]&&dy===f[1])?0:1; if(s<bs){ bs=s; best=o; } }
     lay.crystals.forEach(function(c,i){ consider(c.x,c.y,{verb:S('touch'),act:function(){ touch(i); },kind:'crystal',i:i}); });
     if(lay.plaque){ var pt={verb:S('read'),act:readPlaque,kind:'plaque'};                 // a floor plate: standing on it, or beside it
       if(lay.plaque[0]===hx&&lay.plaque[1]===hy){ best=pt; bs=-1; } else consider(lay.plaque[0],lay.plaque[1],pt); }
@@ -413,8 +447,8 @@
     L.clock+=dt;
     // arriving on the far side of a wall she has not opened (a warp, an old save): the wall is not hers to fight, open it
     if(!L.checked && !L.solved && Date.now()-L.t0>900 && !sc.isMoving && !halted(sc)){
-      L.checked=true; var hx=sc.heroTileX, hy=sc.heroTileY;
-      if(sc.mapData[hy]&&sc.mapData[hy][hx]===23){ nudge(sc,hx,hy); hx=sc.heroTileX; hy=sc.heroTileY; }   // a save written with the switch off: she cannot stand inside a cell that became solid
+      L.checked=true; var hc0=heroCell(sc), hx=hc0[0], hy=hc0[1];
+      if(sc.mapData[hy]&&sc.mapData[hy][hx]===23){ nudge(sc,hx,hy); hc0=heroCell(sc); hx=hc0[0]; hy=hc0[1]; }   // a save written with the switch off: she cannot stand inside a cell that became solid
       if(hx>=0&&hy>=0&&hx<L.lay.W&&hy<L.lay.H && !L.lay.R[hy*L.lay.W+hx] && !BLOCK[sc.mapData[hy][hx]]) open(true); }
     // look: lit crystals fade in and pulse; objects sort over her when she stands north of them
     var hy2=sc.heroTileY, i;
@@ -423,7 +457,7 @@
       var dd=(hy2<v.dim.__by)?10.5:3.5; if(v.dim.depth!==dd){ v.dimL.forEach(function(o,j){ o.setDepth(dd+j*0.001); }); v.litL.forEach(function(o,j){ o.setDepth(dd+0.01+j*0.001); }); } }
     (L.bv||[]).forEach(function(b){ var d=(hy2<b.im.__by)?10.5:3.5; if(b.im.depth!==d) b.im.setDepth(d); b.gl.setAlpha(0.22+0.08*Math.sin(L.clock/450)); });
     // the tablet popup closes on any step (and leaves with the field: a battle, a menu)
-    if(tabEl&&(!onField(sc)||sc.isMoving||!tabAt||sc.heroTileX!==tabAt[0]||sc.heroTileY!==tabAt[1])&&Date.now()-tabT>250) tabletClose();
+    if(tabEl&&(!onField(sc)||sc.isMoving||!tabAt||heroCell(sc)[0]!==tabAt[0]||heroCell(sc)[1]!==tabAt[1])&&Date.now()-tabT>250) tabletClose();
     // the pill
     if(halted(sc)||!onField(sc)) pillHide();
     else { var t=nearTarget(sc); if(t) pillShow(t); else pillHide(); }

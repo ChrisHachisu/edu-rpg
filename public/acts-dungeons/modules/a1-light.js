@@ -95,8 +95,19 @@
   }
 
   // ---- WOODS: the firefly pulse ------------------------------------------------------------------
+  // A1D2 (11 Dec): a floor on the acts-dungeons system names its route in the plan
+  // (mechanic.fireflies {origin,target,route}); the old baked floors still search for it below.
+  function planOf(fl,id){ var me=fl&&fl.mechanic; return (me&&me.id===id)?me:null; }
   function woodsSetup(sc,fl){
-    var a=fl.assets||[], tgt=null, i;
+    var a=fl.assets||[], tgt=null, i, me=planOf(fl,'a1-light-woods'), ff=me&&me.fireflies;
+    if(ff&&ff.origin){                                         // the plan's start; its route only if her mover agrees with every cell
+      for(i=0;i<a.length;i++) if(a[i].kind==='stairsDown') tgt={kind:'stairsDown',x:a[i].x,y:a[i].y};
+      if(!tgt) for(i=0;i<a.length;i++) if(a[i].kind==='boss') tgt={kind:'boss',x:a[i].x,y:a[i].y};
+      if(tgt){ var G0=grid(sc,fl), rt=ff.route||[], ok=rt.length>1, e=rt[rt.length-1];
+        ok=ok&&e[0]===tgt.x&&e[1]===tgt.y;
+        for(i=0;ok&&i<rt.length-1;i++) ok=!!(G0.g[rt[i][1]]&&G0.g[rt[i][1]][rt[i][0]]) && (!i||step(G0,sc,rt[i-1][0],rt[i-1][1],rt[i][0],rt[i][1]));
+        var p0=ok?rt.map(function(c){ return [c[0],c[1]]; }):bfs(G0,sc,ff.origin,[tgt.x,tgt.y]);
+        if(p0&&p0.length>1) return woodsBuild(sc,tgt,ff.origin.slice(),p0); } }
     for(i=0;i<a.length;i++) if(a[i].kind==='stairsDown'){ tgt={kind:'stairsDown',x:a[i].x,y:a[i].y}; }
     if(!tgt) for(i=0;i<a.length;i++) if(a[i].kind==='boss'){ tgt={kind:'boss',x:a[i].x,y:a[i].y}; }
     if(!tgt) return null;
@@ -109,7 +120,10 @@
     var path=null, origin=null;
     for(i=0;i<cand.length&&i<40&&!path;i++){ path=bfs(G,sc,[cand[i][0],cand[i][1]],[tgt.x,tgt.y]); if(path) origin=[cand[i][0],cand[i][1]]; }
     if(!path||path.length<2) return null;
-    var pts=path.map(function(c){ return [c[0]*T+24,c[1]*T+24]; }), cum=[0];
+    return woodsBuild(sc,tgt,origin,path);
+  }
+  function woodsBuild(sc,tgt,origin,path){
+    var i, pts=path.map(function(c){ return [c[0]*T+24,c[1]*T+24]; }), cum=[0];
     for(i=1;i<pts.length;i++) cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
     var L=cum[cum.length-1], M=Math.max(WOODS.minFlies,Math.round(path.length*WOODS.perCell)), flies=[];
     for(i=0;i<M;i++){ var r1=rnd(i,3), r2=rnd(i,5);
@@ -139,13 +153,19 @@
 
   // ---- MISTY: torches that grow the light ------------------------------------------------------
   function tflag(map,f,x,y){ return 'a1mech.torch.'+map+'.f'+f+'.'+x+'.'+y; }
+  // A1D2: on a new floor the torches are the plan's mechanic objects (fl.mech, kind torch), the art
+  // carries no torch, so each one is a live sprite (the Act 1 torch asset) that goes when picked; no EXTRA.
+  var TORCH={ img:null, req:false };
+  function torchTex(sc){ var k='a1mechTorchSprite'; if(sc.textures.exists(k)) return k;
+    if(!TORCH.req){ TORCH.req=true; var im=new Image(); im.onload=function(){ TORCH.img=im; }; im.src='act1-dungeon-art/assets/asset-torch.png'; }
+    if(!TORCH.img) return null; try{ sc.textures.addImage(k,TORCH.img); }catch(e){ return null; } return k; }
   function mistySetup(sc,fl){
-    var a=fl.assets||[], list=[], F=flags()||{};
+    var me=planOf(fl,'a1-light-misty'), a=me?(fl.mech||[]).concat(fl.assets||[]):(fl.assets||[]), list=[], F=flags()||{};
     for(var i=0;i<a.length;i++) if(a[i].kind==='torch'){
-      var t={ x:a[i].x, y:a[i].y, cx:a[i].x*T+24, cy:a[i].y*T+24, flag:tflag(S.map,S.floor,a[i].x,a[i].y) };
+      var t={ x:a[i].x, y:a[i].y, cx:a[i].x*T+24, cy:a[i].y*T+24, flag:tflag(S.map,S.floor,a[i].x,a[i].y), live:!!me };
       t.picked=!!F[t.flag]; t.glow=add(sc,t.cx+7,t.cy-10,0xffb050,9); t.spark=add(sc,t.cx+7,t.cy-10,0xfff0c0,9.05); t.cover=null;
       list.push(t); }
-    var ex=EXTRA[S.map+'-f'+S.floor];
+    var ex=me?null:EXTRA[S.map+'-f'+S.floor];
     if(ex && list.length){ var e={ x:ex[0], y:ex[1], cx:ex[0]*T+24, cy:ex[1]*T+24, flag:tflag(S.map,S.floor,ex[0],ex[1]), extra:true, src:list[0] };
       e.picked=!!F[e.flag]; e.glow=add(sc,e.cx+7,e.cy-10,0xffb050,9); e.spark=add(sc,e.cx+7,e.cy-10,0xfff0c0,9.05); e.cover=null;
       list.unshift(e); }
@@ -176,6 +196,7 @@
     t.art=sc.add.image(t.x*T+24,t.y*T+24,key).setDepth(1.5); S.objs.push(t.art);
   }
   function cover(sc,t){
+    if(t.live){ if(t.spr) t.spr.setVisible(false); t.cover=true; return; }
     if(t.extra){ if(t.art) t.art.setVisible(false); t.cover=true; return; }
     if(t.cover) return; var h=H(), img=h.art(sc); if(!img||!img.width) return;
     var fl=S.misty.fl, rows=fl.rows, best=null, dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1],[2,0],[-2,0],[0,2],[0,-2]];
@@ -205,6 +226,7 @@
     M2.shown+= (want-M2.shown)*k; if(Math.abs(want-M2.shown)<0.05) M2.shown=want;
     for(var j=0;j<M2.torches.length;j++){ var o=M2.torches[j];
       if(o.extra && !o.picked && !o.art) stamp(sc,o);
+      if(o.live && !o.picked && !o.spr){ var tk=torchTex(sc); if(tk){ o.spr=sc.add.image(o.cx,o.cy+20,tk).setOrigin(0.5,1).setDisplaySize(35,41).setDepth(3.5); S.objs.push(o.spr); } }
       if(o.picked){ o.glow.setVisible(false); o.spark.setVisible(false); if(!o.cover) cover(sc,o); continue; }
       var fl=0.8+0.2*Math.sin(t*11+j*2.3)*Math.sin(t*7+j), gl=0.5+0.5*Math.sin(t*2.4+j);
       o.glow.setVisible(true).setScale(26/32*fl).setAlpha(0.32+0.12*gl);

@@ -20,7 +20,7 @@ const ROOT = path.resolve(__dirname, '../../..');
 const NAVDIR = process.env.D2_NAV || '/home/user/work/e1/nav';
 const acts = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/acts-hifi/manifest.json'), 'utf8'));
 const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/acts-dungeons/manifest.json'), 'utf8'));
-const QUESTS = { emberMines: ['flameCloak'], obsidianCavern: ['lunasProphecy'], oasisDepths: ['lunasMap'], scorchedRuins: ['ancientRelic'] };
+const QUESTS = { whisperingWoodsCave: ['owlsLesson'], coastalReef: ['drakeCargo'], emberMines: ['flameCloak'], obsidianCavern: ['lunasProphecy'], oasisDepths: ['lunasMap'], scorchedRuins: ['ancientRelic'] };
 const CELL = 48;
 const rows = [], shots = [];
 const rec = (dungeon, check, ok, note) => { const r = { dungeon, check, status: ok === true ? 'PASS' : ok === false ? 'FAIL' : String(ok), note: note === undefined ? '' : (typeof note === 'string' ? note : JSON.stringify(note)).slice(0, 700) };
@@ -169,6 +169,10 @@ class Run {
   }
 }
 
+function act1Landmark(id) {
+  const g = { window: {}, document: {} }; try { new Function('window', 'document', fs.readFileSync(path.join(ROOT, 'public/act1-world-map.js'), 'utf8'))(g.window, g.document); } catch (e) { return null; }
+  const l = ((g.window.__ACT1_WORLD_MAP__ || {}).landmarks || []).find(a => a.mapId === id); return l ? { mapId: id, at: [l.at.x, l.at.y], exit: [l.exit.x, l.exit.y] } : null;
+}
 async function runDungeon(spec) {
   let [id, mode] = spec.split(':');
   // A mechanic dungeon is played end to end by its own probe (mech/<mechanic>.cjs): here it gets the
@@ -177,7 +181,7 @@ async function runDungeon(spec) {
   const D0 = man.dungeons[id]; if (!mode && D0 && D0.mechanic && D0.mechanic !== 'none') mode = 'layout';
   const layout = mode === 'layout', smoke = mode === 'smoke' || layout;
   const D = man.dungeons[id]; if (!D) { rec(id, 'in the manifest', false); return; }
-  const LM = acts.landmarks.find(l => l.mapId === id && !l.toFloor && !l.virtual);
+  const LM = acts.landmarks.find(l => l.mapId === id && !l.toFloor && !l.virtual) || act1Landmark(id);   // A1D2: Act 1 mouths live in act1-world-map.js
   const { browser, page, errors } = await L.launch();
   const R = new Run(page, id);
   try {
@@ -207,7 +211,9 @@ async function runDungeon(spec) {
     const enter = async () => { await page.evaluate(() => window.__D2P && window.__D2P.dismiss());   // an open message box (a save repair, a quest line) holds her
       const r = await L.walkCells(page, [[LM.at[0], LM.at[1]]], { maxMs: 25000 }); await page.waitForTimeout(1200); await page.evaluate(PILOT); return r; };
     let r = await enter(); let s = await R.st();
-    if (layout) { await R.settle(); rec(id, `the real ${D0.mechanic} module is running on floor 1`, await wrapLive(), await R.st().then(x => x.d2)); }
+    // A1D2: an Act 1 mechanic (a1-*.js) is loaded by dq-tiles and not registered as a d2 module; its own mech/ probe plays it
+    if (layout && D.act === 1) rec(id, `the ${D0.mechanic} mechanic is an Act 1 module (mech/${D0.mechanic.replace(/-(misty|woods)$/, '')}.cjs plays it)`, 'SKIP');
+    else if (layout) { await R.settle(); rec(id, `the real ${D0.mechanic} module is running on floor 1`, await wrapLive(), await R.st().then(x => x.d2)); }
     if (!rec(id, 'walking into the overworld mouth enters floor 1', s.map === id && s.floor === 1, { r, s })) return;
     if (mode === 'off') {                                          // kill switch: nothing fetched, the bundle's generated floor, and she can walk on it
       await page.waitForTimeout(2500); s = await R.st(); const F = man.floors[`${id}-f1`];
@@ -396,7 +402,7 @@ async function runDungeon(spec) {
       }
     }
     const hk = await page.evaluate(() => window.__d2hook);
-    rec(id, 'mechanic module API: load/unload/tick/input/free/step/interact hooks all fired' + (layout ? ' on the real module' : smoke ? '' : ', bump too (walking into the boss)'),
+    if (layout && D.act === 1) rec(id, 'mechanic module API hooks (Act 1 module: not a d2 registration)', 'SKIP'); else rec(id, 'mechanic module API: load/unload/tick/input/free/step/interact hooks all fired' + (layout ? ' on the real module' : smoke ? '' : ', bump too (walking into the boss)'),
       !!hk && hk.load > 0 && hk.unload > 0 && hk.tick > 30 && hk.input > 30 && (layout || hk.free > 100) && hk.step > 3 && hk.interact > 30 && (smoke || hk.bump > 0) && hk.mech && hk.mech.id === D.mechanic, hk);
     const bad = errors.filter(e => !/favicon|audio|\.mp3|\.ogg/.test(e.m));
     rec(id, 'no page errors or failed requests', bad.length === 0, bad.slice(0, 5));

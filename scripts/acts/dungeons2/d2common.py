@@ -68,6 +68,29 @@ DUNGEONS = {
         target={"floor": (98, 84, 120), "wall": (30, 24, 44)},
         top_accent=0.22, floor_calm=0.40, floor_soft=0.8),
     # forest-rooms. The "rock" is trees: root-and-trunk walls with fern and mist on their tops.
+    # Act 1 on the new system (owner 11 Dec: "update all dungeons to the approved new version").
+    # Sheets: design/act1-dungeon-interiors/materials/<id>/ (already quilted); Crystal Cave = the
+    # approved mat-crystalCave-v2 try2 (review2-art 38348bb). Plans: pending/act1/.
+    "sunkenCellar": dict(
+        act=1, sheet="mat-sunken-cellar", theme="sunken cellar", built=True,
+        target={"floor": (138, 121, 92), "wall": (68, 69, 68)},
+        top_accent=0.0, floor_calm=0.45, floor_soft=0.8),
+    "whisperingWoodsCave": dict(
+        act=1, sheet="mat-woods-cave", theme="whispering woods cave",
+        target={"floor": (114, 88, 59), "wall": (59, 42, 29)},
+        top_accent=0.30, floor_calm=0.45, floor_soft=0.8),
+    "coastalReef": dict(
+        act=1, sheet="mat-coastal-reef", theme="tidal coral reef",
+        target={"floor": (166, 162, 137), "wall": (69, 66, 63)},
+        hazards={"w": "water"}, top_accent=0.20, floor_calm=0.45, floor_soft=0.8),
+    "mistyGrotto": dict(
+        act=1, sheet="mat-misty-grotto", theme="misty grotto",
+        target={"floor": (78, 80, 80), "wall": (35, 37, 40)},
+        top_accent=0.15, floor_calm=0.40, floor_soft=0.8),
+    "crystalCave": dict(
+        act=1, sheet="mat-crystalCave-v2", theme="crystal cave",
+        target={"floor": (135, 145, 205), "wall": (60, 68, 120)},
+        top_accent=0.45, floor_calm=0.45, floor_soft=0.8),
     "hauntedForest": dict(
         act=2, sheet="mat-forest-maze", theme="haunted forest",
         target={"floor": (116, 92, 64), "wall": (30, 38, 26)},
