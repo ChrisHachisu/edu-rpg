@@ -120,11 +120,22 @@ THEMES = {
                     "dark coral rock and encrusted stone, fine weed in the seams",
                     "dark broken coral rubble and crushed shell in mixed small sizes",
                     "wet rippled sand under shallow water, fine weed and grit"),
-    "crystalCave": ("faceted crystal cavern",
-                    "pale mineral sand, almost white, fine and even",
-                    "dark rock shot through with small blue-white crystal faces",
-                    "dark rock chips and broken crystal fragments",
-                    "pale blue-white crystal facets packed close"),
+    # AUTHORED WORDING GENERATED CUT GEMS, and it failed both of this file's rules at once. "small
+    # blue-white crystal FACES" and "crystal FACETS" drew whole faceted jewels sitting on rock --
+    # discrete objects, meeting the player as the same recognisable gem every ~11 cells. Exactly
+    # the failure the owner rejected on coastalReef ("the design was not great"), in a different
+    # costume. And "fine and even" on the floor is the restraint-naming the docstring records as
+    # the CAUSE of flat materials: it came back at interior step 11.33, the flattest of the four.
+    #
+    # The rule that survives both: NAME THE SUBSTANCE AND ITS STATE, never the object, and never
+    # ask for restraint. "crushed crystal grit" is ground; "crystal facets" is a gem.
+    "crystalCave": ("crystal-veined cave",
+                    "pale mineral sand packed with crushed crystal grit, fine gravel and "
+                    "glinting specks, cool grey-white",
+                    "dark rock densely veined with fine blue-white crystal, deep black crevices "
+                    "between the blocks, crushed sparkle worked into every surface",
+                    "dark rock chips and crushed crystal grit in mixed small sizes, packed close",
+                    "damp dark rock with fine blue-white crystal grit and a faint sheen"),
 }
 
 
