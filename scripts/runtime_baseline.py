@@ -121,7 +121,7 @@ ACT1_OVERLAY_FILES = {
     # other 12 settle one cell north once; largest rescue nudge 28 px against a 96 px bound).
     # Updated 2026-10-03 for the approved scoped forest+mountain visible-terrain union.
     "dq-tiles.js": (
-        771323, "ceadb50023925c073157d55aa50343c47e6666147e6b27ceb2199c06a3c2202f"),
+        783613, "91fa47d3b0d85a40377ef1f4e360a1d773e91246b9cc0671c0cabbd601326a5c"),
     # 2026-08-07: THE OVERWORLD'S COLLISION SHAPE, baked -- the overworld's answer to the dungeons'
     # `<floor>-walk.png` above, and as much a shipped authority as they are. Deriving it at runtime
     # was correct and unaffordable: owmBuild() evaluated waterField/mountainField per pixel over a
@@ -183,7 +183,7 @@ ACT1_OVERLAY_FILES = {
     # the control-orientation setting, into the frame. First override of this file since the
     # v1.17.1 baseline was frozen, which is why it had no entry before.
     "ui-overhaul.js": (
-        345149, "c43c1f4e9b3f4b2cdbcfbf3867999b2676e7a12b21296f4088fa32e657b34069"),
+        377397, "8689e706974200f62b4b724685a4acaafd8525b2faa37f5b0b7e0df2b99970c1"),
     # 2026-08-06, owner pick: "Charcoal & Gold Leaf" (direction 4 of
     # design/ui-overhaul/chic-style-board.html). The same gold as before -- the pixel art, the
     # dungeon plates and the town screens were all approved against it -- spent differently:
@@ -193,7 +193,7 @@ ACT1_OVERLAY_FILES = {
     # bundled rather than fetched; the short version is that it never reached the phone at all.
     # Like ui-overhaul.js above, first override of this file since the baseline was frozen.
     "ui-overhaul.css": (
-        97939, "99e17d1812741ddb084fc392807ffd3dd63870129a77b8e3f31ede4f55bb10e0"),
+        99683, "7d1062005919d3505afd80358d2142b67947bc3e3296fadc230c0465eae4d6c0"),
 }
 # 2026-08-06, owner-picked ("Charcoal & Gold Leaf", direction 4 of
 # design/ui-overhaul/chic-style-board.html): the chrome the theme needs on disk rather than

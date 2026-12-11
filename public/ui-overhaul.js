@@ -154,7 +154,8 @@ window.__QOK_D4_UI__ = true;
   function GS() { return window.__GAME_STATE__; }
   function Z(k, p) { var q = window.__QOK; return q && q.Z ? q.Z(k, p) : k; }
   function isJa() { var q = window.__QOK; try { return !!(q && q.loc && q.loc() === 'ja'); } catch (e) { return false; } }
-  function kanji() { var t = GS(); if (t && t.player && t.player.state) return !!t.player.state.kanjiMode; var h = window.__QOK_KANJI_HINT__; try { return !!(h && h()); } catch (e) { return false; } }   // no player yet: the title's slot hint (census m7)
+  function kanaLegacy() { try { return window.localStorage.getItem('qok-kana-mode') === '1'; } catch (e) { return false; } }
+  function kanji() { if (isJa() && !kanaLegacy()) return true; var t = GS(); if (t && t.player && t.player.state) return !!t.player.state.kanjiMode; var h = window.__QOK_KANJI_HINT__; try { return !!(h && h()); } catch (e) { return false; } }   // no player yet: the title's slot hint (census m7)
   // Kana by default (house style for ages 6-8); the kanji spelling when the player chose kanji mode.
   function J(kana, kj) { return kanji() ? kj : kana; }
   function T3(en, kana, kj) { return isJa() ? (kanji() && kj ? kj : kana) : en; }
@@ -561,7 +562,7 @@ window.__QOK_D4_UI__ = true;
   // true global locale (vi()) — matches what Z() renders; falls back to player state.
   function locale() { var q = QOK(); if (q && q.loc) { try { return q.loc(); } catch (e) {} } var s = pstate(); return (s && s.locale) || 'en'; }
   function isJa()   { return locale() === 'ja'; }
-  function kanji() { var s = pstate(); return s ? !!s.kanjiMode : titleKanji(); }
+  function kanji() { if (isJa() && !kanaLegacy()) return true; var s = pstate(); return s ? !!s.kanjiMode : titleKanji(); }
   /* KANJI MODE ON THE TITLE, BEFORE ANY GAME IS LOADED (census m7, 2026-11-23). On a cold launch
      there is no player yet, so kanji() read false and a kanji-mode player's slot screens came up in
      kana (さいごの セーブ, きょう, つよくてニューゲーム). Kanji mode lives in each save, so the slot
@@ -579,7 +580,46 @@ window.__QOK_D4_UI__ = true;
     try { var info = n ? SV.slotInfo(n) : null; v = !!(info && info.newest && info.newest.player && info.newest.player.kanjiMode); } catch (e) { v = false; }
     _tkKey = key; _tkAt = now; _tkVal = v; return v;
   }
-  window.__QOK_KANJI_HINT__ = titleKanji;   // the save-slot helpers at the top of this file read it too
+  window.__QOK_KANJI_HINT__ = function () { return (isJa() && !kanaLegacy()) || titleKanji(); };   // the save-slot helpers at the top of this file read it too
+  /* ---- JAPANESE IS ALWAYS KANJI; FURIGANA IS THE CHOICE (owner 2026-12-10: "lets have a choice where players can
+     choose to have furigana or not and remove the hiragana only option") ----
+     The old もじ row (かんたん = kana only / 難しい = kanji) is gone: Japanese text is the kanji text, always, and the row
+     is now ふりがな on/off (on by default, kept per save as player.state.furigana; the last choice made is the default
+     for a new game). ensureKanji() keeps the bundle's own kanji flag and the save's kanjiMode on in Japanese, so an
+     old kana save opens in kanji with furigana. Legacy: localStorage qok-kana-mode=1 brings the kana option back
+     (the harness's ja-kana runs use it; players have no way to set it). */
+  function kanaLegacy() { try { return window.localStorage.getItem('qok-kana-mode') === '1'; } catch (e) { return false; } }
+  function furiPref() {
+    var s = pstate(); if (s && typeof s.furigana === 'boolean') return s.furigana;
+    try { return window.localStorage.getItem('qok-furi-default') !== '0'; } catch (e) { return true; }
+  }
+  function setFuri(v) {
+    var s = pstate(); if (s) s.furigana = !!v;
+    try { window.localStorage.setItem('qok-furi-default', v ? '1' : '0'); } catch (e) {}
+    lastSig = null;
+  }
+  window.__QOK_FURI_PREF__ = furiPref;
+  var _menuToggle = null;
+  function ensureKanji() {
+    var ms = getScene('MenuScene'), proto = ms && Object.getPrototypeOf(ms);
+    // the bundle's settings step for the kanji row becomes the furigana switch (keyboard Enter and taps alike)
+    if (proto && proto.handleSettingToggle && !proto.__qokFuri) {
+      _menuToggle = proto.handleSettingToggle; proto.__qokFuri = true;
+      proto.handleSettingToggle = function () {
+        if (this.settingsList && this.settingsList[this.listIndex] === 'kanji' && !kanaLegacy()) { setFuri(!furiPref()); try { this.drawMenu(); } catch (e) {} return; }
+        return _menuToggle.apply(this, arguments);
+      };
+    }
+    if (!isJa() || kanaLegacy()) return;
+    var s = pstate(); if (s && !s.kanjiMode) s.kanjiMode = true;
+    var Q = window.__QOK;
+    if (_menuToggle && Q && Q.Z && Q.Z('menu.settings') === 'せってい') {
+      // the bundle's kanji flag is off (every launch starts it off): its own kanji step turns it on; with no hero yet
+      // that step stops after the flag, on the missing player, which is all that is wanted here
+      try { _menuToggle.call({ settingsList: ['kanji'], listIndex: 0, drawMenu: function () {} }, 1); } catch (e) {}
+      lastSig = null;
+    }
+  }
   function J(kana, kj) { return kanji() ? kj : kana; }
   function T3(en, kana, kj) { return isJa() ? (kanji() && kj ? kj : kana) : en; }
 
@@ -1354,7 +1394,8 @@ window.__QOK_D4_UI__ = true;
         lab = Z('settings.language');
         ctrl = '<div class="toggle" style="pointer-events:none;"><span class="' + (!isJa() ? 'on' : '') + '">English</span><span class="' + (isJa() ? 'on' : '') + '">日本語</span></div>';
       } else if (key === 'kanji') {
-        lab = st.kanjiMode ? '文字' : 'もじ'; ctrl = '<span class="val">' + (st.kanjiMode ? '難しい' : 'かんたん') + '</span>';
+        if (kanaLegacy()) { lab = st.kanjiMode ? '文字' : 'もじ'; ctrl = '<span class="val">' + (st.kanjiMode ? '難しい' : 'かんたん') + '</span>'; }
+        else { lab = 'ふりがな'; ctrl = '<div class="switch ' + (furiPref() ? 'on' : '') + '" style="pointer-events:none;"></div>'; }
       } else if (key === 'timer') {
         lab = Z('settings.timer'); ctrl = '<div class="switch ' + (st.timerEnabled ? 'on' : '') + '" style="pointer-events:none;"></div>';
       } else if (key === 'sound') {
@@ -1494,7 +1535,7 @@ window.__QOK_D4_UI__ = true;
     var qs = GS().quizManager ? GS().quizManager.getStats() : { totalAsked: 0, totalCorrect: 0 };
     var sig = 'menu|' + tab + '|' + ms.listIndex + '|' + ms.equipMode + '|' + ms.equipSlotIndex + '|' + ms.equipInventoryIndex + '|' + (ms.equipTypeFilter || '') +
       '|' + st.hp + '/' + p.totalMaxHp + '|atk' + p.totalAtk + '|def' + p.totalDef + '|spd' + st.spd + '|g' + st.gold + '|lv' + st.level + '|xp' + st.exp +
-      '|' + invSig + '|' + eqSig + '|up' + upgradeSig + '|' + locale() + '|t' + st.timerEnabled + '|s' + st.soundEnabled + '|v' + (draggingVolume ? 'drag' : st.masterVolume) + '|k' + st.kanjiMode + '|d' + st.quizDifficulty +
+      '|' + invSig + '|' + eqSig + '|up' + upgradeSig + '|' + locale() + '|t' + st.timerEnabled + '|s' + st.soundEnabled + '|v' + (draggingVolume ? 'drag' : st.masterVolume) + '|k' + st.kanjiMode + '|f' + furiPref() + '|d' + st.quizDifficulty +
       '|q' + qs.totalCorrect + '/' + qs.totalAsked + '|o' + ((window.localStorage && localStorage.getItem('eduControlOrientation')) || 'right') +
       '|psn' + (st.poisonedUntil && st.poisonedUntil > Date.now() ? 1 : 0) + '|qc' + (settingsQuitConfirm ? 1 : 0) + '|jv' + jumpSig();
 
@@ -1918,7 +1959,8 @@ window.__QOK_D4_UI__ = true;
     }
     chips += '<div class="gwheel-pad"></div></div>';
     var langCtrl = '<div class="toggle" data-act="introLang"><span class="' + (!ja ? 'on' : '') + '">English</span><span class="' + (ja ? 'on' : '') + '">日本語</span></div>';
-    var kanjiRow = ja ? ('<div class="panel" style="padding:9px 13px;display:flex;justify-content:space-between;align-items:center;gap:10px;"><span style="font-weight:800;color:var(--ink-soft);font-size:13px;">' + J('もじ', '文字') + '</span><div class="toggle" data-act="introKanji"><span class="' + (!pstate() || !pstate().kanjiMode ? 'on' : '') + '">かんたん</span><span class="' + (pstate() && pstate().kanjiMode ? 'on' : '') + '">むずかしい</span></div></div>') : '';
+    var kanjiRow = ja ? (kanaLegacy() ? ('<div class="panel" style="padding:9px 13px;display:flex;justify-content:space-between;align-items:center;gap:10px;"><span style="font-weight:800;color:var(--ink-soft);font-size:13px;">' + J('もじ', '文字') + '</span><div class="toggle" data-act="introKanji"><span class="' + (!pstate() || !pstate().kanjiMode ? 'on' : '') + '">かんたん</span><span class="' + (pstate() && pstate().kanjiMode ? 'on' : '') + '">むずかしい</span></div></div>')
+      : ('<div class="panel" style="padding:9px 13px;display:flex;justify-content:space-between;align-items:center;gap:10px;"><span style="font-weight:800;color:var(--ink-soft);font-size:13px;">ふりがな</span><div class="toggle" data-act="introFuri"><span class="' + (furiPref() ? 'on' : '') + '">あり</span><span class="' + (!furiPref() ? 'on' : '') + '">なし</span></div></div>')) : '';
 
     var h = '<div class="body"><div class="zc stack pad g8 grid2" style="padding-top:10px;padding-bottom:12px;">' +
       // UE-06 / UE-16 (day 4): Back was a 70 x 34 navy chip that matched no other Back button. It is
@@ -1960,7 +2002,7 @@ window.__QOK_D4_UI__ = true;
        screen is most of the time -- so the raw expression interpolated as "null", then as "false"
        the moment state appeared. That flipped the signature, rebuilt the screen mid-interaction and
        reset the wheel to the saved difficulty. Normalised, the term is only ever "true"/"false". */
-    var sig = 'intro|' + variant + '|' + ja + '|' + !!(pstate() && pstate().kanjiMode) + '|g' + grades.length + '|ng' + (ts.ngPlus ? 1 : 0) +
+    var sig = 'intro|' + variant + '|' + ja + '|' + !!(pstate() && pstate().kanjiMode) + '|f' + furiPref() + '|g' + grades.length + '|ng' + (ts.ngPlus ? 1 : 0) +
               '|e' + (nameErrShown ? 1 : 0);
     activate('intro', false);
     var rebuilt = (sig !== lastSig);
@@ -2070,8 +2112,29 @@ window.__QOK_D4_UI__ = true;
     };
     return '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + P[name] + '</svg>';
   }
+  /* Pick-one questions (owner 2026-12-09, mockup https://claude.ai/artifact/Hz5MRbdLFyP4wcVTBBxvj7): "Which is bigger:
+     15 or 19?" asks for a choice, not a sum, so its two numbers are big buttons in place of the keypad. Tapping one IS
+     the answer (Attack or Defend, as Enter on the keypad); a miss shows the tapped one red and the right one green for
+     the keypad's miss time. Same quizAns route, timer and critical window as the keypad. The bank tags them q.pick. */
+  function kpPick(q) {
+    var p = q && q.pick;
+    return (p && p.length === 2 && typeof p[0] === 'number' && typeof p[1] === 'number' && p[0] !== p[1]) ? p : null;
+  }
+  function kpPickHtml(bs, p) {
+    var atk = !!bs.quizForPlayer, right = kpRight(bs.quizQuestion), h = '<div class="kpad pick' + (_kp.miss ? ' miss' : '') + '">';
+    p.forEach(function (n) {
+      var cls = '';
+      if (_kp.miss) cls = String(n) === String(right) ? ' good' : (String(n) === String(_kp.miss.typed) ? ' bad' : '');
+      h += '<button class="kpk pk' + cls + '" data-act="kpKey" data-k="pick' + n + '"' + (_kp.busy ? ' disabled' : '') + '>' + n + '</button>';
+    });
+    var hint = _kp.miss ? T3('The answer was ' + right, 'こたえは ' + right, '答えは ' + right)
+      : (atk ? T3('Tap the answer to attack', 'こたえを タッチして こうげき', '答えを タッチして 攻撃') : T3('Tap the answer to defend', 'こたえを タッチして ぼうぎょ', '答えを タッチして 防御'));
+    return h + '<div class="pkhint ' + (atk ? 'atk' : 'def') + '">' + battleIcon(atk ? 0 : 1) + '<span>' + esc(hint) + '</span></div></div>';
+  }
   function kpHtml(bs) {
     var q = bs.quizQuestion, atk = !!bs.quizForPlayer;
+    var pk = kpPick(q);
+    if (pk) return kpPickHtml(bs, pk);
     var disp = _kp.miss
       ? '<span class="kpbad">' + esc(_kp.miss.typed) + '</span><span class="kparrow">→</span><span class="kpgood">' + esc(_kp.miss.right) + '</span>'
       : (_kp.v ? esc(_kp.v) : '<span class="kpph">' + esc(T3('Type your answer', 'こたえを いれてね', '答えを 入れてね')) + '</span>');
@@ -2094,6 +2157,7 @@ window.__QOK_D4_UI__ = true;
     else if (key === 'pm') { if (kpSigned(bs.quizQuestion)) v = v.charAt(0) === '-' ? v.slice(1) : '-' + v; }
     else if (key === 'note') { npToggle(); return; }
     else if (key === 'go') { kpSubmit(bs); return; }
+    else if (key.indexOf('pick') === 0) { var pk = kpPick(bs.quizQuestion), n = key.slice(4); if (pk && (String(pk[0]) === n || String(pk[1]) === n)) { _kp.v = n; kpSubmit(bs); } return; }
     _kp.v = v;
   }
   function kpSubmit(bs) {
@@ -2764,7 +2828,7 @@ window.__QOK_D4_UI__ = true;
       var kq = bs.quizQuestion;
       kpSync(bs);
       var kqtext = (kq.questionText && (kq.questionText[loc] || kq.questionText.en)) || '';
-      var ktimer = st.timerEnabled ? '<div class="qtimer" id="qok-qtimer"><i style="width:100%;"></i></div>' : '';
+      var ktimer = st.timerEnabled ? quizTimerHtml(bs) : '';
       var kPromptKey = bs.quizForPlayer ? 'quiz.answerToAttack' : 'quiz.answerToDefend';
       content = '<div class="qcard panel kp">' + ktimer +
         btQuizHead(bs, kPromptKey) +
@@ -2775,7 +2839,7 @@ window.__QOK_D4_UI__ = true;
       var q = bs.quizQuestion;
       var qtext = (q.questionText && (q.questionText[loc] || q.questionText.en)) || '';
       var ans = q.answers || [];
-      var timer = st.timerEnabled ? '<div class="qtimer" id="qok-qtimer"><i style="width:100%;"></i></div>' : '';
+      var timer = st.timerEnabled ? quizTimerHtml(bs) : '';
       var ah = '';
       for (var a = 0; a < ans.length; a++) {
         var at = (ans[a].text && (ans[a].text[loc] || ans[a].text.en)) || '';
@@ -2871,13 +2935,25 @@ window.__QOK_D4_UI__ = true;
     if (isQuiz) { updateQuizTimer(bs); npPlace(); }
     runBattleFx(bs); // spawn damage number / hit-flash / crit / shake (after paint, into the FX layer)
   }
+  // The quiz timer bar. Every keypad press repaints the quiz card, so the bar is born at the time left
+  // NOW (owner 2026-12-09: "the timer moves around when the player types"): it was born full and slid
+  // back down on each keystroke. check keypad.cjs k16.
+  function quizTimerRatio(bs) {
+    try { if (bs && bs.quizTimerBar && bs.quizTimerBarFullWidth) return Math.max(0, Math.min(1, bs.quizTimerBar.displayWidth / bs.quizTimerBarFullWidth)); } catch (e) {}
+    return 1;
+  }
+  function quizTimerFill(r) { return r > 0.5 ? 'linear-gradient(90deg,#5fd089,#2f9c5b)' : (r > 0.25 ? 'linear-gradient(90deg,#f0c969,#c79a3f)' : 'linear-gradient(90deg,#ef6a60,#bb3a32)'); }
+  function quizTimerHtml(bs) {
+    var r = quizTimerRatio(bs);
+    return '<div class="qtimer" id="qok-qtimer"><i style="width:' + (r * 100) + '%;background:' + quizTimerFill(r) + ';"></i></div>';
+  }
   function updateQuizTimer(bs) {
     try {
       var el = document.querySelector('#qok-qtimer i');
       if (el && bs.quizTimerBar && bs.quizTimerBarFullWidth) {
-        var r = Math.max(0, Math.min(1, bs.quizTimerBar.displayWidth / bs.quizTimerBarFullWidth));
+        var r = quizTimerRatio(bs);
         el.style.width = (r * 100) + '%';
-        el.style.background = r > 0.5 ? 'linear-gradient(90deg,#5fd089,#2f9c5b)' : (r > 0.25 ? 'linear-gradient(90deg,#f0c969,#c79a3f)' : 'linear-gradient(90deg,#ef6a60,#bb3a32)');
+        el.style.background = quizTimerFill(r);
       }
     } catch (e) {}
   }
@@ -3313,6 +3389,7 @@ window.__QOK_D4_UI__ = true;
     else if (act === 'introGrade') { ts.difficultyIndex = i; }
     else if (act === 'introLang') { ts.createRow = 'language'; ts.toggleLanguage(); }
     else if (act === 'introKanji') { ts.createRow = 'kanji'; ts.toggleKanji(); }
+    else if (act === 'introFuri') { setFuri(!furiPref()); }
     else if (act === 'introBack') {
       // return to the title screen (overlay auto-switches to renderTitle when mode==='title')
       ts.mode = 'title';
@@ -4879,6 +4956,7 @@ window.__QOK_D4_UI__ = true;
     if (!ensure()) return;
     measureSafeArea();
     if (!QOK() || !GS()) { deactivate(); return; }
+    ensureKanji();
     hookScenes();
     syncFieldNav();
     flushFieldOpen();
@@ -4924,4 +5002,116 @@ window.__QOK_D4_UI__ = true;
   function startLoop() { tick(); setInterval(tick, 50); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startLoop);
   else startLoop();
+})();
+/* ---- FURIGANA (owner 2026-12-09: "furigana for all kanji"; 2026-12-10: Japanese is always kanji and the Settings row
+   ふりがな turns these on or off, see JAPANESE IS ALWAYS KANJI above;
+   mockup https://claude.ai/artifact/Hz5MRbdLFyP4wcVTBBxvj7) ----
+   Every kanji run in the DOM UI gets its reading in a <ruby> above it while the game is in Japanese with the
+   kanji text setting on. One MutationObserver annotates text as the overlay paints it, so every screen (battle,
+   menus, talk, signs, quests, map, toasts) is covered without touching each renderer. Readings: FURI_DATA, built
+   by scripts/furigana/build_furigana.cjs from the game's own kana twin of each line (kuromoji where a line has
+   none, hand readings over both). Lookup: prev|run|next, run|next, prev|run, run, then the longest known
+   pieces of the run. Text inside [data-nofuri], inputs, scripts and the notepad is left alone.
+   Switch: localStorage qok-furigana=0 turns it off (for comparisons; players have no switch).
+   Check: scripts/auto/checks/furigana.cjs. */
+(function () {
+  /* FURI-DATA-BEGIN (generated: do not edit by hand) */
+  var FURI_DATA = {"w":{"装備":"そうび","外":"はず","固定":"こてい","知識":"ちしき","冒険":"ぼうけん","学":"まな","初":"はじ","続":"つづ","設定":"せってい","勇者":"ゆうしゃ","名前":"なまえ","入":"い","色":"いろ","出":"だ","灰色":"はいいろ","青":"あお","黒":"くろ","問題":"もんだい","難":"むずか","言葉":"ことば","戻":"もど","音":"おと","音量":"おんりょう","時間無制限":"じかんむせいげん","変更":"へんこう","幼稚園":"ようちえん","年生":"ねんせい","攻撃":"こうげき","防御":"ぼうぎょ","道具":"どうぐ","逃":"に","現":"あらわ","身":"み","守":"まも","素早":"すばや","答":"こた","防":"ふせ","力":"ちから","減":"へ","戦":"たたか","勝":"か","経験値":"けいけんち","手":"て","上":"あ","倒":"たお","使":"つか","回復":"かいふく","毒":"どく","霧":"きり","放":"はな","張":"は","消":"き","溜":"た","激怒":"げきど","攻撃力":"こうげきりょく","正解":"せいかい","欠片":"かけら","閉":"と","速":"はや","次":"つぎ","正解率":"せいかいりつ","進行中":"しんこうちゅう","完了":"かんりょう","新":"あたら","報酬":"ほうしゅう","目標達成":"もくひょうたっせい","受":"う","後":"あと","武器":"ぶき","鎧":"よろい","盾":"たて","兜":"かぶと","持":"も","物":"もの","移動":"いどう","話":"はな","満":"み","何":"なん","求":"もと","買":"か","売":"う","金":"かね","足":"た","来":"き","若":"わか","村":"むら","長老":"ちょうろう","暗":"くら","時代":"じだい","魔王":"まおう","世界":"せかい","盗":"ぬす","本":"ほん","真":"ま","白":"しろ","学者":"がくしゃ","覚":"おぼ","闇":"やみ","覆":"おお","前":"まえ","知恵":"ちえ","取":"と","強":"つよ","国":"くに","旅":"たび","手下":"てした","東":"ひがし","洞窟":"どうくつ","向":"む","店":"みせ","準備":"じゅんび","運命":"うんめい","昔々":"むかしむかし","算数":"さんすう","砕":"くだ","包":"つつ","今":"いま","一人":"ひとり","光":"ひかり","蘇":"よみがえ","気":"き","水晶":"すいしょう","道":"みち","開":"ひら","薬草":"やくそう","古":"いにしえ","風車":"ふうしゃ","回":"まわ","畑":"はたけ","行":"い","港":"みなと","寄":"よ","育":"そだ","野生":"やせい","見":"み","必要":"ひつよう","北":"きた","棲":"す","結界":"けっかい","封":"ふう","恐":"おそ","南":"みなみ","地下室":"ちかしつ","大事":"だいじ","釣":"つ","竿":"ざお","忘":"わす","大":"おお","西":"にし","封印":"ふういん","解":"と","最初":"さいしょ","山道":"さんどう","激":"はげ","風":"かぜ","吹":"ふ","荒":"あ","誰":"だれ","通":"とお","嵐":"あらし","原因":"げんいん","止":"と","鉄":"てつ","鉱山":"こうざん","町":"まち","南西":"なんせい","巣":"す","操":"あやつ","氷":"こおり","湖":"みずうみ","危":"あぶ","南東":"みなみひがし","化":"ば","森":"もり","鬱蒼":"うっそう","霜":"しも","滑":"すべ","門番":"もんばん","抜":"ぬ","側":"がわ","先":"さき","影":"かげ","登山家":"とざんか","夜":"よる","幻":"まぼろし","鹿":"しか","村人":"むらびと","我":"われ","住":"す","勇気":"ゆうき","者":"しゃ","魔物":"まもの","近":"ちか","方":"ほう","安全":"あんぜん","広":"ひろ","捻":"ねじ","木":"き","証拠":"しょうこ","砂漠":"さばく","墓":"はか","番人":"ばんにん","火山地帯":"かざんちたい","山賊":"さんぞく","親分":"おやぶん","崖":"がけ","噂":"うわさ","遺跡":"いせき","秘密":"ひみつ","何ヶ月":"なんかげつ","発掘中":"はっくつちゅう","焼":"や","一緒":"いっしょ","探検":"たんけん","勇敢":"ゆうかん","人":"ひと","欲":"ほ","深":"ふか","不思議":"ふしぎ","感":"かん","遺物":"いぶつ","調":"しら","待":"ま","早":"はや","君":"きみ","歴史":"れきし","残":"のこ","文明":"ぶんめい","全部":"ぜんぶ","変":"か","本当":"ほんとう","高地":"こうち","回廊":"かいろう","進":"すす","火山":"かざん","鍛冶場":"かじば","着":"つ","炎":"ほのお","巨人":"きょじん","領土":"りょうど","塞":"ふさ","隠":"かく","下":"した","昔":"むかし","掘":"ほ","溶岩":"ようがん","追":"お","熱":"あつ","火":"ひ","吐":"は","暁":"あけぼの","聖域":"せいいき","眠":"ねむ","天空":"てんくう","祠":"ほこら","城":"しろ","迷路":"めいろ","挑":"いど","大地":"だいち","端":"はし","伝説":"でんせつ","宝":"たから","探":"さが","塔":"とう","頂上":"ちょうじょう","山脈":"さんみゃく","治":"おさ","叡智":"えいち","冠":"かんむり","神殿":"しんでん","剣":"けん","簡単":"かんたん","譲":"ゆず","狭間":"はざま","先生":"せんせい","船長":"せんちょう","粉挽":"こなひ","薬草師":"やくそうし","水兵":"すいへい","漁師":"りょうし","賢者":"けんじゃ","兵士":"へいし","鍛冶屋":"かじや","避難民":"ひなんみん","考古学者":"こうこがくしゃ","探検家":"たんけんか","傭兵":"ようへい","鍛冶":"かじ","親方":"おやかた","溶岩坑夫":"ようがんこうふ","歴戦":"れきせん","勇士":"ゆうし","巫女":"みこ","騎士":"きし","予言者":"よげんしゃ","回復師":"かいふくし","商人":"しょうにん","空":"そら","怪我":"けが","元気":"げんき","全回復":"ぜんかいふく","要":"い","記録":"きろく","宝箱":"たからばこ","落":"お","入口":"いりぐち","飲":"の","込":"こ","潜":"もぐ","中":"なか","飛":"と","濃":"こ","重":"おも","足音":"あしおと","地面":"じめん","揺":"ゆ","巨大":"きょだい","鳴":"な","声":"こえ","退":"しりぞ","晴":"は","始":"はじ","崩":"くず","壁":"かべ","海":"うみ","水":"みず","潮":"しお","腐":"くさ","匂":"にお","漂":"ただよ","割":"わ","貝殻":"かいがら","散":"ち","濁":"にご","沈":"しず","静":"しず","冷":"つめ","奥":"おく","海蛇":"うみへび","動":"うご","水面":"すいめん","姿":"すがた","温":"あたた","雷":"かみなり","登":"のぼ","体":"からだ","稲妻":"いなずま","部屋":"へや","貫":"つらぬ","羽":"はね","舞":"ま","鋭":"するど","叫":"さけ","響":"ひび","爪":"つめ","降":"お","翼":"つばさ","優":"やさ","波動":"はどう","突":"つ","刺":"さ","足元":"あしもと","凍":"こお","蛇":"へび","破":"やぶ","咆哮":"ほうこう","再":"ふたた","山":"やま","赤":"あか","目覚":"めざ","一番奥":"いちばんおく","燃":"も","爪跡":"つめあと","洞窟全体":"どうくつぜんたい","目":"め","離":"はな","頭":"あたま","流":"なが","周":"まわ","砂":"すな","魔法":"まほう","震":"ふる","天井":"てんじょう","石":"いし","組":"く","立":"た","拳":"こぶし","瓦礫":"がれき","松明":"たいまつ","笑":"わら","傷":"きず","男":"おとこ","唸":"うな","俺":"おれ","参":"まい","好":"す","床":"ゆか","踏":"ふ","廊下":"ろうか","切":"き","罠":"わな","解除":"かいじょ","暑":"あつ","耐":"た","細":"ほそ","溝":"みぞ","噴":"ふ","巻":"ま","輝":"かがや","睨":"にら","溶":"と","少":"すこ","熱波":"ねっぱ","押":"お","岩":"いわ","波":"なみ","送":"おく","決意":"けつい","四":"よっ","門":"もん","最後":"さいご","王座":"おうざ","座":"すわ","孫":"まご","間":"あいだ","気配":"けはい","同":"おな","大虫":"おおむし","闇狼":"やみおおかみ","用心棒":"ようじんぼう","短剣使":"たんけんづか","茨":"いばら","主":"ぬし","洞窟蜘蛛":"どうくつぐも","妖精":"ようせい","魔導士":"まどうし","暗黒騎士":"あんこくきし","骸骨":"がいこつ","人魚":"にんぎょ","氷狼":"こおりおおかみ","精霊":"せいれい","影人":"かげびと","悪魔":"あくま","亡霊":"ぼうれい","守護者":"しゅごしゃ","山賊弓士":"さんぞくゆみし","海月":"くらげ","海星":"ひとで","飛竜":"ひりゅう","大王烏賊":"だいおういか","猛禽":"もうきん","雲":"くも","追跡者":"ついせきしゃ","氷河":"ひょうが","守衛":"しゅえい","古代":"こだい","虚空":"こくう","君主":"くんしゅ","苔":"こけ","珊瑚":"さんご","鉱石":"こうせき","巨像":"きょぞう","砂蛇":"すなへび","女王":"じょおう","灰":"はい","甲虫王":"かぶとおう","魔軍将":"まぐんしょう","虚無":"きょむ","捕食者":"ほしょくしゃ","脱出":"だっしゅつ","煙玉":"けむりだま","木製":"もくせい","銅":"どう","丈夫":"じょうぶ","鋼":"はがね","見事":"みごと","鍛":"きた","作":"つく","聖":"せい","悪":"あく","打":"う","払":"はら","聖剣":"せいけん","布":"ぬの","服":"ふく","防具":"ぼうぐ","皮":"かわ","鎖帷子":"くさりかたびら","鎖":"くさり","軽":"かる","硬":"かた","竜鱗":"りゅうりん","鱗":"うろこ","神聖":"しんせい","加護":"かご","強化":"きょうか","帽子":"ぼうし","鉄兜":"てつかぶと","裂":"さ","跳":"は","返":"かえ","深海":"しんかい","疾風":"しっぷう","弓":"ゆみ","矢":"や","永遠":"えいえん","竜心":"りゅうしん","心臓":"しんぞう","砂嵐":"すなあらし","織":"お","元素":"げんそ","奪":"うば","当":"あ","無敵":"むてき","一度":"いちど","再開":"さいかい","誇":"ほこ","思":"おも","遊":"あそ","時間":"じかん","難易度":"なんいど","走":"はし","暴風":"ぼうふう","怒":"いか","穏":"おだ","強烈":"きょうれつ","従":"したが","歩":"あゆ","計":"はか","結晶":"けっしょう","気温":"きおん","一気":"いっき","冬":"ふゆ","去":"さ","古代神殿":"こだいしんでん","文字":"もじ","千年":"せんねん","示":"しめ","辞儀":"じぎ","聖物":"せいぶつ","蠢":"うごめ","出口":"でぐち","境目":"さかいめ","渦":"うず","星":"ほし","裁":"さば","微笑":"ほほえ","昇":"のぼ","差":"さ","扉":"とびら","限":"かぎ","学問":"がくもん","研究":"けんきゅう","呪":"のろ","困":"こま","一番":"いちばん","革表紙":"かわひょうし","奴":"やつ","研究室":"けんきゅうしつ","二度":"にど","心":"こころ","遠":"とお","暖":"あたた","冒険者":"ぼうけんしゃ","卵":"たまご","修行":"しゅぎょう","実":"じつ","食料":"しょくりょう","匹":"ひき","認":"みと","褒美":"ほうび","今回":"こんかい","約束":"やくそく","調子":"ちょうし","乗":"の","助":"たす","番":"ばん","大陸":"たいりく","渡":"わた","船":"ふね","直":"なお","連":"つ","荷物":"にもつ","半分":"はんぶん","岩場":"いわば","自分":"じぶん","引":"ひ","生活":"せいかつ","礼":"れい","仕事":"しごと","誓":"ちか","一":"ひと","忠告":"ちゅうこく","貿易路":"ぼうえきろ","占":"し","四大陸一":"よんたいりくいち","任":"まか","材料":"ざいりょう","鉄鉱山":"てつこうざん","獣":"けもの","弟子":"でし","危険":"きけん","鉄鉱石":"てっこうせき","最高":"さいこう","出来":"でき","振":"ふ","私":"わたし","星読":"ほしよ","教":"おし","最近":"さいきん","理由":"りゆう","地図":"ちず","奥深":"おくふか","道筋":"みちすじ","読":"よ","対抗":"たいこう","予言":"よげん","未完成":"みかんせい","歌":"うた","喜":"よろこ","贈":"おく","夜空":"よぞら","語":"かた","星明":"ほしあ","天体地図":"てんたいちず","一部":"いちぶ","極熱":"ごくねつ","純粋":"じゅんすい","脅威":"きょうい","報告":"ほうこく","挑戦状":"ちょうせんじょう","全部倒":"ぜんぶたお","匹倒":"ひきたお","通路":"つうろ","頼":"たの","集":"あつ","峠":"とうげ","補給路":"ほきゅうろ","焦":"こ","鍛冶師":"かじし","粉":"こ","黒曜石":"こくようせき","魔族":"まぞく","殲滅":"せんめつ","兵舎":"へいしゃ","敵":"てき","数":"すう","体倒":"たいたお","救":"すく","復活":"ふっかつ","照":"て","常":"つね","指":"さ","家":"いえ","聞":"き","圧力":"あつりょく","一歩":"いっぽ","間違":"まちが","生還者":"せいかんしゃ","自動":"じどう","鉄壁":"てっぺき","階段":"かいだん","自由":"じゆう","別":"べつ","完全":"かんぜん","階":"かい","鍵":"かぎ","発見":"はっけん","風除":"かぜよ","鎮":"しず","阻":"はば","谷道":"たにみち","触":"ふ","順番":"じゅんばん","望":"のぞ","調和":"ちょうわ","明":"あか","全":"すべ","共鳴":"きょうめい","柱":"はしら","正":"ただ","緑":"みどり","黄色":"きいろ","紫":"むらさき","高":"たか","石碑":"せきひ","方法":"ほうほう","運":"はこ","方向":"ほうこう","選":"えら","息":"いき","暗闇":"くらやみ","襲":"おそ","油断":"ゆだん","島":"しま","試練":"しれん","他":"ほか","起":"お","床一面":"ゆかいちめん","看板":"かんばん","書":"か","繋":"つな","偽":"にせ","盗賊":"とうぞく","仲間意識":"なかまいしき","稀":"まれ","覚悟":"かくご","歪":"ゆが","場所":"ばしょ","左":"ひだり","右":"みぎ","信":"しん","呻":"うめ","急":"いそ","囁":"ささや","耳":"みみ","傾":"かたむ","根":"ね","蔓":"つる","絡":"から","合":"あ","樹皮":"じゅひ","茸":"きのこ","胞子":"ほうし","撒":"ま","土":"つち","還":"かえ","溜息":"ためいき","生":"い","浅瀬":"あさせ","聳":"そび","叩":"たた","坑道":"こうどう","幽霊":"ゆうれい","蹄":"ひづめ","青白":"あおじろ","角":"つの","突進":"とっしん","金色":"きんいろ","煌":"きら","宝石":"ほうせき","模様":"もよう","描":"えが","燻":"くすぶ","戦士":"せんし","漏":"も","甲虫":"かぶとむし","顎":"あご","万華鏡":"まんげきょう","映":"うつ","三":"みっ","首":"くび","三重":"さんじゅう","威圧的":"いあつてき","魔軍":"まぐん","知":"し","現実":"げんじつ","空気":"くうき","形":"かたち","存在":"そんざい","呑":"の","無":"む","口":"くち","目以上":"めいじょう","滅":"ほろ","反射":"はんしゃ","感覚":"かんかく","命":"いのち","曲":"ま","元":"もと","軍隊":"ぐんたい","浅":"あさ","目的":"もくてき","意志":"いし","平和":"へいわ","収":"おさ","月":"つき","枝":"えだ","宝物":"たからもの","浮":"う","跪":"ひざまず","火花":"ひばな","探索":"たんさく","貴重":"きちょう","鉱物":"こうぶつ","千":"せん","虹色":"にじいろ","膝":"ひざ","馬鹿":"ばか","軍":"ぐん","地域":"ちいき","弱":"よわ","特異点":"とくいてん","内包":"ないほう","安定":"あんてい","亀裂":"きれつ","堅":"かた","凄":"すご","頑張":"がんば","順風満帆":"じゅんぷうまんぱん","俺様":"おれさま","愚":"おろ","小僧":"こぞう","尽":"つ","記憶":"きおく","考":"かんが","大空":"おおぞら","拒":"こば","千人":"せんにん","魂":"たましい","時":"とき","遅":"おそ","黄金":"おうごん","廃墟":"はいきょ","場":"ば","王":"おう","死":"し","与":"あた","軍団":"ぐんだん","率":"ひき","終":"お","勝利":"しょうり","要塞":"ようさい","館":"やかた","安":"やす","砦":"とりで","安息":"あんそく","淵":"ふち","海岸":"かいがん","珊瑚礁":"さんごしょう","深淵":"しんえん","諸島":"しょとう","古代神殿村":"こだいしんでんむら","手伝":"てつだ","穴":"あな","石板":"せきばん","板":"いた","並":"なら","違":"ちが","鳥":"とり","値段":"ねだん","全部消":"ぜんぶけ","身構":"みがま","世界地図":"せかいちず","学年":"がくねん","達成":"たっせい","分":"ふん","何分":"なんぷん","何倍":"なんばい","秒":"びょう","何秒":"なんびょう","百":"ひゃく","位":"くらい","十":"じゅう","辺":"ぺん","正方形":"せいほうけい","面積":"めんせき","最大公約数":"さいだいこうやくすう","最小公倍数":"さいしょうこうばいすう","平均":"へいきん","底辺":"ていへん","三角形":"さんかくけい","時速何":"じそくなん","時速":"じそく","何時間":"なんじかん","分速":"ふんそく","分速何":"ふんそくなん","小":"ちい","増":"ふ","日本語":"にほんご","横":"よこ","拾":"ひろ","彫":"ほ","太陽":"たいよう","葦":"あし","壺":"つぼ","弾":"はじ","跡":"あと","付":"つ","薄":"うす","転":"ころ","岸":"きし","型":"かた","橋":"はし","途中":"とちゅう","固":"かた","見張":"みは","鐘":"かね","塊":"かたまり","捕":"つか","鏡":"かがみ","枠":"わく","替":"か","水門":"すいもん","堀":"ほり","水路":"すいろ","目標":"もくひょう","革":"かわ","全体":"ぜんたい","以上":"いじょう","情報":"じょうほう","表示":"ひょうじ","第":"だい","章":"しょう","操作":"そうさ","合計":"ごうけい","所持金":"しょじきん","今日":"きょう","北南東西":"きたみなみひがしにし","年":"とし","全快":"ぜんかい","圧":"あつ","感圧":"かんあつ"},"c":{"出|る":"で","に|出":"で","満|タ":"まん","は|満":"まん","何|を":"なに","！|何":"なに","何|も":"なに","出|か":"で","ら|出":"で","出|て":"で","古|い":"ふる","話|だ":"はなし","い|話":"はなし","何|か":"なに","上|を":"うえ","の|上":"うえ","入|っ":"はい","入|る":"はい","治|し":"なお","空|っ":"から","は|空":"から","…|何":"なに","潜|ん":"ひそ","に|潜":"ひそ","で|何":"なに","光|っ":"ひか","ら|光":"ひか","上|で":"うえ","上|か":"うえ","凍|え":"こご","が|凍":"こご","冷|め":"さ","し|冷":"さ","熱|が":"ねつ","い|熱":"ねつ","冷|え":"ひ","が|冷":"ひ","く|熱":"ねつ","間|に":"ま","う|剣":"つるぎ","足|の":"あし","た|足":"あし","の|主|に":"あるじ","下|が":"さ","に|下":"さ","温|も":"ぬく","の|温":"ぬく","消|し":"け","、|消":"け","足|を":"あし","に|足":"あし","光|り":"ひか","て|何":"なに","歩|く":"ある","を|歩":"ある","光|る":"ひか","で|入":"はい","数|を":"かず","の|数":"かず","上|の":"うえ","外|に":"そと","…|外":"そと","古代|の":"いにしえ","た|者":"もの","後|ろ":"うし","…|後":"うし","く|光":"ひか","出|た":"で","み|出":"で","捻|じ":"ね","が|捻":"ね","新|た":"あら","が|新":"あら","で|古":"ふる","ど|冷":"さ","者|！":"もの","我|が":"わ","は|我":"わ","消|す":"け","||取":"と","||取|り":"と","何|k":"なん","き|声":"ごえ","び|声":"ごえ","い|声":"ごえ","1|分":"ぷん","3|分":"ぷん","4|分":"ぷん","6|分":"ぷん","8|分":"ぷん","0|分":"ぷん","分|の":"ぶん","分|か":"わ","分|け":"わ","分|速":"ふん"}};
+  /* FURI-DATA-END */
+  var KJ = /[一-鿿々〆ヶ]/, RUN = /[一-鿿々〆ヶ]+/g;
+  var SKIP = { RUBY: 1, RT: 1, RP: 1, SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, CANVAS: 1, SVG: 1, svg: 1, NOSCRIPT: 1 };
+  function on() {
+    try {
+      if (window.localStorage.getItem('qok-furigana') === '0') return false;   // developer switch only (no Settings row, by the owner's choice)
+      var q = window.__QOK, loc = q && q.loc ? q.loc() : 'en';
+      if (loc !== 'ja' || window.localStorage.getItem('qok-kana-mode') === '1') return false;
+      var p = window.__QOK_FURI_PREF__; return p ? !!p() : true;   // the player's ふりがな setting (owner 2026-12-10)
+    } catch (e) { return false; }
+  }
+  function ctx(ch) { return ch === ' ' ? ' ' : ch; }
+  function read(run, prev, next) {
+    var c = FURI_DATA.c, w = FURI_DATA.w;
+    return c[prev + '|' + run + '|' + next] || c[run + '|' + next] || c[prev + '|' + run] || w[run] || null;
+  }
+  // [[text, reading|null], ...] for one kanji run: whole run first, else the longest known pieces
+  function pieces(run, prev, next) {
+    var r = read(run, prev, next);
+    if (r) return [[run, r]];
+    var out = [], i = 0;
+    while (i < run.length) {
+      var j = run.length, got = null;
+      for (; j > i; j--) { got = read(run.slice(i, j), i ? run.charAt(i - 1) : prev, j < run.length ? run.charAt(j) : next); if (got) break; }
+      if (got) { out.push([run.slice(i, j), got]); i = j; } else { out.push([run.charAt(i), null]); i++; }
+    }
+    return out;
+  }
+  var cache = {}, cacheN = 0, missing = {};
+  function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function html(text) {
+    if (cache[text] !== undefined) return cache[text];
+    var out = '', last = 0, m;
+    RUN.lastIndex = 0;
+    while ((m = RUN.exec(text))) {
+      out += esc(text.slice(last, m.index));
+      var prev = ctx(text.charAt(m.index - 1)), next = ctx(text.charAt(m.index + m[0].length));
+      pieces(m[0], prev, next).forEach(function (p) {
+        // the reading is CSS-generated (rt::before), so textContent, widths read by code and the checks see only the kanji
+        if (p[1]) out += '<ruby class="qf">' + esc(p[0]) + '<rt data-r="' + p[1] + '"></rt></ruby>';
+        else { out += esc(p[0]); missing[p[0]] = (missing[p[0]] || 0) + 1; }
+      });
+      last = m.index + m[0].length;
+    }
+    out += esc(text.slice(last));
+    if (++cacheN > 4000) { cache = {}; cacheN = 0; }
+    return (cache[text] = out);
+  }
+  function skip(node) {
+    for (var e = node.parentNode; e && e.nodeType === 1; e = e.parentNode) {
+      // .qfw: already annotated (a kanji with no known reading stays plain text in it: never take it again,
+      // which looped forever on a line holding one)
+      if (SKIP[e.nodeName] || (e.classList && e.classList.contains('qfw')) || e.id === 'qok-notepad' || e.isContentEditable || (e.hasAttribute && e.hasAttribute('data-nofuri'))) return true;
+    }
+    return false;
+  }
+  function annotate(node) {
+    if (!node || node.nodeType !== 3 || !KJ.test(node.nodeValue) || !node.parentNode || skip(node)) return;
+    // one span in the text's place: in a flex or grid box (buttons, pills) loose ruby and text pieces would each
+    // become an item of their own and be pushed apart by the box's gap
+    var sp = document.createElement('span');
+    sp.className = 'qfw'; sp.innerHTML = html(node.nodeValue);
+    node.parentNode.replaceChild(sp, node);
+  }
+  function walk(root) {
+    if (!root) return;
+    if (root.nodeType === 3) { annotate(root); return; }
+    if (root.nodeType !== 1 || SKIP[root.nodeName]) return;
+    var tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), list = [], n;
+    while ((n = tw.nextNode())) if (KJ.test(n.nodeValue)) list.push(n);
+    for (var i = 0; i < list.length; i++) annotate(list[i]);
+  }
+  var live = false;
+  // turned off (the ふりがな switch): put the plain text back everywhere at once
+  function unwrapAll() {
+    var list = document.querySelectorAll('span.qfw');
+    for (var i = 0; i < list.length; i++) { var sp = list[i]; if (sp.parentNode) sp.parentNode.replaceChild(document.createTextNode(sp.textContent), sp); }
+  }
+  // Deferred by one microtask: the words layer (acts-runtime.js) rewrites some overlay text nodes from its own
+  // observer, which is called after this one; it must see the plain text node first. Still before the frame paints.
+  var mo = new MutationObserver(function (muts) { Promise.resolve().then(function () { handle(muts); }); });
+  function handle(muts) {
+    if (!on()) { if (live) unwrapAll(); live = false; return; }
+    if (!live) { live = true; walk(document.body); return; }   // just switched on: everything already on screen
+    for (var i = 0; i < muts.length; i++) {
+      var mu = muts[i];
+      if (mu.type === 'characterData') annotate(mu.target);
+      else for (var j = 0; j < mu.addedNodes.length; j++) walk(mu.addedNodes[j]);
+    }
+  }
+  function start() {
+    mo.observe(document.body, { childList: true, subtree: true, characterData: true });
+    // the setting can flip with nothing repainted yet: look again now and then
+    setInterval(function () { if (on() && !live) { live = true; walk(document.body); } else if (!on()) { if (live) unwrapAll(); live = false; } }, 200);
+  }
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+  window.__QOK_FURI__ = { on: on, html: html, read: read, missing: function () { return missing; }, size: function () { return Object.keys(FURI_DATA.w).length; } };
 })();

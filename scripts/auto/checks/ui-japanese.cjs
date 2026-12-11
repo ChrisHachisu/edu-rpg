@@ -30,9 +30,9 @@ async function title(page) {
     const s2 = JSON.parse(JSON.stringify(base)); s2.player.name = 'ソラ';
     const clear = { t: Date.now(), count: 1, ng: { inventory: [{ itemId: 'herb', quantity: 3 }], equipment: {}, gold: 900, heroName: 'ソラ', heroColor: 'gray' } };
     await page.goto(L.URL_, { waitUntil: 'domcontentloaded' });
-    await page.evaluate(([a, b, c]) => { localStorage.clear(); localStorage.setItem('edu-rpg-locale', 'ja'); localStorage.setItem('qok-slots-v1', '1'); localStorage.setItem('qok-active-slot', '1');
+    await page.evaluate(([a, b, c, kj]) => { localStorage.clear(); localStorage.setItem('edu-rpg-locale', 'ja'); if (!kj) localStorage.setItem('qok-kana-mode', '1'); localStorage.setItem('qok-slots-v1', '1'); localStorage.setItem('qok-active-slot', '1');
       localStorage.setItem('edu-rpg-save', a); localStorage.setItem('qok-slot-1-save', a); localStorage.setItem('qok-slot-2-save', b); localStorage.setItem('qok-slot-2-clear', c); },
-    [JSON.stringify(base), JSON.stringify(s2), JSON.stringify(clear)]);
+    [JSON.stringify(base), JSON.stringify(s2), JSON.stringify(clear), kj]);
     await page.reload({ waitUntil: 'load' }); await L.toTitle(page); await page.waitForTimeout(1200);
     await tap(page, '[data-act="titleSlots"]'); await page.waitForTimeout(700);
     const list = await page.evaluate(() => document.getElementById('qok-ui').innerText);
@@ -44,7 +44,7 @@ async function title(page) {
       rec('m7 cold launch, kanji-mode slot: the cleared-slot screen is in kanji', kanaLeft.length === 0 && t.includes('最後の') && t.includes('強くてニューゲーム'), { kanaLeft, shown: t.slice(0, 160) });
       rec('m7 cold launch, kanji-mode slot: the slot list is in kanji', list.includes('記録') && !list.includes('きろく'), list.replace(/\s+/g, ' ').slice(0, 120));
     } else {
-      rec('m7 kana-mode slot stays kana (no kanji leak)', t.includes('さいごの') && t.includes('つよくてニューゲーム') && !t.includes('最後の'), t.slice(0, 160));
+      rec('m7 kana-mode slot (legacy switch qok-kana-mode=1) stays kana (no kanji leak)', t.includes('さいごの') && t.includes('つよくてニューゲーム') && !t.includes('最後の'), t.slice(0, 160));
     }
   }
 }
@@ -53,7 +53,7 @@ async function field(page) {
   await U.boot(page, { locale: 'ja', kanji: true, all: false, mapId: 'overworld', x: 69, y: 258, activeQuests: ['kikisChallenge', 'owlsLesson'] });
   await page.waitForTimeout(1500);
   const want = await page.evaluate(() => ['menu.status', 'menu.items', 'menu.equip', 'menu.settings'].map(k => window.__QOK.Z(k)));
-  const bar = async () => page.evaluate(() => [...document.querySelectorAll('#fieldTabs .ft span')].map(e => e.textContent));
+  const bar = async () => page.evaluate(() => [...document.querySelectorAll('#fieldTabs .ft span:not(.qfw)')].map(e => e.textContent));
   const b1 = await bar();
   rec('m7 field tab bar in kanji mode shows the kanji labels', JSON.stringify(b1) === JSON.stringify(want) && want[1] === '道具', { bar: b1, want });
   await tap(page, '#fieldTabs [data-fi="1"]'); await page.waitForTimeout(1500);
@@ -133,7 +133,7 @@ async function town(page, lang) {
   if (ja) rec(`M12 ${lang}: the talk pill is Japanese`, !!p && p.show === 'true' && JA.test(p.text) && !/[A-Za-z]/.test(p.text), { walk: g.why, pill: p });
   else rec(`M12 ${lang}: the talk pill is English`, !!p && p.show === 'true' && /^Talk to /.test(p.text), { walk: g.why, pill: p });
   if (LG.kanji) {
-    const tb = await page.evaluate(() => [...document.querySelectorAll('#fieldTabs .ft span')].map(e => e.textContent));
+    const tb = await page.evaluate(() => [...document.querySelectorAll('#fieldTabs .ft span:not(.qfw)')].map(e => e.textContent));
     rec('m7 kanji town: tab bar is kanji', tb.includes('道具') && !tb.includes('どうぐ'), tb);
   }
   // m6: the elder's own words in the box

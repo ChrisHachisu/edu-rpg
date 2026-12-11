@@ -363,7 +363,7 @@ async function main(page) {
 
   // ja-kana: the hero creation screen itself, from an empty title (real taps)
   if (GROUP === 'ja-kana') {
-    await page.evaluate(() => localStorage.clear());
+    await page.evaluate(() => { localStorage.clear(); localStorage.setItem('qok-kana-mode', '1'); });   // kana-only now lives behind this switch (Chris, 10 Dec)
     await page.reload({ waitUntil: 'load' }); await L.toTitle(page); await page.waitForTimeout(1000);
     if (await page.evaluate(() => window.__QOK.loc() !== 'ja')) { await tap(page, '[data-act="titleLang"]'); await page.waitForTimeout(800); }   // English -> 日本語
     await tap(page, '[data-act="titleSlots"]', 2500); await page.waitForTimeout(900);                // はじめる
