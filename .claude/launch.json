@@ -24,6 +24,16 @@
       ],
       "port": 5180,
       "autoPort": true
+    },
+    {
+      "name": "chalkmap-website",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "/private/tmp/claude-501/-Users-christopherhachisu-Documents-claudecode-edu-rpg-engine/52c4e178-a305-467e-a2ab-66344fe1bfff/scratchpad/ghpages_server.py",
+        "/Users/christopherhachisu/Documents/claudecode/chalkmap-website",
+        "8787"
+      ],
+      "port": 8787
     }
   ]
 }
