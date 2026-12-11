@@ -193,7 +193,7 @@ ACT1_OVERLAY_FILES = {
     # bundled rather than fetched; the short version is that it never reached the phone at all.
     # Like ui-overhaul.js above, first override of this file since the baseline was frozen.
     "ui-overhaul.css": (
-        97939, "99e17d1812741ddb084fc392807ffd3dd63870129a77b8e3f31ede4f55bb10e0"),
+        99683, "7d1062005919d3505afd80358d2142b67947bc3e3296fadc230c0465eae4d6c0"),
 }
 # 2026-08-06, owner-picked ("Charcoal & Gold Leaf", direction 4 of
 # design/ui-overhaul/chic-style-board.html): the chrome the theme needs on disk rather than
