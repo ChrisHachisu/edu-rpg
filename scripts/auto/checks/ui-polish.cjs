@@ -432,7 +432,7 @@ async function town(page) {
   await taps(page, 'healer card', { need: 2, only: /heal/ });
 }
 async function dungeon(page) {
-  await U.boot(page, { locale: 'en', mapId: 'sunkenCellar', floor: 1, x: 19, y: 17 }); await page.waitForTimeout(1200);
+  await U.boot(page, { locale: 'en', mapId: 'sunkenCellar', floor: 1, x: 27, y: 9 }); await page.waitForTimeout(1200);
   // the pill is up only while she stands next to the thing (a bump opens the chest and hides it), so it is
   // sampled every frame during the walk; the smallest box seen while it is shown is what gets judged
   await page.evaluate(() => { const S = window.__pillSeen = { n: 0, w: 1e9, h: 1e9, text: '' }; (function f() { const e = document.getElementById('a1mInteract');

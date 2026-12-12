@@ -5540,7 +5540,9 @@
            return;
          }
          if(mm && scene.hero){
-           if(!a1dArriving && !scene.__a1dEntryDegraded && a1mFree(scene,mm,scene.hero.x,scene.hero.y)){
+           // A1MECH tide: standing in the rising water is legal ground here; the tide's own nudge (a1-tide.js step) carries
+           // her to dry sand. Judging it with the tide on threw her back to the mouth whenever dry sand was over 2 cells away.
+           if(!a1dArriving && !scene.__a1dEntryDegraded && a1tFreeDry(scene,mm,scene.hero.x,scene.hero.y)){
              a1dArriving=false; scene.__a1dEntryWaiting=false; scene.__a1dEntryWaitFrames=0; return;
            }
          }
