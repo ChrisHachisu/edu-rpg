@@ -8401,7 +8401,12 @@
     var X0=Math.max(0,Math.floor(cam.scrollX/TILE)-2), X1=Math.min(W-1,Math.ceil((cam.scrollX+cam.width)/TILE)+2);
     var Y0=Math.max(0,Math.floor(cam.scrollY/TILE)-2), Y1=Math.min(H-1,Math.ceil((cam.scrollY+cam.height)/TILE)+2);
     var seen={};
-    for (var ty=Y0;ty<=Y1;ty++){ var mrow=map[ty]; if(!mrow)continue; for (var tx=X0;tx<=X1;tx++){ var t=mrow[tx]; if(!RESKIN_SPECIAL[t])continue;
+    for (var ty=Y0;ty<=Y1;ty++){ var mrow=map[ty]; if(!mrow)continue; for (var tx=X0;tx<=X1;tx++){ var t=mrow[tx];
+      // The sign (18) is not a reskin special: the procedural pass mounts it on the wall (drawDungeon 6b) and the
+      // old Act 1 bake paints it into *-props.png. A material-layer floor has neither -- its picture carries only
+      // the sign's contact shadow -- so there the sign is a live prop like the chest and the save crystal.
+      // (Chris 14 Dec, build 101: Sunken Cellar's tablet could be read but not seen.)
+      if(!RESKIN_SPECIAL[t] && !(t===18 && a1layer==='material'))continue;
       var es=tg&&tg[ty]&&tg[ty][tx]; if(es&&es.visible)es.setVisible(false);                    // hide engine sprite (under our base)
       var key=tx+'_'+ty; seen[key]=1;
       var an=(a1layer==='material')?a1dAssetName(t,scene,tx,ty):null;       // material layer: the floor's own asset art, live
