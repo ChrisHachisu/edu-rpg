@@ -4657,7 +4657,7 @@
   var A2D=null, a2dAsked=false, a2dMods={}, a2dCtx=null, a2dVia=null;
   var A2D_OFF=(function(){ try{ return localStorage.getItem('qok-dungeons2')==='0' || /[?&]dungeons2=0/.test(location.search); }catch(e){ return false; } })();
   var A2D_SMOKE=(function(){ try{ return localStorage.getItem('qok-dungeons2-smoke')==='1' || /[?&]d2smoke=1/.test(location.search); }catch(e){ return false; } })();
-  var A2D_ASC={save:1.3,chest:1.12,chestOpen:1.12,sign:1.1};               // live prop size, in authored cells (as the Act 1 bake seats them)
+  var A2D_ASC={save:1.3,chest:1.12,chestOpen:1.12,signSlab:1.0};               // live prop size, in authored cells (as the Act 1 bake seats them)
   function a2dIs(id){ return A1D_MAPS[id]===2; }
   /* A1D2 (11 Dec, owner: "update all dungeons to the approved new version"): the five Act 1 dungeons
      run on this system too when the manifest carries them with act:1. Kill switch: localStorage
@@ -8248,7 +8248,7 @@
   }
   // Act-1 dungeon asset library (the art the floors were composed from), drawn live over the
   // material layer. Torches carry no engine tile, but no in-scope dungeon uses them.
-  var A1D_ASSET={6:'stairsUp',9:'stairsDown',4:'chest',8:'chestOpen',7:'boss',14:'save',18:'sign'};
+  var A1D_ASSET={6:'stairsUp',9:'stairsDown',4:'chest',8:'chestOpen',7:'boss',14:'save',18:'signSlab'};   // 18: the free-standing slab (asset-signSlab.png, owner pick 14 Dec); asset-sign.png is the old bake's wall plate
   function a1dAssetName(t,scene,tx,ty){
     if(a2dIs(scene.currentMapId)) return a2dAssetName(t,scene,tx,ty);
     if(t===6 && (scene.currentFloor||1)===1) return 'mouth';               // tile 6 is the cave mouth on floor 1
@@ -8404,8 +8404,10 @@
     for (var ty=Y0;ty<=Y1;ty++){ var mrow=map[ty]; if(!mrow)continue; for (var tx=X0;tx<=X1;tx++){ var t=mrow[tx];
       // The sign (18) is not a reskin special: the procedural pass mounts it on the wall (drawDungeon 6b) and the
       // old Act 1 bake paints it into *-props.png. A material-layer floor has neither -- its picture carries only
-      // the sign's contact shadow -- so there the sign is a live prop like the chest and the save crystal.
-      // (Chris 14 Dec, build 101: Sunken Cellar's tablet could be read but not seen.)
+      // the sign's contact shadow -- so there the sign is a live prop like the chest and the save crystal:
+      // a free-standing grey slab (asset-signSlab.png, 62 px tall, bottom-centre on the sign's cell).
+      // (Chris 14 Dec, build 101: Sunken Cellar's tablet could be read but not seen; he ruled out a plate
+      // lying on the floor and picked the plain standing slab from three mock-ups.)
       if(!RESKIN_SPECIAL[t] && !(t===18 && a1layer==='material'))continue;
       var es=tg&&tg[ty]&&tg[ty][tx]; if(es&&es.visible)es.setVisible(false);                    // hide engine sprite (under our base)
       var key=tx+'_'+ty; seen[key]=1;
