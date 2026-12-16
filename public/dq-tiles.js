@@ -5778,11 +5778,12 @@
   }
   function a1mMaskFor(key){
     if(a1mMasks[key]!==undefined) return a1mMasks[key];
-    if(!a1mReq[key]){ a1mReq[key]=true;
+    if(!a1mReq[key]){ var tok=a1mReq[key]={};                                // this request's own token: a load that a1d2Purge superseded must not land (see a1dArtFor, STALE LOADS)
       var im=new Image();
-      im.onload=function(){ try{ a1mMasks[key]=a1mBuild(im)||null; }catch(e){ a1mMasks[key]=null;
+      im.onload=function(){ if(a1mReq[key]!==tok) return;
+        try{ a1mMasks[key]=a1mBuild(im)||null; }catch(e){ a1mMasks[key]=null;
         if(window.__DQ_DEBUG__) console.log('a1 mask build '+e); } };
-      im.onerror=function(){ a1mMasks[key]=null; };                          // no mask -> engine steps
+      im.onerror=function(){ if(a1mReq[key]!==tok) return; a1mMasks[key]=null; };   // no mask -> engine steps
       im.src=a2dUrl(key,'walk','png')||('act1-dungeon-art/'+key+'-walk.png');
     }
     return undefined;                                                        // still loading
@@ -8184,11 +8185,20 @@
   var a1dArt={}, a1dArtReq={}, a1dLayer={};
   function a1dArtFor(key){
     if(a1dArt[key]!==undefined) return a1dArt[key];
-    if(!a1dArtReq[key]){ a1dArtReq[key]=true;
+    if(!a1dArtReq[key]){ var tok=a1dArtReq[key]={};                         // this request's own token (see STALE LOADS below)
       var tryLayer=function(names){
+        if(a1dArtReq[key]!==tok) return;                                    // superseded: a newer request owns this key
         if(!names.length){ a1dArt[key]=null; return; }                      // no render at all -> procedural, permanently
         var im=new Image();
-        im.onload=function(){ a1dArt[key]=im; a1dLayer[key]=names[0]; a1dChanged=true; };
+        // STALE LOADS (17 Dec, Studio check of 9825320e): a save resumed inside an Act 1 dungeon asks
+        // for this floor at script load, BEFORE the manifest says the dungeon runs on the new system
+        // -- so the old bake's <key>-props.png (3.5..16 MB) is in flight when a1d2Purge drops the
+        // caches and the new <key>-material.webp (under 1 MB) is asked for. The webp lands first, the
+        // old PNG lands last, and "last writer wins" put the OLD floor picture and the 'props' layer
+        // over the NEW floor's tiles: every live prop hidden (no sign slab, no chests, no crystal)
+        // and the old floor's painted chests in the wrong cells (Coastal Reef f1: one at (29,24),
+        // right above the new sign). A request that is no longer the key's current one is dropped.
+        im.onload=function(){ if(a1dArtReq[key]!==tok) return; a1dArt[key]=im; a1dLayer[key]=names[0]; a1dChanged=true; };
         im.onerror=function(){ tryLayer(names.slice(1)); };
         im.src=a2dUrl(key,names[0],'webp')||('act1-dungeon-art/'+key+'-'+names[0]+'.png');
       };
@@ -8416,7 +8426,12 @@
       var pn=an?null:propNameFor(t,map,tx,ty);
       var tk = an ? a1dAssetTex(scene,an) : (pn ? ensurePropTex(scene,pn) : ensureSpecialTex(scene,t)); // Codex PNG prop, else code-drawn (lava/spike)
       if(!tk) continue;                                                                                    // PNG still loading → place next tick
-      var img=specImgs[key]; if(!img){ img=scene.add.image(0,0,tk).setDepth(3); specImgs[key]=img; }
+      var img=specImgs[key];
+      // Same rule as a1dBossSort: Game Over Retry (and a save loaded on the same map) replaces the
+      // WorldMapScene without a map change, so this cache can hold the OLD scene's destroyed Images.
+      // A dead Image is truthy and takes setVisible without complaint, so every live prop stayed invisible.
+      if(img && img.scene!==scene){ try{ img.destroy(); }catch(e){} img=null; delete specImgs[key]; }
+      if(!img){ img=scene.add.image(0,0,tk).setDepth(3); specImgs[key]=img; }
       if(img.texture.key!==tk) img.setTexture(tk);
       if(an){ var asc=(an==='boss')?2.2:a2dAssetScale(scene,an);            // boss is 2.2 cells (locked); the rest sit at authored size
         img.setOrigin(0.5,1).setPosition(tx*TILE+TILE/2,ty*TILE+TILE).setDisplaySize(img.width*asc,img.height*asc);
@@ -10103,7 +10118,10 @@
   // screen is still up: the art key comes from the save the player is about to resume.
   a1dFetch();
   try{ var _sv=JSON.parse(localStorage.getItem('edu-rpg-save')||'null'), _p=_sv&&_sv.player&&_sv.player.position;
-       if(_p&&A1D_MAPS[_p.mapId]){ var _k=_p.mapId+'-f'+(_p.floor||1); a1dArtFor(_k); a1mMaskFor(_k); } }catch(e){}
+       // An Act 1 dungeon that runs on the new system waits for the manifest: a2dMerge makes this same
+       // early ask for the NEW picture the moment it lands. Asking here would fetch and decode the old
+       // bake (up to 16 MB) only to throw it away (see a1dArtFor, STALE LOADS).
+       if(_p&&A1D_MAPS[_p.mapId]&&!(a1d2Want(_p.mapId)&&!A2D)){ var _k=_p.mapId+'-f'+(_p.floor||1); a1dArtFor(_k); a1mMaskFor(_k); } }catch(e){}
   // The OVERWORLD half of the same argument, and it had been left out. a1aFetch() was reachable
   // from exactly one place -- the kind==='ow' branch of tick() -- so the manifest was not even
   // REQUESTED until WorldMapScene was already active on the overworld, and the first chunk was
