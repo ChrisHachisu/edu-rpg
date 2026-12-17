@@ -242,6 +242,7 @@ class Session {
       if (s.scenes.includes('BattleScene')) { const fr = await this.fight(); boss = boss || fr; log.push('fight:' + JSON.stringify(fr)); await page.waitForTimeout(2500); await this.dismissAll(); await this.inject(); continue; }
       if (s.msg || s.overlay) { const l = await this.dismissAll(); if (s.overlay) { await this.ev(() => window.__P.tapKey('x')); await page.waitForTimeout(300); } log.push('msg:' + l.join(' | ').slice(0, 160)); continue; }
       const f0 = s.floor; if (!this._shotFloors) this._shotFloors = new Set(); if (!this._shotFloors.has(id + f0)) { this._shotFloors.add(id + f0); await this.shot(`${id}-f${f0}`); }
+      if (id === 'crystalCave') { const co = await this.crystalOrder(); if (co) log.push(`f${f0}:crystals ` + co); }
       const r = await this.ev(() => window.__P.solveFloor({ free: true, lava: true })).catch(e => ({ ok: false, why: 'threw ' + String(e).slice(0, 200) }));
       log.push(`f${f0}:` + r.why + (r.notes ? ' ' + r.notes.slice(-3).join(';').slice(0, 200) : ''));
       await page.waitForTimeout(1500); await this.inject();
@@ -275,6 +276,39 @@ class Session {
     }
     const end = await this.st();
     return { end: { map: end.map, floor: end.floor, x: end.x, y: end.y }, boss, log };
+  }
+  // Crystal Cave on the new dungeon system (A1D2, 11 Dec): a crystal wall shuts the way on, and the generic floor solver
+  // cannot open it. Touch the floor's crystals in the plaque's order as a player does: walk up to each crystal, lean on it,
+  // tap the Touch pill (#a1cInteract). Returns null when the floor has no unsolved crystal order.
+  async crystalOrder() {
+    const st0 = await this.ev(() => { const A = window.__QOK_A1CRYSTAL__, s = A && A.state(); return s && !s.none && s.built && !s.solved ? s : null; });
+    if (!st0) return null;
+    await this.page.evaluate(fs.readFileSync(path.join(ROOT, 'scripts/acts/probe/mech/_a-pilot.js'), 'utf8'));
+    const out = [];
+    for (let k = 0; k < st0.seq.length; k++) {
+      const c = st0.crystals[st0.seq[k]];
+      const r = await this.ev(async ([x, y, i]) => {
+        // the crystal probe's walker (scripts/acts/probe/mech/_a-pilot.js): stand with her soles beside the crystal cell
+        const A = window.__A, D = window.__QOK_DNG2__, H = window.__A1MECH_HOST__, W = () => window.__PHASER_GAME__.scene.getScene('WorldMapScene');
+        if (D && H && !D.__a1c) { D.__a1c = 1; const f0 = D.free, d0 = D.footDy; D.free = (px, py) => D.ctx() ? f0(px, py) : H.free(W(), px, py); D.footDy = () => D.ctx() ? d0() : H.footDy(W()); }
+        const el = document.getElementById('a1cInteract'), C = window.__QOK_A1CRYSTAL__, wt = ms => new Promise(r2 => setTimeout(r2, ms));
+        // the pill must name THIS crystal (a crystal by the wall can leave the wall's Look pill in front)
+        const shown = () => { const p = C.state().pill; return el && el.classList.contains('a1c-show') && p && p.kind === 'crystal' && p.i === i; };
+        for (let tries = 0; tries < 6 && !shown(); tries++) {
+          await A.go({ beside: [x, y], reach: 12 }, { hold: 0, maxMs: 90000 }).catch(() => null);
+          window.__DQ_STICK__ = { x: 0, y: 0, m: 0 }; await wt(250);
+          // lean toward the crystal from her soles, a few frames at a time, until its pill shows
+          const w = W(), fd = A.fdy();
+          for (let j = 0; j < 8 && !shown(); j++) { const vx = x * 48 + 24 - w.hero.x, vy = y * 48 + 24 - (w.hero.y + fd), l = Math.hypot(vx, vy) || 1;
+            window.__DQ_STICK__ = { x: vx / l, y: vy / l, m: 0.5 }; await wt(60); window.__DQ_STICK__ = { x: 0, y: 0, m: 0 }; await wt(120); }
+          if (!shown()) { const b = [[-1, 0], [1, 0], [0, -1], [0, 1], [0, 1], [-1, 0]][tries]; await A.push(b[0], b[1], 300).catch(() => null); } }
+        if (!shown()) return 'no-pill:' + JSON.stringify(C.state().pill);
+        const verb = el.textContent; el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+        await new Promise(r2 => setTimeout(r2, 400)); return verb; }, [c.x, c.y, st0.seq[k]]);
+      await this.dismissAll(); out.push(`${c.kind}:${r}`);
+    }
+    const st1 = await this.ev(() => window.__QOK_A1CRYSTAL__.state());
+    return out.join(',') + (st1 && st1.solved ? ' solved' : ' NOT solved');
   }
   async questLog() { return this.ev(() => window.__PTH.questUi()); }
   async noErrors() { const bad = (this.errors || []).filter(e => !/favicon|audio|\.mp3|\.ogg/.test(e.m)); this.rec('no page errors or failed requests in this segment', bad.length === 0, bad.slice(0, 6)); }
