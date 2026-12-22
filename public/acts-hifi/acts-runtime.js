@@ -789,6 +789,9 @@
   var AUTO = ['stormPass', 'kikisRescue', 'shadowGate', 'desertGate', 'magmaPath', 'volcanicGate', 'portalRelics', 'finalBattle'];
   var AUTO_END = { stormPass: 1, shadowGate: 1, desertGate: 1, magmaPath: 1, volcanicGate: 1, portalRelics: 1, finalBattle: 1 };
   var VISIT_BOSS = { hauntedForest: 'phantomStag', voidRift: 'nullDevourer' };    // dungeons no quest gates: cleared = visited
+  // STORY (22 Dec 2026): errands to fetch or clear something. The bundle ticks a `visit` step as she steps in at the door, so
+  // she could turn round and be thanked for cargo she never found ("Clear the Coastal Reef"). These count once the boss is down.
+  var CLEAR_BOSS = { coastalReef: 'coralTitan', scorchedRuins: 'ashenGuardian', emberMines: 'magmaBeetleKing' };
   var QASK = { crystalCaveGate: 'npc.sage.postQuest' };                             // a bundle line that fits
   var SIDE = { demonBarracksQuest: 1, kikisResolve: 1 };                             // OPTIONAL (c1): never steer the compass
   var QAFTER = { portalRelics: { quests: ['volcanicGate'], flag: 'compass.visited.lastBastion' } };   // OPTIONAL (c1): replaces the table's prerequisites
@@ -850,6 +853,7 @@
       for (var j = 0; j < d.objectives.length; j++) {
         var o = d.objectives[j], need = o.count || 1, have = pr[o.targetId] || 0, want = have;
         if (o.type === 'defeat' && need === 1) { var dn = bossDown(o.targetId); if (dn && have < 1) want = 1; else if (!dn && auto && have > 0) want = 0; }
+        else if (o.type === 'visit' && CLEAR_BOSS[o.targetId]) want = bossDown(CLEAR_BOSS[o.targetId]) ? Math.max(have, need) : 0;
         else if (o.type === 'visit' && VISIT_BOSS[o.targetId] && bossDown(VISIT_BOSS[o.targetId]) && have < need) want = need;
         if (want !== have) { pr[o.targetId] = want; n++; }
       }
@@ -1115,6 +1119,8 @@
       ja: 'かげのどうくつの ドラゴンを たおしたか！つぎは ほくとうの さばくじゃ。とおいが、オアシスのやかたと いう まちを さがすのじゃ。', kj: '影の洞窟の ドラゴンを 倒したか！次は 北東の 砂漠じゃ。遠いが、オアシスの館と いう 町を 探すのじゃ。' },
     'npc.villager1.act3': { en: 'You beat a real dragon?! You are amazing!', ja: 'ほんものの ドラゴンを たおしたの？すごいね！', kj: '本物の ドラゴンを 倒したの？凄いね！' },
     'npc.villager2.act3': { en: 'I heard the mountains are safe now. Amazing!', ja: 'やまが あんぜんに なったって！すごい！', kj: '山が 安全に なったって！凄い！' },
+    // After the Haunted Forest this step stays open for two whole acts, and the compass leads on past it: say where she is.
+    'quest.kikisRescue.obj2': { en: 'Find Kiki in Greenhollow or Haven\'s Edge', ja: 'キキを さがす（グリーンホロウむらか あんそくのふち）', kj: 'キキを 探す（グリーンホロウ村か 安息の淵）' },
     'npc.fisherman': { en: 'I lost my best rod in the old cellar west of the village. Something big moved in down there... a giant crab, maybe?',
       ja: 'にしの ふるい ちかしつに だいじな つりざおを わすれちまってな。なんか おおきなのが おるらしい…おおガニかもしれん。', kj: '西の 古い 地下室に 大事な 釣り竿を 忘れちまってな。何か でかいのが おるらしい…大ガニかもしれん。' },
     'npc.wisewoman': { en: 'The Misty Grotto lies to the west. Defeat the Giant Toad there to unseal the Crystal Cave to the north. That\'s where the first crystal shard awaits!',
