@@ -515,7 +515,12 @@ window.__QOK_D4_UI__ = true;
     var prev = slotInfo(n).clear;
     return set(slotKey(n, 'clear'), JSON.stringify({ t: Date.now(), count: ((prev && prev.count) || 0) + 1, ng: {
       inventory: (st.inventory || []).map(function (x) { return { itemId: x.itemId, quantity: x.quantity }; }),
-      equipment: clone(st.equipment) || {}, gold: st.gold || 0, heroName: st.name, heroColor: st.heroColor } }));
+      equipment: clone(st.equipment) || {}, gold: st.gold || 0, heroName: st.name, heroColor: st.heroColor, grade: st.quizDifficulty } }));
+  }
+  // New Game+ starts the grade wheel on the grade she cleared the game with, not on 1st Grade.
+  function ngGrade(g) {
+    var ts = titleScene(), i = ts && ts.difficultyOptions ? ts.difficultyOptions.indexOf(String(g)) : -1;
+    if (i >= 0) ts.difficultyIndex = i;
   }
   function ngPlusSlot(n) {
     var ts = titleScene(), t = GS(), info = slotInfo(n);
@@ -523,6 +528,7 @@ window.__QOK_D4_UI__ = true;
     activate(n);
     resetWatch(); bossFight = null;
     t.ngPlusData = clone(info.clear.ng);
+    ngGrade(info.clear.ng.grade);
     try { if (ts.removeNameInput) ts.removeNameInput(); } catch (e) {}
     ts.scene.start('TitleScene', { ngPlus: true });
     return true;
@@ -539,7 +545,7 @@ window.__QOK_D4_UI__ = true;
     SLOTS: SLOTS, TOWNS: TOWNS,
     slots: function () { var a = []; for (var i = 1; i <= SLOTS; i++) a.push(slotInfo(i)); return a; },
     slotInfo: slotInfo, activeSlot: activeSlot, deleteSlot: deleteSlot,
-    continueSlot: continueSlot, newInSlot: newInSlot, recordClear: recordClear, ngPlusSlot: ngPlusSlot, testerContinue: testerContinue,
+    continueSlot: continueSlot, newInSlot: newInSlot, recordClear: recordClear, ngPlusSlot: ngPlusSlot, ngGrade: ngGrade, testerContinue: testerContinue,
     placeName: placeName, inTown: inTown, manualSave: manualSave,
     autoSaveNow: autoSaveNow, flashSaved: flashSaved,
     defeatInfo: defeatInfo, returnToTown: returnToTown, retryBoss: retryBoss, toTitle: toTitle,
@@ -5073,6 +5079,7 @@ window.__QOK_D4_UI__ = true;
     var vs = getScene('VictoryScene'); if (!vs || !sceneActive('VictoryScene')) return;
     if (endLive(vs)) { routeEnding(act); return; }
     if (act !== 'victoryNgPlus' && act !== 'victoryTitle') return;
+    if (act === 'victoryNgPlus' && pstate() && window.__QOK_SAVES__) window.__QOK_SAVES__.ngGrade(pstate().quizDifficulty);
     vs.menuIndex = (act === 'victoryNgPlus') ? 0 : 1;
     try { vs.confirmChoice(); } catch (e) { if (window.console) console.error('[ui] victory ' + e); }
   }

@@ -66,8 +66,10 @@ async function real(page, lang) {
   await tap(page, 'button[data-act="endNext"]'); await page.waitForTimeout(1200); c = await ui(page); await shot(page, `${lang}-9-result`);
   rec(`${lang}: then the result card with its two buttons`, c.card && !c.cred && await page.evaluate(() => !!document.querySelector('[data-act="victoryNgPlus"]') && !!document.querySelector('[data-act="victoryTitle"]')));
   await tap(page, '[data-act="victoryNgPlus"]'); await page.waitForTimeout(1800);
-  const ng = await page.evaluate(() => { const t = window.__PHASER_GAME__.scene.getScene('TitleScene'); return { mode: t.mode, ng: !!t.ngPlus, data: !!(window.__GAME_STATE__.ngPlusData), gold: (window.__GAME_STATE__.ngPlusData || {}).gold, start: !!document.querySelector('[data-act="introStart"]') }; });
+  const ng = await page.evaluate(() => { const t = window.__PHASER_GAME__.scene.getScene('TitleScene'); return { mode: t.mode, ng: !!t.ngPlus, data: !!(window.__GAME_STATE__.ngPlusData), gold: (window.__GAME_STATE__.ngPlusData || {}).gold, start: !!document.querySelector('[data-act="introStart"]'), grade: t.difficultyOptions[t.difficultyIndex] }; });
   rec(`${lang}: New Game+ opens with her bag and gold`, ng.mode === 'create' && ng.ng && ng.data && ng.start && ng.gold > 0, ng);
+  await shot(page, `${lang}-10-newgameplus`);
+  rec(`${lang}: New Game+ offers the grade she cleared the game with, not 1st Grade`, ng.grade === s.player.quizDifficulty, { grade: ng.grade, played: s.player.quizDifficulty });
 }
 const startEnd = async page => { await page.evaluate(() => { const g = window.__PHASER_GAME__; g.scene.stop('TitleScene'); g.scene.stop('WorldMapScene'); g.scene.stop('VictoryScene'); g.scene.start('VictoryScene'); }); await page.waitForSelector('#qok-ui .end-text', { timeout: 15000 }); };
 async function skip(page) {
