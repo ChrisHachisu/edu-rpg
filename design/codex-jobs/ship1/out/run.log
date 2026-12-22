@@ -1,0 +1,30 @@
+2026-12-22T07:13:42Z START monster-slime try1
+2026-12-22T07:14:47Z END   monster-slime try1 rc=0 secs=65 files=0
+2026-12-22T07:14:47Z START monster-slime try2
+2026-12-22T07:15:51Z END   monster-slime try2 rc=0 secs=64 files=0
+2026-12-22T07:15:51Z START monster-slime try3
+2026-12-22T07:17:06Z END   monster-slime try3 rc=0 secs=75 files=0
+2026-12-22T07:17:06Z START monster-darkKnight try1
+2026-12-22T07:19:02Z END   monster-darkKnight try1 rc=0 secs=116 files=0
+2026-12-22T07:19:02Z START monster-darkKnight try2
+2026-12-22T07:21:36Z END   monster-darkKnight try2 rc=0 secs=154 files=0
+2026-12-22T07:21:36Z START monster-darkKnight try3
+2026-12-22T07:22:48Z END   monster-darkKnight try3 rc=0 secs=73 files=0
+2026-12-22T07:22:49Z START monster-crystalHydra try1
+2026-12-22T07:24:30Z END   monster-crystalHydra try1 rc=0 secs=101 files=0
+2026-12-22T07:24:30Z START monster-crystalHydra try2
+2026-12-22T07:26:05Z END   monster-crystalHydra try2 rc=0 secs=95 files=0
+2026-12-22T07:26:05Z START monster-crystalHydra try3
+2026-12-22T07:27:40Z END   monster-crystalHydra try3 rc=0 secs=95 files=0
+2026-12-22T07:27:40Z START castle-throne try1
+2026-12-22T07:29:21Z END   castle-throne try1 rc=0 secs=101 files=0
+2026-12-22T07:29:21Z START castle-throne try2
+2026-12-22T07:30:28Z END   castle-throne try2 rc=0 secs=67 files=0
+2026-12-22T07:30:28Z START castle-throne try3
+2026-12-22T07:31:51Z END   castle-throne try3 rc=0 secs=83 files=0
+2026-12-22T07:31:51Z START castle-carpet try1
+2026-12-22T07:33:40Z END   castle-carpet try1 rc=0 secs=109 files=0
+2026-12-22T07:33:40Z START castle-carpet try2
+2026-12-22T07:35:00Z END   castle-carpet try2 rc=0 secs=80 files=0
+2026-12-22T07:35:00Z START castle-carpet try3
+2026-12-22T07:37:10Z END   castle-carpet try3 rc=0 secs=130 files=0
