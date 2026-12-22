@@ -57,9 +57,9 @@
       ja: 'こおりが みずに すべりこみ、\nこおって はしに なった！',
       jaKanji: '氷が 水に 滑りこみ、\n凍って 橋に なった！' },
     'd2.storm.struck': {
-      en: 'Lightning strikes!\nYou are thrown back. -{n} HP',
-      ja: 'かみなりが おちた！\nうしろへ はじきとばされた。 HP -{n}',
-      jaKanji: '雷が 落ちた！\n後ろへ 弾き飛ばされた。 HP -{n}' },
+      en: 'Lightning! -{n} HP\nStand where the stone stays dark.',
+      ja: 'かみなりが おちた！ HP -{n}\nひかっていない いしに のろう。',
+      jaKanji: '雷が 落ちた！ HP -{n}\n光っていない 石に 乗ろう。' },
     'd2.hunter.wakes': {
       en: 'Somewhere in the maze, stone eyes open...',
       ja: 'めいろの どこかで、 いしの めが ひらいた…',
