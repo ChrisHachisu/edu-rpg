@@ -24,6 +24,7 @@ const SHOTS = process.env.PROBE_SHOTS || '/mnt/project-files/edu-rpg/a1mech/';
 const FORCE_OFF = process.env.A1MECH_FORCE_OFF === '1';
 const ONLY = process.argv[2] ? [+process.argv[2]] : [1, 2, 3];
 const CHILD = 188;                                     // px/s: 260 * (0.45 + 0.55 * 0.5), the stick at half deflection
+const PERIOD = { 1: 14, 2: 14, 3: 12, 4: 12, 5: 10, 6: 10 }[process.env.KID_GRADE || 1];   // seconds of one tide by grade (a1-tide.js, its header)
 const rows = []; let fail = 0, nShot = 0;
 const rec = (name, ok, note) => { if (!ok) fail++; rows.push({ name, ok, note });
   console.log(`[${ok ? 'PASS' : 'FAIL'}] ${name}${note !== undefined ? ' -- ' + (typeof note === 'string' ? note : JSON.stringify(note)).slice(0, 420) : ''}`); };
@@ -39,10 +40,10 @@ async function boot(page, floor, ls, at) {
   const [x, y] = at || spot(`coastalReef-f${floor}`);
   await L.bootSave(page, L.save({ mapId: 'coastalReef', floor, x, y }), { extra: { ...A1D2LS, ...(ls || {}) }, settle: 2500 });
   await page.evaluate(PILOT);
-  await page.evaluate(() => { const D = window.__QOK_DNG2__, H = window.__A1MECH_HOST__, w = () => window.__PHASER_GAME__.scene.getScene('WorldMapScene');
+  await page.evaluate(grade => { const D = window.__QOK_DNG2__, H = window.__A1MECH_HOST__, w = () => window.__PHASER_GAME__.scene.getScene('WorldMapScene');
     const f0 = D.free, d0 = D.footDy; D.free = (x, y) => D.ctx() ? f0(x, y) : H.free(w(), x, y); D.footDy = () => D.ctx() ? d0() : H.footDy(w());
-    window.__GAME_STATE__.player.state.quizDifficulty = '1';                          // grade 1: the kid timing
-    window.__A1_DNG_SPEED__ = undefined; });
+    window.__GAME_STATE__.player.state.quizDifficulty = grade;   // the kid timing of that grade
+    window.__A1_DNG_SPEED__ = undefined; }, String(process.env.KID_GRADE || 1));
   await page.waitForFunction(() => window.__A1MECH_HOST__ && window.__A1MECH_HOST__.ready(window.__PHASER_GAME__.scene.getScene('WorldMapScene')), null, { timeout: 30000 }).catch(() => {});
   await page.waitForTimeout(600); await L.noEncounters(page);
   return page.evaluate(() => !!window.__QOK_A1TIDE__);
@@ -101,7 +102,7 @@ async function floorRun(page, f) {
   await page.waitForFunction(() => window.__QOK_A1TIDE__.state().views > 0, null, { timeout: 8000 }).catch(() => {});
   const zs = await T(page, k => window.__QOK_A1TIDE__.zonesFor(k), key);
   const st0 = await T(page, () => window.__QOK_A1TIDE__.state());
-  rec(`f${f}: tide zones load and draw (grade 1 timing)`, ok && st0.views === zs.length && zs.length > 0 && st0.period === 14,
+  rec(`f${f}: tide zones load and draw (grade ${process.env.KID_GRADE || 1} timing: ${PERIOD} s)`, ok && st0.views === zs.length && zs.length > 0 && st0.period === PERIOD,
     { zones: zs.map(z => ({ lo: z.lo, hi: z.hi, gate: z.gate, chests: z.chests })), views: st0.views, period: st0.period, timing: st0.timing });
   for (let i = 0; i < zs.length; i++) {
     const z = zs[i], spotT = await T(page, ([k, i, lo, hi]) => window.__TH.testSpot(k, i, lo, hi), [key, i, Math.max(z.lo + 16, z.gate === null ? z.lo + 16 : z.gate - 10), z.hi - 24]);

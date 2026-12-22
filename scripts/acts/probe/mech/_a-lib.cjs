@@ -94,8 +94,16 @@ class Run {
       while (Date.now() < dl) { box = await loc.boundingBox().catch(() => null); if (box && box.width >= 4) break; box = null; await page.waitForTimeout(150); } if (!box) return false; await loc.tap({ timeout: 4000 }).catch(() => {}); return true; };
     while (Date.now() - t0 < maxMs) {
       const s = await page.evaluate(() => { const g = window.__PHASER_GAME__, b = g.scene.getScene('BattleScene'); return { active: g.scene.isActive('BattleScene'), phase: b && b.phase, mon: b && b.monster && (b.monster.id || b.monster.nameKey), over: g.scene.isActive('GameOverScene') }; });
-      if (!s.active) { await page.waitForTimeout(900); return { entered: true, won: !s.over, rounds: roundsN, monster }; }
+      if (!s.active) { await page.waitForTimeout(900); return { entered: true, won: !s.over, rounds: roundsN, monster, heals: this.heals || 0 }; }
       monster = monster || s.mon;
+      // a real child's hero (_real.cjs, REAL_GRADE; kid_stats.cjs, KID_GRADE) cannot out-tank a boss as the level-50 robot can: under half HP she
+      // uses the best healing item in the bag her jump record gives her, as the balance model's child does
+      if (s.phase === 'playerMenu' && (process.env.REAL_GRADE || process.env.KID_GRADE) && (await page.evaluate(() => { const p = window.__GAME_STATE__.player.state; return p.hp < p.maxHp * 0.5; }))) {
+        await tap('[data-act="battleMenu"][data-i="2"]'); await page.waitForTimeout(500);
+        const pick = await page.evaluate(() => { const t = [...document.querySelectorAll('[data-act="battleItem"]')].map(e => [e.getAttribute('data-i'), e.textContent || '']);
+          for (const re of [/hi-?\s?potion/i, /potion/i, /elixir/i, /herb/i]) { const q = t.find(x => re.test(x[1])); if (q) return q; } return null; });
+        if (pick) { await tap(`[data-act="battleItem"][data-i="${pick[0]}"]`); this.heals = (this.heals || 0) + 1; await page.waitForTimeout(500); continue; }
+        await tap('[data-act="battleBack"], [data-act="back"]', 800); console.log('[INFO] no healing item left in battle'); }
       if (s.phase === 'playerMenu') { await tap('[data-act="battleMenu"][data-i="0"]'); await page.waitForTimeout(500); }
       else if (/quiz/i.test(String(s.phase)) || (await page.evaluate(() => { const e = document.querySelector('#qok-ui .kpad, [data-act="quizAns"]'); return !!(e && e.offsetParent !== null); }))) {
         const idx = await page.evaluate(() => { const b = window.__PHASER_GAME__.scene.getScene('BattleScene'); const a = (b.quizQuestion && b.quizQuestion.answers) || []; return a.findIndex(x => !!x.isCorrect); }); roundsN++;

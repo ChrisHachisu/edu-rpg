@@ -59,6 +59,10 @@ for (let f = 1; f <= 5; f++) {
     const s = w.soles(), edge = horiz ? wet.rect[0] * 48 - s[0] : wet.rect[1] * 48 - s[1];
     F.check(`f${f}: she stops ${edge.toFixed(1)} px short of flooded channel ${wet.id} and is told it is too deep`, ok0 && edge >= M - 0.01 && edge < M + 6 && w.msgs.filter(m => /too deep/.test(m)).length === 1, { edge, msgs: w.msgs }); }
 }
+// "too deep" is counted in time: it comes after 1 to 2 s of leaning at any frame rate, also at 30 a second (iPhone low power mode) and 15 (22 Dec 2026: it never came at 30 or below)
+for (const fps of [60, 40, 30, 20, 15]) { const w = F.world(ID, 1, 'sluice-wheels'), c = w.plan.mechanic.channels.find(q => q.floodedAtStart), said = () => w.msgs.some(m => /too deep/.test(m)); w.ctx.state.checked = true;
+  w.setSoles(...C([c.rect[0] - 1, (c.rect[1] + c.rect[3]) >> 1])); let t = 0; while (t < 4000 && !said()) { w.frame({ x: 1, y: 0, m: 1 }, 1000 / fps); t += 1000 / fps; }
+  F.check(`f1 at ${fps} frames a second: the "too deep" line comes after ${Math.round(t)} ms of leaning`, said() && t > 1000 && t < 2000, { t, msgs: w.msgs }); }
 // the mimics: the line, one Mimic battle, the flag; afterwards an open, empty chest she can walk over
 for (const f of [2, 3]) {
   const w = F.world(ID, f, 'sluice-wheels'), mi = w.plan.assets.find(a => a.kind === 'mimic'); w.setSoles(...C(f === 3 ? [18, 4] : SV.model(w.plan).arrival)); w.idle(500);   // floor 3's mimic stands in the middle room

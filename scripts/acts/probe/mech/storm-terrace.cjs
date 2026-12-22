@@ -11,7 +11,7 @@
 //     flock /home/user/work/e2/heavy.lock.$((RANDOM%2)) node scripts/acts/probe/mech/storm-terrace.cjs
 const { Run, plan } = require('./_b-lib.cjs');
 const ID = 'stormreachSpire', BOSS = 'stormSentinel', FLOORS = 6;
-const TIER = process.env.PROBE_TIER || 'young', GRADE = { young: '1', mid: '3', high: '5' }[TIER];
+const KG = +(process.env.KID_GRADE || 0), TIER = process.env.PROBE_TIER || (KG >= 5 ? 'high' : KG >= 3 ? 'mid' : 'young'), GRADE = { young: '1', mid: '3', high: KG === 6 ? '6' : '5' }[TIER];   // KID_GRADE (kid_stats.cjs) sets the tier too: until 22 Dec a KID_GRADE=6 run still played the grade-1 timing
 if (!GRADE) throw new Error('PROBE_TIER must be young, mid or high');
 
 const EXTRA = `(() => { const B = window.__B, D = window.__QOK_DNG2__;

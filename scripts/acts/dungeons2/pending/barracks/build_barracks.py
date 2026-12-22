@@ -11,13 +11,15 @@ are two wide too. Rooms (arrival, stairs, crystal, vault ends) are small.
     python3 preview_barracks.py [outdir] [png dir]
 
 Every guard's beat (ticks) equals the floor's period, so the patrol closes (guard-lanterns.js seq()):
-ping-pong over L tiles with pause p: 2 * (2 L + p); a loop of perimeter Q: 2 Q.
+ping-pong over L tiles with pause p: 2 * (2 L + p); a loop of perimeter Q: 2 Q + 4 CORNER.
 """
 import json, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = sys.argv[1] if len(sys.argv) > 1 else HERE
 TICK_MS = 185                                   # the live floors' 11.1 s / 60 ticks
+CORNER = int(os.environ.get("CORNER", "8"))      # a loop guard stands CORNER ticks at every corner, looking at the wall, before it turns (22 Dec 2026):
+                                                # it used to swing its light round the corner at once onto a child walking the other way
 PARAMS = dict(coneRangeTiles=6, coneHalfAngleDeg=40, contactRadius=1, guardTicksPerTile=2, pillarsBlockLight=True,
               onSeen="battle; that guard is gone afterwards")
 
@@ -59,7 +61,7 @@ class Floor:
         f = [(b[0] > a[0]) - (b[0] < a[0]), (b[1] > a[1]) - (b[1] < a[1])]
         gid = len(self.guards)
         g = dict(kind="guard", x=a[0], y=a[1], id=gid, hall=hall, walkable=True, facing=f, waypoints=[list(p) for p in way],
-                 mode=mode, pauseTicks=pause if mode == "pingpong" else 0, offsetTicks=offset, ticksPerTile=2)
+                 mode=mode, pauseTicks=pause if mode == "pingpong" else CORNER, offsetTicks=offset, ticksPerTile=2)
         for p in way: assert self.g[p[1]][p[0]] == ".", (self.n, "guard", p)
         self.guards.append(g)
         return g
@@ -207,7 +209,7 @@ def f6():
     F.guard("d1", loop, mode="loop", offset=0)
     F.guard("d2", loop, mode="loop", offset=0)
     F.guard("v1", [(9, 22), (21, 22)], pause=26)
-    F.guard("v2", [(36, 21), (24, 21)], pause=26, offset=50)
+    F.guard("v2", [(36, 21), (24, 21)], pause=26, offset=50 + 2 * CORNER)   # half a period, as the loop guards
     F.hall("d1", (20, 2, 40, 18), "D", "two guards, round the block", guards=2)
     F.hall("v1", (5, 18, 38, 25), "B", "two guards, along the corridor", vault=True, guards=2)
     return F

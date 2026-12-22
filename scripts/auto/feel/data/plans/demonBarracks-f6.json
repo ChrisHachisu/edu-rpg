@@ -106,7 +106,7 @@
     ]
    ],
    "mode": "loop",
-   "pauseTicks": 0,
+   "pauseTicks": 8,
    "offsetTicks": 0,
    "ticksPerTile": 2
   },
@@ -140,8 +140,8 @@
     ]
    ],
    "mode": "loop",
-   "pauseTicks": 0,
-   "offsetTicks": 50,
+   "pauseTicks": 8,
+   "offsetTicks": 66,
    "ticksPerTile": 2
   },
   {
@@ -166,7 +166,7 @@
     ]
    ],
    "mode": "pingpong",
-   "pauseTicks": 26,
+   "pauseTicks": 42,
    "offsetTicks": 0,
    "ticksPerTile": 2
   },
@@ -192,8 +192,8 @@
     ]
    ],
    "mode": "pingpong",
-   "pauseTicks": 26,
-   "offsetTicks": 50,
+   "pauseTicks": 42,
+   "offsetTicks": 66,
    "ticksPerTile": 2
   }
  ],
@@ -1208,22 +1208,6 @@
      12
     ],
     [
-     20,
-     8
-    ],
-    [
-     38,
-     8
-    ],
-    [
-     20,
-     9
-    ],
-    [
-     38,
-     9
-    ],
-    [
      39,
      9
     ],
@@ -1244,35 +1228,31 @@
      10
     ],
     [
-     41,
-     10
-    ],
-    [
      20,
      11
     ],
     [
-     21,
-     11
-    ],
-    [
-     39,
-     11
-    ],
-    [
-     21,
-     12
-    ],
-    [
-     39,
-     12
+     20,
+     8
     ],
     [
      21,
      8
     ],
     [
+     38,
+     8
+    ],
+    [
+     20,
+     9
+    ],
+    [
      21,
+     9
+    ],
+    [
+     38,
      9
     ],
     [
@@ -1284,11 +1264,27 @@
      10
     ],
     [
-     38,
+     21,
      11
     ],
     [
      38,
+     11
+    ],
+    [
+     39,
+     11
+    ],
+    [
+     21,
+     12
+    ],
+    [
+     38,
+     12
+    ],
+    [
+     39,
      12
     ],
     [
@@ -1298,6 +1294,10 @@
     [
      39,
      13
+    ],
+    [
+     41,
+     10
     ],
     [
      19,
@@ -1383,8 +1383,8 @@
    "guardTicksPerTile": 2,
    "pillarsBlockLight": true,
    "onSeen": "battle; that guard is gone afterwards",
-   "periodTicks": 100,
-   "periodSec": 18.5
+   "periodTicks": 132,
+   "periodSec": 24.42
   },
   "halls": [
    {
@@ -1658,11 +1658,11 @@
      "ok": true,
      "stepUnits": 6,
      "marginUnits": 16,
-     "phasesWithAWay": "400/400",
+     "phasesWithAWay": "528/528",
      "alcoveStatesStuck": 0,
-     "darkStates": 147549,
-     "darkStatesThatCannotFinishUnseen": 2923,
-     "sec": 21.1,
+     "darkStates": 198903,
+     "darkStatesThatCannotFinishUnseen": 2603,
+     "sec": 23.9,
      "waitSec": 0,
      "chestsFetchedUnseen": "2/2"
     },
@@ -1670,11 +1670,11 @@
      "ok": true,
      "stepUnits": 5,
      "marginUnits": 11,
-     "phasesWithAWay": "400/400",
+     "phasesWithAWay": "528/528",
      "alcoveStatesStuck": 0,
-     "darkStates": 149659,
-     "darkStatesThatCannotFinishUnseen": 2033,
-     "sec": 19,
+     "darkStates": 201053,
+     "darkStatesThatCannotFinishUnseen": 1827,
+     "sec": 21.7,
      "waitSec": 0,
      "chestsFetchedUnseen": "2/2"
     },
@@ -1682,17 +1682,21 @@
      "ok": true,
      "stepUnits": 5,
      "marginUnits": 8,
-     "phasesWithAWay": "400/400",
+     "phasesWithAWay": "528/528",
      "alcoveStatesStuck": 0,
-     "darkStates": 150925,
-     "darkStatesThatCannotFinishUnseen": 2033,
-     "sec": 19,
+     "darkStates": 202343,
+     "darkStatesThatCannotFinishUnseen": 1827,
+     "sec": 21.7,
      "waitSec": 0,
      "chestsFetchedUnseen": "2/2"
     }
    }
   },
   "pass": true,
-  "summary": "4 guards in 2-wide corridors with 8 alcoves; young proven (worst 21.1 s), mid proven (worst 19 s), high proven (worst 19 s)"
+  "summary": "4 guards in 2-wide corridors with 8 alcoves; young proven (worst 23.9 s), mid proven (worst 21.7 s), high proven (worst 21.7 s)"
+ },
+ "pending": {
+  "note": "r6 planB 10 Dec 2026: two-wide guard corridors with alcoves; not installed",
+  "style": "built"
  }
 }

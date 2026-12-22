@@ -76,10 +76,11 @@ function world(id, floor, mechId, opts = {}) {
     for (let i = timers.length - 1; i >= 0; i--) if (timers[i].at <= clock) { const t = timers.splice(i, 1)[0]; t.fn(); }
     let inp = stick || null;
     if (mod.input) { const r = mod.input(ctx, inp, hero.x, hero.y); if (r !== undefined) inp = r; }
-    if (inp && (inp.x || inp.y)) { const l = Math.hypot(inp.x, inp.y) || 1, sp = 260 * dt / 1000 * (inp.m === undefined ? 1 : inp.m); const n = Math.max(1, Math.ceil(sp / 4));
+    if (inp && (inp.x || inp.y)) { const l = Math.hypot(inp.x, inp.y) || 1, sp = 260 * dt / 1000 * (inp.m === undefined ? 1 : inp.m); const n = Math.max(1, Math.ceil(sp / 4)), bumped = {};
       for (let k = 0; k < n; k++) { const [sx, sy] = soles(), nx = sx + inp.x / l * sp / n, ny = sy + inp.y / l * sp / n;
         if (free(nx, ny)) setSoles(nx, ny);
-        else { if (mod.bump) mod.bump(ctx, Math.floor((sx + inp.x / l * 24) / TILE), Math.floor((sy + inp.y / l * 24) / TILE), inp.x / l, inp.y / l, undefined, { px: sx, py: sy, wall: true });
+        else { const bx = Math.floor((sx + inp.x / l * 24) / TILE), by = Math.floor((sy + inp.y / l * 24) / TILE), first = !bumped[bx + ',' + by]; bumped[bx + ',' + by] = 1;   // once per cell per frame, as dq-tiles.js a2dPush
+          if (mod.bump && first) mod.bump(ctx, bx, by, inp.x / l, inp.y / l, undefined, { px: sx, py: sy, wall: true });
           if (free(nx, sy)) setSoles(nx, sy); else if (free(sx, ny)) setSoles(sx, ny); else break; } } }
     const c = [Math.floor(hero.x / TILE), Math.floor(hero.y / TILE)];
     if (!lastCell || c[0] !== lastCell[0] || c[1] !== lastCell[1]) { const p = lastCell || c; lastCell = c; if (mod.step) mod.step(ctx, c[0], c[1], p[0], p[1]); }

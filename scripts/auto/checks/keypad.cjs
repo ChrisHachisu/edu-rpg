@@ -31,7 +31,7 @@ const GROUP = U.runGroups(__filename, ['flow', 'g6', 'g1', 'off', 'timer', 'pick
 
 async function st(page) {
   return page.evaluate(() => { const g = window.__PHASER_GAME__, b = g.scene.getScene('BattleScene'), q = b && b.quizQuestion;
-    return { on: g.scene.isActive('BattleScene'), phase: b && b.phase, kp: !!document.querySelector('#qok-ui .kpad'), choices: document.querySelectorAll('[data-act="quizAns"]').length,
+    return { on: g.scene.isActive('BattleScene'), phase: b && b.phase, kp: !!document.querySelector('#qok-ui .kpad'), choices: document.querySelectorAll('[data-act="quizAns"]').length, menu: document.querySelectorAll('[data-act="battleMenu"]').length,
       right: q ? String((q.answers.find(a => a.isCorrect) || {}).text.en) : null, grade: q && q.gradeLevel, forPlayer: b && b.quizForPlayer,
       go: (document.querySelector('[data-k="go"]') || {}).textContent || '', goOff: !!(document.querySelector('[data-k="go"]') || {}).disabled,
       disp: (document.querySelector('#qok-kpdisp') || {}).textContent || '', secs: b && b.quizTimerSeconds, kpState: window.__QOK_KEYPAD__ && window.__QOK_KEYPAD__.state() }; });
@@ -50,9 +50,15 @@ async function start(page, grade, before) {
 }
 // Advance messages until the phase is one of `want` (or the battle ends).
 async function until(page, want, ms = 30000) {
-  const t0 = Date.now();
+  // The scene's phase turns a frame or more before the page draws that phase's buttons (seen 22 Dec 2026 on a busy box: k7 read an empty
+  // menu, k10 left before the first question). So a phase counts once its buttons are there, and the battle is over only when the scene
+  // has been gone for 3 s. until.late is the longest wait for the menu's buttons in ms: k7 keeps it under 2 s.
+  const t0 = Date.now(); let off = 0, bare = 0;
   while (Date.now() - t0 < ms) {
-    const s = await st(page); if (!s.on) return s;
+    const s = await st(page); if (!s.on) { off = off || Date.now(); if (Date.now() - off > 3000) return s; await page.waitForTimeout(100); continue; }
+    if (off) { console.log(`[INFO] the battle scene was not running for ${Date.now() - off} ms, then ran (phase ${s.phase})`); off = 0; }
+    if (s.phase === 'playerMenu' && !s.menu) { bare = bare || Date.now(); await page.waitForTimeout(50); continue; }
+    if (bare) { until.late = Math.max(until.late || 0, Date.now() - bare); bare = 0; }
     if (want.includes(s.phase) && (s.phase !== 'playerQuiz' && s.phase !== 'enemyQuiz' || s.kp || s.choices)) return s;
     if (s.phase === 'playerMenu' && !want.includes('playerMenu')) { await tap(page, '[data-act="battleMenu"][data-i="0"]', 2000); await page.waitForTimeout(500); continue; }
     if (s.phase === 'message') { if (!(await tap(page, '[data-act="battleAdvance"]', 800))) await page.mouse.click(195, 600).catch(() => {}); await page.waitForTimeout(400); continue; }
@@ -146,7 +152,7 @@ async function flow(page) {
   if (!(await start(page, '4'))) return;
   let s = await until(page, ['playerMenu']);
   const guard = await page.evaluate(() => [...document.querySelectorAll('[data-act="battleMenu"]')].map(b => b.getAttribute('aria-label')));
-  rec('k7 menu brace action reads Guard', guard[1] === 'Guard', guard);
+  rec('k7 menu brace action reads Guard, the menu drawn within 2 s of its turn', guard[1] === 'Guard' && (until.late || 0) < 2000, { guard, lateMs: until.late || 0, phase: s.phase });
   await tap(page, '[data-act="battleMenu"][data-i="0"]', 2000);
   s = await until(page, ['playerQuiz']);
   const keys = await page.evaluate(() => [...document.querySelectorAll('[data-act="kpKey"]')].map(b => b.getAttribute('data-k')).sort().join(','));
