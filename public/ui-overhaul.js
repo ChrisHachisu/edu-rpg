@@ -146,7 +146,7 @@ window.__QOK_D4_UI__ = true;
   }
   function deleteSlot(n) {
     ['save', 'auto', 'town', 'clear'].forEach(function (k) { del(slotKey(n, k)); });
-    if (activeSlot() === n) { del(ACTIVE); swapWorking(null, null); }
+    if (activeSlot() === n) { del(ACTIVE); swapWorking(null, null); del('edu-rpg-resume'); }   // the crash net's copy (index.html SNAP) is this adventure too: Delete means gone
   }
 
   // ---- game bridges ----
