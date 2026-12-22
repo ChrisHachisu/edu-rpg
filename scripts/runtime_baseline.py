@@ -49,7 +49,7 @@ ACT1_OVERLAY_FILES = {
     # 2026-09-21: additive loss/retry guard. It restores the live player after
     # defeat without changing the frozen bundle and polls until its hooks exist.
     "battle-recovery.js": (
-        40606, "25c5007edcf86dd3afdd30bb4ce4ca97cdcc92cf527837df6561e534d3a7036b"),
+        43091, "4fcabb810aba9bd29789409a35ad7bbb6d24545a1c6f13559ef03a8d721d7bb3"),
     # 2026-08-03, owner: "make the game controllable with the keypad ... use the joy stick type
     # keypad on the port sapphire screen". The 4-way d-pad held exactly ONE arrow key at a time
     # (setDir released the previous), so a diagonal was impossible and a corner boundary could
@@ -175,7 +175,7 @@ ACT1_OVERLAY_FILES = {
     # still green, because staging and git are two different lists.
     "assets/hero/hero-male-walk.png": (60643, "86aafcab82888b32d187b7f440c3d74cc5b5e570f07d56307e4a72beff03c3ff"),
     "act1-world-map.js": (
-        54927, "c43e15f879096782f2de7d93a4c9fee9dc92f6072b8ee5d38aec0cd087ce09ec"),
+        54944, "1c5f460cae9eca495833b944a8abe6d9ca86b4a0062cf595b3737aafc301486d"),
     # 2026-08-06, from device: the Port Sapphire movement stick was anchored bottom-LEFT and its
     # lower half sat behind the field tab bar, where the overworld and every dungeon put the same
     # control bottom-right and fully visible. The town runs in a same-origin IFRAME
@@ -186,7 +186,7 @@ ACT1_OVERLAY_FILES = {
     # the control-orientation setting, into the frame. First override of this file since the
     # v1.17.1 baseline was frozen, which is why it had no entry before.
     "ui-overhaul.js": (
-        398229, "ea413912909fd144946fe4a36f2204c2eaf5f539c36c8fb32a5e140fc4daa659"),
+        405001, "83e453e8d5b878a65dcfe81eb5752d934848b3b23820d2cfa23f7d907c3996dd"),
     # 2026-08-06, owner pick: "Charcoal & Gold Leaf" (direction 4 of
     # design/ui-overhaul/chic-style-board.html). The same gold as before -- the pixel art, the
     # dungeon plates and the town screens were all approved against it -- spent differently:
@@ -196,7 +196,7 @@ ACT1_OVERLAY_FILES = {
     # bundled rather than fetched; the short version is that it never reached the phone at all.
     # Like ui-overhaul.js above, first override of this file since the baseline was frozen.
     "ui-overhaul.css": (
-        108734, "f62304563787c3ad83c9635f9bdcbea831e1b595a24e3ab82bc22b7fea2b791b"),
+        110273, "e59de23f1ea9deb00f8ec55acee8351e13c0b3b8c063400e50c62a08ab425bd6"),
 }
 # 2026-08-06, owner-picked ("Charcoal & Gold Leaf", direction 4 of
 # design/ui-overhaul/chic-style-board.html): the chrome the theme needs on disk rather than
@@ -474,11 +474,11 @@ ACT1_TOWN_FILES = {
     # Selected male town protagonist, using the existing approved sheet.
     "act1-hifi/hero-g3/hero-act1-male-walk-8x3-64-g3.png": (125699, "02162ba11fec942c3524fd0c528f66be8ee86e7bb574c196dbeb93b99f37b90b"),
     "act1-hifi/town.html": (
-        76542, "78a5372d86a64c32eaa46521b19c69b6671de7542279bd6c4f821bb52c5b8c85"),
+        77590, "b946599e793b5d97830559d726de2ddb9baf7a2e56373156774fa47516f36180"),
     "act1-hifi/town/portSapphire-town.json": (
-        13579, "530cc5f02f4d6b84b3170e9c3e76e4456351ab18c7b011ce241de23a391dfcac"),
+        13609, "c1db832fe6788c3647d6f36858a7a1c34ab94b4659825f6d4b4308551d7467de"),
     "act1-hifi/town/portSapphire-walkable.json": (
-        26439, "5bffa523782a65736de9ac4ce70a6047385f9ce69f10c48e175ecba5593bf590"),
+        27251, "154c4d3c448b70ae99ecbc148f7a14256d14fa7af2cd5610fbbe0f20d6b29360"),
     "act1-hifi/town/portSapphire-screen.png": (
         8721920, "d883904e7cd7301af82099dc04cb968bf6e30017948f8f62de04902bbe91e4f9"),
     # 2026-08-14, owner-authorised ("draw over the hero AND be passable"): the overhead-prop
@@ -520,9 +520,9 @@ ACT1_TOWN_FILES = {
     # can see: it reports "0 updated", leaves the zeros in place, and the very next step fails with
     # "Act 1 town identity mismatch" pointing at the file you just added. Cost 2026-08-21.
     "act1-hifi/town/greenhollow-town.json": (
-        16181, "bad058745e6bbe5959e73c16b62fb5ecdb55e6d55b580063cb234ec83580aec7"),
+        16211, "537a601616c154ab9fe98c047cefb04af7cfbeec7c6048dba863d475ab8c5253"),
     "act1-hifi/town/greenhollow-walkable.json": (
-        37034, "2a5fcb42919627e99d1de21972c895452584b4181b781398d300822c6a4a16cb"),
+        28764, "08ae5449963544420a3b48d03bb183f2d33c90fcebe85dbad52491c266397810"),
     "act1-hifi/town/npc/greenhollow-elder-4x3-64.png": (
         83896, "93b763cebc3c419e5ef7d8e3368507bf604445133e4bcd37b6106881561293f7"),
     "act1-hifi/town/npc/greenhollow-fisherman-4x3-64.png": (
@@ -555,11 +555,11 @@ ACT1_TOWN_FILES = {
     "act1-hifi/town/npc/millbrook-sage-4x3-64.png": (
         75065, "84d718b211333b17a09859dcace6c58d8ae4b7645a4c0504e4ab3c34066b49d8"),
     "act1-hifi/town/greenhollow-walkable.json": (
-        37034, "2a5fcb42919627e99d1de21972c895452584b4181b781398d300822c6a4a16cb"),
+        28764, "08ae5449963544420a3b48d03bb183f2d33c90fcebe85dbad52491c266397810"),
     "act1-hifi/town/millbrook-walkable.json": (
-        39256, "7e43d448441c4d19fe36eed22d55970f65a29a9a98f51237812e9623473aab53"),
+        40068, "f584b024bdd044e10a48e357767d628fc3fc76a999bae69e7424edc4e8788760"),
     "act1-hifi/town/millbrook-town.json": (
-        12510, "37012eb9d4ebe3ae1f0d0eb08a9d32b75704b2e8ce3474c2306ecf661bcf5924"),
+        12527, "8ed9a1ecf10d5a178bdbca77ad38bbf3c2adb1881fd5741b4b251069878dbd92"),
     # 2026-08-21: the two plates the note above was waiting for. Both are the four-tile bake,
     # exposure-matched per tile and quilted on a minimum-error cut by scripts/stitch_plate.py.
     # Placeholder zeros; `npm run repin` fills the real size/hash in -- and the FILES ARE ON DISK

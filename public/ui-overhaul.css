@@ -749,8 +749,12 @@ body.qok-dialogue #qok-field-hud #qfh-quest-toggle>span,body.qok-dialogue #qok-f
 #qok-field-hud .qfc-sd{fill:none;stroke:rgba(201,169,97,.40);stroke-width:1;stroke-linejoin:round;}
 #qok-field-hud #qfh-compass-arrow{transition:transform .18s ease-out;}
 #qok-field-hud .qfc-pivot{fill:#15161c;stroke:rgba(201,169,97,.65);stroke-width:1;}
-#qok-field-hud #qfh-dialog{position:absolute;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);min-height:70px;padding:14px 17px;border:1px solid rgba(201,169,97,.45);border-radius:12px;background:#15161cf2;box-shadow:0 6px 22px #000b;display:none;flex-direction:column;gap:5px;font-size:17px;font-weight:500;line-height:1.4;}
+#qok-field-hud #qfh-dialog{position:absolute;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);min-height:70px;padding:14px 34px 14px 17px;border:1px solid rgba(201,169,97,.45);border-radius:12px;background:#15161cf2;box-shadow:0 6px 22px #000b;display:none;flex-direction:column;gap:5px;font-size:17px;font-weight:500;line-height:1.4;}
 body.qok-dialogue #qok-field-hud #qfh-dialog{bottom:calc(env(safe-area-inset-bottom,0px) + 8px);}
+/* "tap to go on" (owner, 23 Dec 2026): a message waits for a tap, and nothing said so */
+#qok-field-hud #qfh-dialog::after{content:"";position:absolute;right:17px;bottom:13px;border:8px solid transparent;border-top:11px solid #d9b765;border-bottom:0;animation:qfhTapOn 1.1s ease-in-out infinite;}
+@keyframes qfhTapOn{50%{transform:translateY(4px)}}
+@media (prefers-reduced-motion:reduce){#qok-field-hud #qfh-dialog::after{animation:none}}
 #qok-field-hud #qfh-dialog-speaker{color:#c9a961;font-size:15px;font-weight:700;}
 
 /* Quest completion is document-level so it remains above the painted-town iframe and the field

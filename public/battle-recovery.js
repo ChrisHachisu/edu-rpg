@@ -455,6 +455,33 @@
     });
     return c;
   }
+  // Fewer random fights (owner, 23 Dec 2026, every grade): about half as many while walking, and each gives twice the XP and
+  // gold, so she reaches every door at the level and with the purse she had before.  Gear drops keep their odds per step walked;
+  // (0.45, not 0.5: the longer gap lets the roll climb further, measured 1.8 x at 0.5.)  Potions keep their odds per fight, because half the fights also cost half the HP.  Bosses and the fights a dungeon's own
+  // mechanic starts are untouched.  localStorage['qok-fewer-fights'] = '0' is the old rate.
+  var FIGHTS = { rate: 0.45, reward: 2 }, walking = false;
+  function fewer() { return on() && ls('qok-fewer-fights') !== '0'; }
+  function worthMore(m) {
+    var c = Object.assign({}, m), db = DB();
+    c.expReward = Math.round((m.expReward || 0) * FIGHTS.reward); c.goldReward = Math.round((m.goldReward || 0) * FIGHTS.reward);
+    if (m.drops) c.drops = m.drops.map(function (d) {
+      var it = db[d.itemId]; if (!it || it.type === 'consumable') return d;
+      return Object.assign({}, d, { chance: Math.min(1, d.chance * FIGHTS.reward) });
+    });
+    return c;
+  }
+  function wantedIn(table) {
+    try {
+      var gs = GS(), st = gs.player.state, want = null;
+      (gs.questManager.getActiveQuests(st) || []).forEach(function (q) {
+        q.objectives.forEach(function (o) {
+          if (o.type !== 'defeat' || !(o.count > 1) || (((st.questProgress || {})[q.id] || {})[o.targetId] || 0) >= o.count) return;
+          if (table.monsters.some(function (x) { return x.monsterId === o.targetId; })) (want = want || {})[o.targetId] = true;
+        });
+      });
+      return want;
+    } catch (_) { return null; }
+  }
   function zoneFor(mapId, zone) {
     var f = on() && BALANCE.dungeonZones[mapId];
     return f && zone === f.from ? f.to : zone;
@@ -611,10 +638,20 @@
         var ep = Object.getPrototypeOf(gs.encounterManager);
         if (ep && typeof ep.onStep === 'function') {
           if (!ep.onStep.__qokBalance) {
-            var oStep = ep.onStep;
+            var oStep = ep.onStep, oRoll = ep.rollEncounter;
             ep.onStep = function (zone) {
               try { var s = scene('WorldMapScene'); if (s && s.currentMapId) zone = zoneFor(s.currentMapId, zone); } catch (_) {}
-              return oStep.call(this, zone);
+              if (!fewer()) return oStep.call(this, zone);
+              var rate = this.encounterRateMultiplier, m;
+              this.encounterRateMultiplier = rate * FIGHTS.rate; walking = true;
+              try { m = oStep.call(this, zone); } finally { this.encounterRateMultiplier = rate; walking = false; }
+              return m ? worthMore(m) : m;
+            };
+            // Half the fights would make "defeat 5 crabs" twice the walk: while such a quest is open, a roll that misses
+            // the wanted monster is rolled once more.
+            if (typeof oRoll === 'function') ep.rollEncounter = function (table) {
+              var m = oRoll.call(this, table), want = walking && m && wantedIn(table);
+              return want && !want[m.id] ? oRoll.call(this, table) : m;
             };
             ep.onStep.__qokBalance = true;
           }
@@ -635,7 +672,7 @@
       }
     } catch (e) { api.lastError = String(e && e.message || e); }
   }
-  var api = global.__QOK_BALANCE__ = { on: on, which: which, older: OLDER, dkHard: dkHard, table: BALANCE, tuned: tuned, zoneFor: zoneFor, starterZone: starterZone, canAdd: canAdd, isProtected: isProtected, cap: CAP, installed: done, lastError: null };
+  var api = global.__QOK_BALANCE__ = { on: on, which: which, older: OLDER, dkHard: dkHard, table: BALANCE, tuned: tuned, fights: FIGHTS, fewer: fewer, zoneFor: zoneFor, starterZone: starterZone, canAdd: canAdd, isProtected: isProtected, cap: CAP, installed: done, lastError: null };
   function loop() {
     tick();
     global.setTimeout(loop, done.player && done.world && done.battle && done.zone && done.steps ? 500 : 50);

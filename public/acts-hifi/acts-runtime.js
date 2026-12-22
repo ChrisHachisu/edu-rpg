@@ -1058,6 +1058,14 @@
     return null;
   }
   function p0flags() { return (pstate() || {}).storyFlags || {}; }
+  // The place the compass points at, by map id (the quest list names it while no quest is open); null when it is no door.
+  window.__QOK_NEXT_PLACE__ = function () {
+    var s = scene(), t = s && typeof s.getCompassTarget === 'function' ? s.getCompassTarget() : null, a1 = (window.__ACT1_WORLD_MAP__ || {}).compass || {}, id;
+    if (!t) return null;
+    for (id in a1) if (a1[id].x === t.ox && a1[id].y === t.oy) return id;
+    for (id in DOOR) if (DOOR[id].at[0] === t.ox && DOOR[id].at[1] === t.oy) return id;
+    return null;
+  };
   function doorAt(mapId) { var L = DOOR[mapId]; return L ? { ox: L.at[0], oy: L.at[1], __acts: true } : null; }
   function qCompass(s, orig) {
     var p = pstate(), m = qm();
