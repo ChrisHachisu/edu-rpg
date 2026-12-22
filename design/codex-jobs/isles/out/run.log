@@ -12,3 +12,18 @@
 2026-12-22T07:48:39Z END   village-frostfallVillage try3 rc=0 secs=37 files=0
 2026-12-22T07:48:55Z START village-frostfallVillage try3
 2026-12-22T07:50:57Z END   village-frostfallVillage try3 rc=0 secs=122 files=0
+2026-12-22T08:47:42Z START isle-stormreachIsles try1
+2026-12-22T08:50:20Z END   isle-stormreachIsles try1 rc=0 secs=158 files=0
+2026-12-22T08:50:20Z START isle-stormreachIsles try2
+2026-12-22T08:51:10Z END   isle-stormreachIsles try2 rc=0 secs=50 files=0
+2026-12-22T08:51:10Z START isle-stormreachIsles try2
+2026-12-22T08:53:20Z END   isle-stormreachIsles try2 rc=0 secs=130 files=0
+2026-12-22T08:53:20Z START isle-stormreachIsles try3
+2026-12-22T08:53:58Z END   isle-stormreachIsles try3 rc=0 secs=38 files=0
+2026-12-22T08:53:58Z START village-stormreachVillage try1
+2026-12-22T08:56:11Z END   village-stormreachVillage try1 rc=0 secs=133 files=0
+2026-12-22T08:56:11Z START village-stormreachVillage try2
+2026-12-22T08:58:23Z END   village-stormreachVillage try2 rc=0 secs=132 files=0
+2026-12-22T08:58:23Z START village-stormreachVillage try3
+2026-12-22T08:59:00Z END   village-stormreachVillage try3 rc=0 secs=37 files=0
+2026-12-22T08:59:05Z START isle-sunkenTempleIsle try1
