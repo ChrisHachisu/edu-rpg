@@ -4668,7 +4668,7 @@
   var A2D=null, a2dAsked=false, a2dMods={}, a2dCtx=null, a2dVia=null;
   var A2D_OFF=(function(){ try{ return localStorage.getItem('qok-dungeons2')==='0' || /[?&]dungeons2=0/.test(location.search); }catch(e){ return false; } })();
   var A2D_SMOKE=(function(){ try{ return localStorage.getItem('qok-dungeons2-smoke')==='1' || /[?&]d2smoke=1/.test(location.search); }catch(e){ return false; } })();
-  var A2D_ASC={save:1.3,chest:1.12,chestOpen:1.12,sign:1.1};               // live prop size, in authored cells (as the Act 1 bake seats them)
+  var A2D_ASC={save:1.3,chest:1.12,chestOpen:1.12,signSlab:1.0};               // live prop size, in authored cells (as the Act 1 bake seats them)
   function a2dIs(id){ return A1D_MAPS[id]===2; }
   /* A1D2 (11 Dec, owner: "update all dungeons to the approved new version"): the five Act 1 dungeons
      run on this system too when the manifest carries them with act:1. Kill switch: localStorage
@@ -5607,7 +5607,9 @@
            return;
          }
          if(mm && scene.hero){
-           if(!a1dArriving && !scene.__a1dEntryDegraded && a1mFree(scene,mm,scene.hero.x,scene.hero.y)){
+           // A1MECH tide: standing in the rising water is legal ground here; the tide's own nudge (a1-tide.js step) carries
+           // her to dry sand. Judging it with the tide on threw her back to the mouth whenever dry sand was over 2 cells away.
+           if(!a1dArriving && !scene.__a1dEntryDegraded && a1tFreeDry(scene,mm,scene.hero.x,scene.hero.y)){
              a1dArriving=false; scene.__a1dEntryWaiting=false; scene.__a1dEntryWaitFrames=0; return;
            }
            /* A1MECH tide (A1FIX 22 Dec): standing in the risen water is the tide's to fix -- its nudge carries her to
@@ -5849,11 +5851,12 @@
   }
   function a1mMaskFor(key){
     if(a1mMasks[key]!==undefined) return a1mMasks[key];
-    if(!a1mReq[key]){ a1mReq[key]=true;
+    if(!a1mReq[key]){ var tok=a1mReq[key]={};                                // this request's own token: a load that a1d2Purge superseded must not land (see a1dArtFor, STALE LOADS)
       var im=new Image();
-      im.onload=function(){ try{ a1mMasks[key]=a1mBuild(im)||null; }catch(e){ a1mMasks[key]=null;
+      im.onload=function(){ if(a1mReq[key]!==tok) return;
+        try{ a1mMasks[key]=a1mBuild(im)||null; }catch(e){ a1mMasks[key]=null;
         if(window.__DQ_DEBUG__) console.log('a1 mask build '+e); } };
-      im.onerror=function(){ a1mMasks[key]=null; };                          // no mask -> engine steps
+      im.onerror=function(){ if(a1mReq[key]!==tok) return; a1mMasks[key]=null; };   // no mask -> engine steps
       im.src=a2dUrl(key,'walk','png')||('act1-dungeon-art/'+key+'-walk.png');
     }
     return undefined;                                                        // still loading
@@ -8286,11 +8289,20 @@
   var a1dArt={}, a1dArtReq={}, a1dLayer={};
   function a1dArtFor(key){
     if(a1dArt[key]!==undefined) return a1dArt[key];
-    if(!a1dArtReq[key]){ a1dArtReq[key]=true;
+    if(!a1dArtReq[key]){ var tok=a1dArtReq[key]={};                         // this request's own token (see STALE LOADS below)
       var tryLayer=function(names){
+        if(a1dArtReq[key]!==tok) return;                                    // superseded: a newer request owns this key
         if(!names.length){ a1dArt[key]=null; return; }                      // no render at all -> procedural, permanently
         var im=new Image();
-        im.onload=function(){ a1dArt[key]=im; a1dLayer[key]=names[0]; a1dChanged=true; };
+        // STALE LOADS (17 Dec, Studio check of 9825320e): a save resumed inside an Act 1 dungeon asks
+        // for this floor at script load, BEFORE the manifest says the dungeon runs on the new system
+        // -- so the old bake's <key>-props.png (3.5..16 MB) is in flight when a1d2Purge drops the
+        // caches and the new <key>-material.webp (under 1 MB) is asked for. The webp lands first, the
+        // old PNG lands last, and "last writer wins" put the OLD floor picture and the 'props' layer
+        // over the NEW floor's tiles: every live prop hidden (no sign slab, no chests, no crystal)
+        // and the old floor's painted chests in the wrong cells (Coastal Reef f1: one at (29,24),
+        // right above the new sign). A request that is no longer the key's current one is dropped.
+        im.onload=function(){ if(a1dArtReq[key]!==tok) return; a1dArt[key]=im; a1dLayer[key]=names[0]; a1dChanged=true; };
         im.onerror=function(){ tryLayer(names.slice(1)); };
         im.src=a2dUrl(key,names[0],'webp')||('act1-dungeon-art/'+key+'-'+names[0]+'.png');
       };
@@ -8350,7 +8362,7 @@
   }
   // Act-1 dungeon asset library (the art the floors were composed from), drawn live over the
   // material layer. Torches carry no engine tile, but no in-scope dungeon uses them.
-  var A1D_ASSET={6:'stairsUp',9:'stairsDown',4:'chest',8:'chestOpen',7:'boss',14:'save',18:'sign'};
+  var A1D_ASSET={6:'stairsUp',9:'stairsDown',4:'chest',8:'chestOpen',7:'boss',14:'save',18:'signSlab'};   // 18: the free-standing slab (asset-signSlab.png, owner pick 14 Dec); asset-sign.png is the old bake's wall plate
   function a1dAssetName(t,scene,tx,ty){
     if(a2dIs(scene.currentMapId)) return a2dAssetName(t,scene,tx,ty);
     if(t===6 && (scene.currentFloor||1)===1) return 'mouth';               // tile 6 is the cave mouth on floor 1
@@ -8510,7 +8522,14 @@
     var X0=Math.max(0,Math.floor(cam.scrollX/TILE)-2), X1=Math.min(W-1,Math.ceil((cam.scrollX+cam.width)/TILE)+2);
     var Y0=Math.max(0,Math.floor(cam.scrollY/TILE)-2), Y1=Math.min(H-1,Math.ceil((cam.scrollY+cam.height)/TILE)+2);
     var seen={};
-    for (var ty=Y0;ty<=Y1;ty++){ var mrow=map[ty]; if(!mrow)continue; for (var tx=X0;tx<=X1;tx++){ var t=mrow[tx]; if(!RESKIN_SPECIAL[t] && !(t===18 && a1layer==='material' && a2dIs(scene.currentMapId)))continue;   // 18: an authored floor's sign is a live prop too (it was a solid, readable cell with only its painted shadow on the floor)
+    for (var ty=Y0;ty<=Y1;ty++){ var mrow=map[ty]; if(!mrow)continue; for (var tx=X0;tx<=X1;tx++){ var t=mrow[tx];
+      // The sign (18) is not a reskin special: the procedural pass mounts it on the wall (drawDungeon 6b) and the
+      // old Act 1 bake paints it into *-props.png. A material-layer floor has neither -- its picture carries only
+      // the sign's contact shadow -- so there the sign is a live prop like the chest and the save crystal:
+      // a free-standing grey slab (asset-signSlab.png, 62 px tall, bottom-centre on the sign's cell).
+      // (Chris 14 Dec, build 101: Sunken Cellar's tablet could be read but not seen; he ruled out a plate
+      // lying on the floor and picked the plain standing slab from three mock-ups.)
+      if(!RESKIN_SPECIAL[t] && !(t===18 && a1layer==='material'))continue;
       var es=tg&&tg[ty]&&tg[ty][tx]; if(es&&es.visible)es.setVisible(false);                    // hide engine sprite (under our base)
       var key=tx+'_'+ty; seen[key]=1;
       var an=(a1layer==='material')?a1dAssetName(t,scene,tx,ty):null;       // material layer: the floor's own asset art, live
@@ -8518,7 +8537,12 @@
       var pn=an?null:propNameFor(t,map,tx,ty);
       var tk = an ? a1dAssetTex(scene,an) : (pn ? ensurePropTex(scene,pn) : ensureSpecialTex(scene,t)); // Codex PNG prop, else code-drawn (lava/spike)
       if(!tk) continue;                                                                                    // PNG still loading → place next tick
-      var img=specImgs[key]; if(!img){ img=scene.add.image(0,0,tk).setDepth(3); specImgs[key]=img; }
+      var img=specImgs[key];
+      // Same rule as a1dBossSort: Game Over Retry (and a save loaded on the same map) replaces the
+      // WorldMapScene without a map change, so this cache can hold the OLD scene's destroyed Images.
+      // A dead Image is truthy and takes setVisible without complaint, so every live prop stayed invisible.
+      if(img && img.scene!==scene){ try{ img.destroy(); }catch(e){} img=null; delete specImgs[key]; }
+      if(!img){ img=scene.add.image(0,0,tk).setDepth(3); specImgs[key]=img; }
       if(img.texture.key!==tk) img.setTexture(tk);
       if(an){ var asc=(an==='boss')?2.2:a2dAssetScale(scene,an);            // boss is 2.2 cells (locked); the rest sit at authored size
         img.setOrigin(0.5,1).setPosition(tx*TILE+TILE/2,ty*TILE+TILE).setDisplaySize(img.width*asc,img.height*asc);
@@ -10210,9 +10234,10 @@
   // screen is still up: the art key comes from the save the player is about to resume.
   a1dFetch();
   try{ var _sv=JSON.parse(localStorage.getItem('edu-rpg-save')||'null'), _p=_sv&&_sv.player&&_sv.player.position;
-       // A1D2 (A1FIX 22 Dec): an Act 1 dungeon on the new floors is asked for by a2dMerge once the manifest is in; asking
-       // the old baked art here only fetched the wrong floor (and 404'd on Misty B4F/B5F, which were never baked)
-       if(_p&&A1D_MAPS[_p.mapId]&&!a1d2Want(_p.mapId)){ var _k=_p.mapId+'-f'+(_p.floor||1); a1dArtFor(_k); a1mMaskFor(_k); } }catch(e){}
+       // An Act 1 dungeon that runs on the new system waits for the manifest: a2dMerge makes this same
+       // early ask for the NEW picture the moment it lands. Asking here would fetch and decode the old
+       // bake (up to 16 MB) only to throw it away (see a1dArtFor, STALE LOADS).
+       if(_p&&A1D_MAPS[_p.mapId]&&!(a1d2Want(_p.mapId)&&!A2D)){ var _k=_p.mapId+'-f'+(_p.floor||1); a1dArtFor(_k); a1mMaskFor(_k); } }catch(e){}
   // The OVERWORLD half of the same argument, and it had been left out. a1aFetch() was reachable
   // from exactly one place -- the kind==='ow' branch of tick() -- so the manifest was not even
   // REQUESTED until WorldMapScene was already active on the overworld, and the first chunk was

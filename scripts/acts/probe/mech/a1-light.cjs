@@ -164,7 +164,11 @@ async function misty(page) {
       const t = left.shift();
       await page.evaluate(() => { window.__A1SFX = []; document.querySelectorAll('.qok-a1mech-toast').forEach(e => e.remove()); });
       const R0 = (await st(page)).misty.want;
-      const r = await go(page, { cell: [t.x, t.y], grow: -6 }, { maxMs: 120000 });
+      // grow -8, not -6: the pilot calls it "arrived" within 5 px of its last waypoint, so with a goal box of
+      // +-18 px she could stop up to 23 px from the cell's centre, and the game picks a torch up at <= 22 px
+      // (a1-light.js mistyFrame). That 1 px gap failed f2 torch 8 once on 17 Dec (covered:false on arrival,
+      // picked up on the next walk: two treasure_open on torch 9). +-16 px keeps her at most 21 px away.
+      const r = await go(page, { cell: [t.x, t.y], grow: -8 }, { maxMs: 120000 });
       await page.waitForTimeout(300);
       const toast = await page.evaluate(() => { const e = document.querySelector('.qok-a1mech-toast'); return e ? e.textContent : null; });
       const sfx = await page.evaluate(() => window.__A1SFX.slice());
@@ -203,7 +207,7 @@ async function misty(page) {
   // kill switch: no torches, today's light, walking over a torch does nothing
   await boot(page, 'mistyGrotto', 1, { 'qok-a1mech-misty': '0' });
   const t = OLD ? floors['mistyGrotto-f1'].assets.find(a => a.kind === 'torch' && a.x === 39) : torchesOf(floors['mistyGrotto-f1'])[0];
-  await go(page, { cell: [t.x, t.y], grow: -6 }, { maxMs: 60000 }); await page.waitForTimeout(1200);
+  await go(page, { cell: [t.x, t.y], grow: -8 }, { maxMs: 60000 }); await page.waitForTimeout(1200);
   const s = await st(page), g = await glowsVisible(page);
   const fl2 = await page.evaluate(() => Object.keys(window.__GAME_STATE__.player.state.storyFlags).filter(k => k.startsWith('a1mech.')).length);
   rec('misty: switch off (qok-a1mech-misty=0) = no torches, today\'s light', !!s && !s.misty && s.R === null && g === 0 && fl2 === 0, { misty: s && s.misty, R: s && s.R, glowsVisible: g, flags: fl2 });
