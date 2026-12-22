@@ -1619,7 +1619,7 @@ window.__QOK_D4_UI__ = true;
       }
     }
     if (ss.message) h += '<div class="msg span2" style="text-align:center;margin-top:4px;">' + esc(ss.message) + '</div>';
-    h += '<button class="btn btn-gold mt6 span2" data-act="shopLeave">' + use('check') + esc(Z('shop.done')) + '</button>';
+    h += '<button class="btn btn-gold mt6 span2" data-act="shopLeave" style="position:sticky;bottom:10px;z-index:3;flex:none;box-shadow:0 0 0 12px #13151c;">' + use('check') + esc(Z('shop.done')) + '</button>';
     h += '</div></div>';
     h += shopConfirmHtml(st, EQ);
 
@@ -1962,11 +1962,11 @@ window.__QOK_D4_UI__ = true;
     var kanjiRow = ja ? (kanaLegacy() ? ('<div class="panel" style="padding:9px 13px;display:flex;justify-content:space-between;align-items:center;gap:10px;"><span style="font-weight:800;color:var(--ink-soft);font-size:13px;">' + J('もじ', '文字') + '</span><div class="toggle" data-act="introKanji"><span class="' + (!pstate() || !pstate().kanjiMode ? 'on' : '') + '">かんたん</span><span class="' + (pstate() && pstate().kanjiMode ? 'on' : '') + '">むずかしい</span></div></div>')
       : ('<div class="panel" style="padding:9px 13px;display:flex;justify-content:space-between;align-items:center;gap:10px;"><span style="font-weight:800;color:var(--ink-soft);font-size:13px;">ふりがな</span><div class="toggle" data-act="introFuri"><span class="' + (furiPref() ? 'on' : '') + '">あり</span><span class="' + (!furiPref() ? 'on' : '') + '">なし</span></div></div>')) : '';
 
-    var h = '<div class="body"><div class="zc stack pad g8 grid2" style="padding-top:10px;padding-bottom:12px;">' +
+    var h = '<div class="body"><div class="zc stack pad g8 grid2 newhero" style="padding-top:10px;padding-bottom:12px;">' +
       // UE-06 / UE-16 (day 4): Back was a 70 x 34 navy chip that matched no other Back button. It is
       // the standard outlined button at 48 px; and the New Game+ path says so under the heading.
       '<div class="span2" style="display:flex;justify-content:flex-start;">' + (d4On() ? '<button class="btn btn-slate backbtn" data-act="introBack">' : '<button data-act="introBack" style="background:#2a2c4d;border:1.5px solid #9a7a36;color:#f3ead2;font-weight:800;font-size:14px;cursor:pointer;padding:6px 14px;border-radius:10px;display:inline-flex;align-items:center;gap:5px;">') + '‹ ' + esc(Z('settings.back')) + '</button></div>' +   // qok-d4-ui=0: the old navy chip
-      '<div class="span2" style="text-align:center;"><div class="scene-h">✦ ' + esc(Z('create.title')) + ' ✦</div>' +
+      '<div class="span2 nh-title" style="text-align:center;"><div class="scene-h">✦ ' + esc(Z('create.title')) + ' ✦</div>' +
         (ts.ngPlus && d4On() ? '<span class="ngtag">★ ' + esc(T3('New Game+', 'つよくてニューゲーム', '強くてニューゲーム')) + '</span>' : '') + '</div>' +
       '<div class="span2" style="display:grid;place-items:center;margin:0;">' +
         '<div class="intro-hero">' + variantImg(88, variant) + '</div>' +
