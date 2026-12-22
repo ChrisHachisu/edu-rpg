@@ -1055,8 +1055,8 @@
       var pr = (p.questProgress || {})[d.id] || {}, ready = m.isQuestReady(d.id, p), t;
       if (d.id === 'kikisRescue') {                       // Kiki is at Haven's Edge and in Greenhollow; in between the story chain leads on
         // KID6 (22 Dec 2026): not before Last Bastion, the first town out of the Volcanic Forge: The Four Relics starts there, and the
-        // needle led straight past its door to a town three times as far.
-        if (act === 5 && flag('compass.visited.lastBastion') && (pr.hauntedForest || 0) >= 1 && (t = doorAt('havensEdge'))) return t;
+        // needle led straight past its door to a town three times as far. An old record that has the relics quest already goes to Kiki as before.
+        if (act === 5 && (flag('compass.visited.lastBastion') || all.indexOf('portalRelics') >= 0 || (done || []).indexOf('portalRelics') >= 0) && (pr.hauntedForest || 0) >= 1 && (t = doorAt('havensEdge'))) return t;
         if (act === 1 && (pr.hauntedForest || 0) >= 1) return only([d.id]);     // the bundle's answer: the Greenhollow Kiki
         continue;
       }
