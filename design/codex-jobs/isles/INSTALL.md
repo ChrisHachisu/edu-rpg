@@ -1,6 +1,6 @@
 # Installing accepted isle and village paintings
 
-State on 22 Dec 2026 (worker ISLES). Tested = run here; UNVERIFIED = not run or not built.
+State on 22 Dec 2026 (workers ISLES, then ISLERT). Tested = run here; UNVERIFIED = not run or not built.
 
 ## Steps
 1. Pick one try per job (owner sees the sample first). Copy the picks to `design/codex-jobs/isles/picked/<job>.png`.
@@ -15,29 +15,34 @@ State on 22 Dec 2026 (worker ISLES). Tested = run here; UNVERIFIED = not run or 
    walkable, opaque red = blocked, same size as the painting) and rerun with `--fix fix.png`. The script stops with FAIL
    if the road is not walkable end to end, or if gate, save spot and shop are not on one piece of paving.
 5. `python3 scripts/build_acts_hifi_manifest.py`, then `python3 scripts/acts/write_gate_manifest.py` and `--check`.
-6. Cloud build and checks: `sh scripts/acts/build_cloud_dist.sh /home/user/work/isles/dist`; then
-   `scripts/auto/checks/isle-skip.cjs` (switch off: every portal still opens its isle), `automap.cjs`,
-   `scripts/acts/probe/town-looks.cjs` for the four villages, and the Act 5 playthrough legs.
+6. Cloud build and checks: `sh scripts/acts/build_cloud_dist.sh /home/user/work/<track>/dist`, serve it, then
+   `scripts/auto/checks/isles.cjs` (the whole walk, for every isle in isles.json: must be 0 fail), `isle-skip.cjs`,
+   `automap.cjs`, `scripts/acts/probe/town-looks.cjs` for the installed villages, and the Act 5 playthrough legs.
+   LOOK at the shots of isles.cjs ($PT_SHOTS): feet on the ground at the coast and under the massifs, people in the lanes.
+7. Sharpness: if the installed isle reads coarse beside the overworld, DETAIL.md has the detail pass (4 pictures an isle).
 `--out DIR` on either command writes a preview tree instead of `public/`.
 
-## What is tested
-- PASS (offline): both commands on the stand-in pictures (the layout guides). Isle: road 100% walkable, one connected
-  ground, mask edge follows the picture's shapes, village and entrance blocked except their road cell. Village: one
-  polygon traced along the lanes, exit on the bottom edge only.
-- PASS (in the game, one Chromium): the stand-in village plate is drawn by the town path under the name "Frostfall
-  Village" after adding the id to the manifest's town list. No page errors.
-- UNVERIFIED in the game: walking in the village, healer, shop, save spot, villager, the gate back to the isle at
-  (10,21), entering by the isle's village tile. The probe's stick did not move her in the town frame and she stood at
-  the top-left lane, not at `startCell`: the first thing to look at.
-- NOT BUILT: the isle's runtime. Nothing draws `acts-hifi/isles/<isle>-plate.webp` yet. Needed, in
-  `public/acts-hifi/acts-runtime.js` (additive):
-    1. on an isle listed in `isles.json`: add the plate as one image at (0,0), depth just over dq-tiles' `dqterrain` (1)
-       and under the hero; drop dq-tiles' procedural pines and peaks (the depth-5 overlay container) and `ISLE_TINT`;
-    2. collision from `<isle>-walk.png` at her soles. Candidate hook: `window.__QOK_ACTS__.free`, which dq-tiles'
-       `a1mFree` already calls on 'ow' maps. Whether the continuous solver runs on isles at all is not checked; if it
-       does not, the mask must also write the bundle's tile grid (tile 4 where a cell is under 50% ground);
-    3. keep tiles 6, 7, 9 and the road cells as they are (transitions are the bundle's own);
-    4. corner map and full map: use `<isle>-mini.png` (how the map reads isles today is not checked).
-- NOT BUILT: village people of their own (they borrow healer, shop keeper and elder sheets of Frostwatch, Ironkeep,
-  Oasis Haven and Haunted Village), and any "in front of the hero" layer. None is planned: as in the round-3 towns,
-  nothing tall may stand in walkable ground, so the hero is always drawn over the plate.
+## What is tested (in the rendered game, one Chromium, stand-in pictures = the layout guides, put into a cloud dist
+by `tools/standin_dist.sh`; nothing of the stand-in is in public/)
+- PASS `scripts/auto/checks/isles.cjs`, 25 of 25: portal -> isle (plate drawn, no pines/peaks/canopy/props, painting
+  there from the first frames) -> mask in the engine's grid, a blocked cell stops her -> encounter roll runs -> corner
+  map and full map show the painting under the fog -> road to the village -> she arrives at the gate spot -> walks,
+  talks to the villager, is healed, opens and leaves the shop, saves -> out by the gate onto the isle's road -> road to
+  the dungeon mouth -> in -> out -> portal -> overworld. Also: a save standing where the painting has sea is put on
+  open ground; `qok-isle-art=0` gives the procedural isle back.
+- PASS isle-skip.cjs 16/0, automap.cjs 87/0, and from the story's own record on the painted Frostfall: push-ice.cjs
+  115/0 (enters from the isle, leaves to it) and playthrough segment a5l 3/0 (walks off the isle, compass).
+- PASS a lost and restored WebGL context on the isle: the plate is fetched again and drawn (picture checked).
+
+## How the isle runs (public/acts-hifi/acts-runtime.js, "painted portal isles")
+- Only isles listed in `isles.json`; the others keep the procedural look. Off switch `localStorage qok-isle-art=0`.
+- COLLISION IS PER CELL. Measured: an isle is the bundle's stepped map; no continuous solver runs there. The mask is read
+  under her feet for each cell (the strip 48 to 55 px below the cell's top, 20 px wide) and written into the grid: open
+  (0) where at least half of it is ground, blocked (4) otherwise. Road, village, dungeon and portal tiles are never
+  changed. So she stops up to one cell (48 px) short of a painted edge. Finer than that needs the continuous solver on
+  isles: not built.
+- People: the village borrows healer, shop keeper and elder sheets (see the town json). The save crystal is PAINTED
+  (the village brief asks for it at the save spot); the game adds the "Save" button there. Nothing draws a crystal
+  sprite, so a village painting without a crystal in its square must be repainted or fixed.
+- UNVERIFIED: the three other isles and villages (no stand-in was installed for them; same code, same map layout);
+  real paintings (mask quality on painted snow, sand, dusk); a real device.
