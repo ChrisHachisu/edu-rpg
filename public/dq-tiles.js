@@ -10105,6 +10105,10 @@
     // owns the ground, so nothing showed that the dungeon branch never drops it. A portal isle has no baked art:
     // its pines and mountains stayed drawn over an authored dungeon entered from it until the next fresh load.
     if (kind==='dng' && a2dIs(scene.currentMapId) && overlayState && overlayState.container){ try{ overlayState.container.destroy(); }catch(e){} overlayState=null; }
+    // POLISH (22 Dec 2026): and the isle's ground itself. `dqterrain` stayed where the isle's window was, so a strip of
+    // green isle showed past the edge of the dungeon entered from it. Dropped the way entering a town drops it.
+    if (kind==='dng' && a2dIs(scene.currentMapId) && terrainState){ try{ terrainState.image.destroy(); }catch(e){} try{ if(terrainState.cimg) terrainState.cimg.destroy(); }catch(e){}
+      try{ a1aDropPlateWaterBacking(terrainState,scene); a1aDropAllGpu(); }catch(e){} terrainState=null; lastReskinMapId=null; }
     if (kind!=='ow' && !SHIP_TOWN_DNG_RESKIN){
       // Overworld-only ship: tear down any stale overworld terrain/overlay so it can't linger over the engine's
       // native town/dungeon art, then bail — towns + dungeons render exactly as the base game does (unchanged).
