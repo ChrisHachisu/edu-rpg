@@ -353,7 +353,7 @@
       for (h = 0; h < q.length; h++) { var c = q[h], d = out[c[1] * W + c[0]]; if (max !== undefined && d >= max) continue;
         for (k = 0; k < 4; k++) { var nx = c[0] + DX4[k], ny = c[1] + DY4[k], j = ny * W + nx; if (nx < 0 || ny < 0 || nx >= W || ny >= H || !walk[j] || out[j] >= 0) continue; out[j] = d + 1; q.push([nx, ny]); } } }
     var arr = [], adist = new Int32Array(N); for (i = 0; i < N; i++) adist[i] = -1;
-    for (i = 0; i < as.length; i++) if (ARRIVE[as[i].kind]) arr.push([as[i].x, as[i].y]);
+    for (i = 0; i < as.length; i++) if (ARRIVE[as[i].kind] || (GOAL[as[i].kind] && as[i].kind !== 'boss')) arr.push([as[i].x, as[i].y]);   // coming back down from the floor above lands her here too (22 Dec: struck on arrival, thrown onto the stairs)
     bfs(arr, adist, 2);
     for (i = 0; i < as.length; i++) { var w0 = as[i];                         // her soles below stairs or a way out put her middle in it (it fires): no place to stand
       if ((GOAL[w0.kind] || ARRIVE[w0.kind]) && w0.kind !== 'boss' && w0.y + 1 < H) walk[(w0.y + 1) * W + w0.x] = 0; }
@@ -549,6 +549,9 @@
     if (!p) { var v = K.DIRV[s.dir] || [0, 1], bx = s.x - v[0] * T, by = s.y - v[1] * T, ch = ctx.terrain(Math.floor(bx / T), Math.floor(by / T));
       if ((ch === 'z' || ch === '.') && (!ctx.maskFree || ctx.maskFree(bx, by))) p = [bx, by]; }
     if (!p) return false;
+    // never with her middle on stairs or a way out: only WALKING into those fires them, so she would stand on stairs that do nothing
+    var h = ctx.hero(), way = ctx.tile ? ctx.tile(Math.floor(p[0] / T), Math.floor((p[1] - (h ? h.footY - h.y : 0)) / T)) : 0;
+    if (way === 6 || way === 9 || way === 10 || way === 12) return false;
     K.placeSoles(ctx, p[0], p[1]); S.trail = [[p[0], p[1]]];
     return true;
   }

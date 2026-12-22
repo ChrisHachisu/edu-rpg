@@ -60,14 +60,20 @@
   A['guard-lanterns'] = () => {
     const c = ctx(), S = c.state, lg = c.mod.logic, M = S.M;
     // cells a lantern can ever light (the child learns where the halls are): the union over the beat
-    const ever = {}; for (const g of M.guards) for (let t = 0; t < M.period; t++) for (const k in lg.litBy(c, M, g, t)) ever[k] = 1;
-    const near = (lit, x, y) => { for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (lit[(x + dx) + ',' + (y + dy)]) return true; return false; };
+    const ever = {}, cones = !!M.cones;
+    if (cones) { for (let y = 0; y < c.plan.height; y++) for (let x = 0; x < c.plan.width; x++) if (c.terrain(x, y) === '.') for (let t = 0; t < M.period; t++) if (lg.cellSeen(c, M, t, x, y)) { ever[x + ',' + y] = 1; break; } }
+    else for (const g of M.guards) for (let t = 0; t < M.period; t++) for (const k in lg.litBy(c, M, g, t)) ever[k] = 1;
+    // the vision cones (10 Dec 2026): the cells the drawn polygon touches (their middle or a point 15 px in from an edge)
+    const coneCells = poly => { const out = {}; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const q of poly) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+      for (let y = Math.floor(y0 / T); y <= Math.floor(y1 / T); y++) for (let x = Math.floor(x0 / T); x <= Math.floor(x1 / T); x++) for (let k = 0; k < 9; k++) if (lg.inPoly(poly, x * T + 24 + ((k % 3) - 1) * 9, y * T + 24 + (Math.floor(k / 3) - 1) * 9)) { out[x + ',' + y] = 1; break; }
+      return out; };
+    const near = (lit, x, y) => { if (cones) return !!lit[x + ',' + y]; for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (lit[(x + dx) + ',' + (y + dy)]) return true; return false; };
     return {
       commit: false, look: 2,
       cue: 'the lantern light drawn on the floor (the lit cells ARE the trigger) + the guard sprite walking its beat',
-      visible(cam) { if (!S.spr || S.drawn < 0) return null; const lit = {}; let any = false;
+      visible(cam) { if (!S.spr || (cones ? !S.vis : S.drawn < 0)) return null; const lit = {}; let any = false;
         const gp = []; const a = ((Math.floor(S.tick) % M.period) + M.period) % M.period;
-        for (const g of M.guards) { if (g.gone) continue; const L = lg.litBy(c, M, g, S.drawn); for (const k in L) { const q = k.split(','); if (inCam(cam, +q[0], +q[1])) { lit[k] = 1; any = true; } }
+        for (const g of M.guards) { if (g.gone) continue; const L = cones ? (S.vis[g.id] ? coneCells(S.vis[g.id]) : {}) : lg.litBy(c, M, g, S.drawn); for (const k in L) { const q = k.split(','); if (inCam(cam, +q[0], +q[1])) { lit[k] = 1; any = true; } }
           const p = g.seq[a]; if (inCam(cam, p[0], p[1])) gp.push([p[0], p[1]]); }   // the guard sprite where it is drawn
         return { lit, gp }; },
       unitAt(cx, cy) { return ever[cx + ',' + cy] ? 'c' + cx + ',' + cy : null; },

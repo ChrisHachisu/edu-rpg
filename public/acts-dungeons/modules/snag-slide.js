@@ -46,7 +46,8 @@
       The same rule is put to the OPENING a lip is recognised by (lip() below): the glide does not set out for a
       spot it would not be allowed to bend her onto. So it never nudges her toward a corner that lies in another
       hazard cell and leaves the mover's own slide to carry her round it (the Demon Barracks pillar).
-      Elsewhere the glide does not bend and the mover's old behaviour stands. No mechanic module is asked or edited;
+      Elsewhere the glide does not bend and the mover's old behaviour stands. No mechanic module is edited; one may answer mod.snagOk(ctx, x, y)
+      (soles) for a hazard finer than a cell (guard-lanterns: no cone there now or in the next moment);
       a floor without a readable plan gets no bends at all.
 
    WHAT IT NEVER DOES. A wall without an opening within MAXLIP px stays a stop. A step is only bent onto painted
@@ -94,7 +95,8 @@
   // both as x0,y0,x1,y1 and as x,y,w,h), a grid of strings the size of the floor is a cell map. A wrong reading can only
   // mark an innocent cell: the glide then leaves that cell alone.
   var CORE = 1, RING = 2, ZONE = 4, NORING = { stairsUp: 1, stairsDown: 1, mouth: 1, mouth2: 1 };
-  var ROOMLIKE = { guardHall: 1, everLit: 1, shadowRun: 1, mirrorRoom: 1, forgeHall: 1, room: 1, puzzleChamber: 1, knightLoop: 1, strikeGroup: 1, gustLane: 1 };   // zone kinds
+  var ROOMLIKE = { guardHall: 1, everLit: 1, shadowRun: 1, mirrorRoom: 1, forgeHall: 1, room: 1, puzzleChamber: 1, knightLoop: 1, strikeGroup: 1, gustLane: 1, everSeen: 1 };   // zone kinds (everSeen: the narrow Barracks, where a guard's cone can fall; the module's own snagOk judges the pixel)
+  var NOTHING = { alcove: 1, guardCorridor: 1 };                                                            // zone kinds that only describe the floor (the narrow Barracks' hiding places): no hazard in them, plain floor
   var PERCELL_TERRAIN = { z: 1, q: 1 };                                                                     // terrain letters: storm cell, gust lane
   var PERCELL_KEY = { run: 1, entryStrip: 1, exitStrip: 1, strikeGroups: 1, landsAt: 1 };                   // cell lists in a mechanic's data (landsAt: only where a gust drops her)
   function table(ctx) {
@@ -124,7 +126,7 @@
       };
       for (y = 0; y < H; y++) for (x = 0; x < W; x++) { ch = String(rows[y]).charAt(x); if (ch !== '.' && ch !== '#') t[y * W + x] |= (PERCELL_TERRAIN[ch] === 1 ? ZONE : CORE); }   // special terrain (and Act 1's asset letters)
       var zs = plan.zones || [], z, r, cs, bit;
-      for (i = 0; i < zs.length; i++) { z = zs[i]; if (!z) continue; r = z.rect; cs = z.cells; bit = ROOMLIKE[z.kind] === 1 ? ZONE : CORE;   // a zone: its own cells, no ring (its rectangle is its edge)
+      for (i = 0; i < zs.length; i++) { z = zs[i]; if (!z || NOTHING[z.kind] === 1) continue; r = z.rect; cs = z.cells; bit = ROOMLIKE[z.kind] === 1 ? ZONE : CORE;   // a zone: its own cells, no ring (its rectangle is its edge)
         if (r && r.length === 4 && nums(r)) rect(r[0], r[1], r[2], r[3], bit, false);
         if (cs && cs.length) for (var q = 0; q < cs.length; q++) if (cs[q] && cs[q].length === 2) mark(cs[q][0], cs[q][1], bit);
         for (var zk in z) if (zk !== 'rect' && zk !== 'cells' && z[zk] && typeof z[zk] === 'object') walk(z[zk], 1, zk); }
@@ -159,6 +161,8 @@
   function okAt(px, py) {
     var cx = (px / TILE) | 0, cs = ((py + FD) / TILE) | 0, cc = (py / TILE) | 0, f = flags(TAB, cx, cs);
     if (f !== 0 && !(cx === CX0 && cs === CS0 && !(f & CORE))) return false;   // her soles: plain floor, or the cell they are in already unless it is CORE
+    // a hazard judged by the pixel, not the cell (the Barracks guards' cones): the mechanic itself refuses a spot it can reach (22 Dec 2026)
+    if (f !== 0 && CTX.mod && CTX.mod.snagOk && !CTX.mod.snagOk(CTX, px, py + FD)) return false;
     return (cx === CX0 && cc === CC0) || !(flags(TAB, cx, cc) & CORE);         // her sprite centre: no new cell that is special or named
   }
   // THE ONLY MAKER OF A BENT STICK (guarantees 1-3). (rx,ry): the unit direction to walk this frame. Returns the stick, or
