@@ -38,15 +38,15 @@
     'mirror.enter': {
       en: 'The mirror frame shimmers...\nIn this room, left and right are swapped!',
       ja: 'かがみの わくが ゆらめいた…\nこの へやでは みぎと ひだりが いれかわる！',
-      jaKanji: '鏡の枠が 揺らめいた…\nこの部屋では 右と左が 入れ替わる！' },
+      jaKanji: '鏡の 枠が 揺らめいた…\nこの 部屋では 右と 左が 入れ替わる！' },
     'mirror.fall': {
       en: 'You tumble into the pit!\n...and find yourself back at the mirror frame, unhurt.',
       ja: 'あなに おちてしまった！\n…きがつくと かがみの わくの まえに もどっていた。けがは ない。',
-      jaKanji: '穴に 落ちてしまった！\n…気がつくと 鏡の枠の 前に 戻っていた。怪我は ない。' },
+      jaKanji: '穴に 落ちてしまった！\n…気がつくと 鏡の 枠の 前に 戻っていた。けがは ない。' },
     'mirror.knight': {
       en: 'A castle knight bars your way!',
       ja: 'しろの きしが たちはだかった！',
-      jaKanji: '城の騎士が 立ちはだかった！' }
+      jaKanji: '城の 騎士が 立ちはだかった！' }
   };
   function text(K, key) { var row = STR[key]; if (!row) return key; return row[K.variant()] || row.en; }
 

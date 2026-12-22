@@ -269,6 +269,7 @@
     tick: function (ctx, dt) {
       if (!ready(ctx)) return;
       var S = ctx.state; if (!S.spr) build(ctx);
+      kit().hintOnce(ctx, 'd2.hint.forge', dt);
       S.t += dt; animate(ctx, dt);
       if (S.spr && !S.skinned) skin(ctx);
       if (S.spr && S.skinned) for (var tk in S.spr.tiles) { var e = S.spr.tiles[tk]; if (e.wait > 0) { e.wait -= dt; if (e.wait <= 0) skinTile(ctx, e); } }

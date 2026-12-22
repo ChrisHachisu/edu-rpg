@@ -77,6 +77,14 @@ T['crust-bridges'] = () => {
 };
 
 
+// ---- the one-time rule lines ----------------------------------------------------------------------
+T['hint-once'] = () => {
+  for (const [mech, fid1, fid2, key, re] of [['lava-channels', 'volcanicForge-f1', 'volcanicForge-f2', 'd2.hint.forge', /pull the lever/], ['drifting-blocks', 'voidRift-f1', 'voidRift-f2', 'd2.hint.blocks', /carry you across/]]) {
+    const H = U.load(mech), M = H.mod, run = fid => { const c = H.ctxFor(fid); delete H.state.storyFlags['d2.told.' + key]; H.said.length = 0; M.load(c); return c; };
+    let c = run(fid2); for (let i = 0; i < 100; i++) M.tick(c, 16); ok(`${mech}: no rule line on floor 2`, H.said.length === 0, H.said);
+    c = run(fid1); for (let i = 0; i < 200; i++) M.tick(c, 16); ok(`${mech}: the rule is said once on floor 1`, H.said.length === 1 && re.test(H.said[0]), H.said);
+    c = H.ctxFor(fid1); H.said.length = 0; M.load(c); for (let i = 0; i < 100; i++) M.tick(c, 16); ok(`${mech}: and not again on the next visit`, H.said.length === 0, H.said); }
+};
 // ---- lava-channels ------------------------------------------------------------------------------
 T['lava-channels'] = () => {
   let mirrored = 0, hallsN = 0;
