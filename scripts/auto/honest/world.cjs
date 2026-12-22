@@ -8,8 +8,8 @@
 //   * the story itinerary (the compass chain + the quests a compass-following child picks up)
 // Output: world.json (written next to the run logs). Nothing here touches the game.
 const fs = require('fs'), path = require('path');
-const DIST = process.env.HONEST_DIST || '/home/user/work/dist';
-const BUNDLE = path.join(DIST, 'assets/index-BhoGQRaA.js');
+const distfile = require('./distfile.cjs');
+const BUNDLE = distfile('assets/index-BhoGQRaA.js');
 const WANDER = +(process.env.HONEST_WANDER || 1.3);      // route steps x this = steps a child really walks
 const CHEST_DETOUR = +(process.env.HONEST_CHEST_DETOUR || 20); // a chest is "on the route" if it costs <= this many extra steps
 
@@ -39,8 +39,8 @@ function tables() {
 
 // ---------------------------------------------------------------- floors
 function loadFloors() {
-  const a1 = JSON.parse(fs.readFileSync(path.join(DIST, 'act1-dungeon-floors.json'), 'utf8'));
-  const a2 = JSON.parse(fs.readFileSync(path.join(DIST, 'acts-dungeons/manifest.json'), 'utf8'));
+  const a1 = JSON.parse(fs.readFileSync(distfile('act1-dungeon-floors.json'), 'utf8'));
+  const a2 = JSON.parse(fs.readFileSync(distfile('acts-dungeons/manifest.json'), 'utf8'));
   return { floors: { ...a1.floors, ...a2.floors }, dungeons: a2.dungeons };
 }
 function gridBfs(rows, from, extraOpen) {       // distances from one cell over the non-# cells (assets' own cells count as open)
@@ -81,16 +81,16 @@ function floorRoute(key, f, floorNo, totalFloors) {
 
 // ---------------------------------------------------------------- overworld
 function loadOverworld() {
-  const man = JSON.parse(fs.readFileSync(path.join(DIST, 'acts-hifi/manifest.json'), 'utf8'));
+  const man = JSON.parse(fs.readFileSync(distfile('acts-hifi/manifest.json'), 'utf8'));
   const W = man.reach.width, H = man.reach.height, R = new Uint8Array(W * H);
   man.reach.rows.forEach((row, y) => { let x = 0; for (const seg of row.split(',')) { const [v, n] = seg.split(':').map(Number); for (let i = 0; i < n; i++) R[y * W + x++] = v; } });
   // Act 1: the baked walk field; a cell is open unless it is wholly blocked (mixed cells count when part of them is clear)
-  const buf = fs.readFileSync(path.join(DIST, 'act1-overworld-walk.bin')), dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  const buf = fs.readFileSync(distfile('act1-overworld-walk.bin')), dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   const N = dv.getUint16(6, true), mw = dv.getUint16(8, true), blkOff = 96 + mw * dv.getUint16(10, true) * 2;
   const idx = (x, y) => dv.getUint16(96 + (y * mw + x) * 2, true);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (R[y * W + x]) continue; const v = idx(x, y);
     if (v === 0xFFFF) R[y * W + x] = 1; else if (v < 0xFFFD) { let ok = 0; const o = blkOff + v * N * N; for (let i = 0; i < N * N; i++) if (buf[o + i] >= 48) ok++; if (ok >= N * N * 0.15) R[y * W + x] = 1; } }
-  const a1src = fs.readFileSync(path.join(DIST, 'act1-world-map.js'), 'utf8'), m = /var LANDMARKS = (\[.*?\]);/.exec(a1src);
+  const a1src = fs.readFileSync(distfile('act1-world-map.js'), 'utf8'), m = /var LANDMARKS = (\[.*?\]);/.exec(a1src);
   const doors = {};
   for (const l of JSON.parse(m[1])) doors[l.mapId] = { name: l.mapId, mapId: l.mapId, at: [l.at.x, l.at.y], exit: [l.exit.x, l.exit.y], act: 1 };
   for (const l of man.landmarks) doors[l.name] = { name: l.name, mapId: l.virtual || l.mapId, engineMap: l.mapId, at: l.at, exit: l.exit, act: l.act, toFloor: l.toFloor || null };

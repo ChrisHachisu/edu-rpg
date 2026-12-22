@@ -19,8 +19,8 @@ process.env.PROBE_OUT = process.env.PROBE_OUT || path.join(os.tmpdir(), 'qok-bag
 const L = require('../../acts/probe/lib.cjs');
 const ROOT = path.resolve(__dirname, '../../..');
 const NEW = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/auto/honest/newgame/g3.json'), 'utf8'));
-const DIST = process.env.BAG_DIST || '/home/user/work/dist';       // authored floor data only (the same in every build)
-const A2 = JSON.parse(fs.readFileSync(path.join(DIST, 'acts-dungeons/manifest.json'), 'utf8'));
+if (process.env.BAG_DIST) process.env.HONEST_DIST = process.env.BAG_DIST; const distfile = require('../honest/distfile.cjs');       // authored floor data only (the same in every build)
+const A2 = JSON.parse(fs.readFileSync(distfile('acts-dungeons/manifest.json'), 'utf8'));
 let pass = 0, fail = 0;
 const rec = (ok, name, note) => { console.log(`[${ok ? 'PASS' : 'FAIL'}] ${name}${note ? ': ' + note : ''}`); ok ? pass++ : fail++; };
 const seed = (o = {}) => ({ version: 4, timestamp: Date.now(), playtime: 0, quizStats: {},
@@ -99,7 +99,7 @@ let ITEMS = {};
     rec(r2.armor && r2.shard, 'A1 ... and the Sandstorm Cloak and the shard', JSON.stringify([r2.armor, r2.shard]));
 
     // ---------------------------------------------------------------- 3. a chest with a full bag
-    const A1 = JSON.parse(fs.readFileSync(path.join(DIST, 'act1-dungeon-floors.json'), 'utf8')).floors['whisperingWoodsCave-f1'];
+    const A1 = JSON.parse(fs.readFileSync(distfile('act1-dungeon-floors.json'), 'utf8')).floors['whisperingWoodsCave-f1'];
     const mouth = A1.assets.find(a => a.kind === 'mouth');
     await L.bootSave(page, seed({ position: { mapId: 'whisperingWoodsCave', x: mouth.x, y: mouth.y, floor: 1 }, inventory: fullBag(), flags: { 'quest.owlsLesson.started': true } }), { settle: 2000 });
     const r3 = await ev(async () => { const g = window.__PHASER_GAME__, w = g.scene.getScene('WorldMapScene'), p = window.__GAME_STATE__.player, s = p.state, Z = window.__QOK.Z;
