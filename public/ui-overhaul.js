@@ -1207,8 +1207,8 @@ window.__QOK_D4_UI__ = true;
       var dat = id ? find(id) : null;
       var statStr = '';
       if (dat && dat.stats) {
-        if (dat.stats.atk) statStr += ' +' + dat.stats.atk + Z('menu.atk');
-        if (dat.stats.def) statStr += ' +' + dat.stats.def + Z('menu.def');
+        if (dat.stats.atk) statStr += ' +' + dat.stats.atk + T3(' ', '', '') + Z('menu.atk');
+        if (dat.stats.def) statStr += ' +' + dat.stats.def + T3(' ', '', '') + Z('menu.def');
       }
       if (!d4eq) {
         h += '<div class="row" data-act="equipSlot" data-i="' + s + '" style="justify-content:space-between;padding:5px 6px;border-radius:8px;cursor:pointer;' + (sel ? 'background:var(--gold-glow);outline:2px solid var(--gold);' : '') + '">' +
@@ -1244,7 +1244,7 @@ window.__QOK_D4_UI__ = true;
         var oldVal = atkV !== undefined ? (curEq && curEq.stats && curEq.stats.atk || 0) : (defV !== undefined ? (curEq && curEq.stats && curEq.stats.def || 0) : 0);
         var d = newVal - oldVal;
         var dHtml = d > 0 ? '<div class="delta-up">▲ +' + d + '</div>' : (d < 0 ? '<div class="delta-dn">▼ ' + d + '</div>' : '');
-        var ss = (atkV !== undefined ? '+' + atkV + Z('menu.atk') : '') + (defV !== undefined ? ' +' + defV + Z('menu.def') : '');
+        var ss = (atkV !== undefined ? '+' + atkV + T3(' ', '', '') + Z('menu.atk') : '') + (defV !== undefined ? ' +' + defV + T3(' ', '', '') + Z('menu.def') : '');
         // NOT Z('equip.new'): that key is in no locale table and not in the frozen bundle, so the
         // shipped translate would answer "[equip.new]" and print it -- the same defect the villager
         // names had. A local literal has no key to miss.
@@ -1613,7 +1613,7 @@ window.__QOK_D4_UI__ = true;
         var blocked = isEq && owned > 0;
         var afford = st.gold >= it.buyPrice;
         var statStr = '';
-        if (it.stats) { for (var k in it.stats) statStr += '+' + it.stats[k] + statLabel(k) + ' '; }   // census m7: was k.toUpperCase(), English ATK/DEF in Japanese
+        if (it.stats) { for (var k in it.stats) statStr += '+' + it.stats[k] + T3(' ', '', '') + statLabel(k) + ' '; }   // census m7: was k.toUpperCase(), English ATK/DEF in Japanese
         var cnt = '';
         if (!isEq && owned > 0) cnt = '<div class="cnt">' + Z('shop.ownedEquip') + ' ×' + owned + '</div>';
         // UE-14 / UJ-12 (day 4): the price was dim gold on a 15% gold wash (#8a6a26 on charcoal, about
