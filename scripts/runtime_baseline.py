@@ -186,7 +186,7 @@ ACT1_OVERLAY_FILES = {
     # the control-orientation setting, into the frame. First override of this file since the
     # v1.17.1 baseline was frozen, which is why it had no entry before.
     "ui-overhaul.js": (
-        394525, "c6699099fe17aa8c8c71a87aae10dced5f4cb06cd1279f5baa0cb34802ca4632"),
+        395577, "17390e4a44915d416a257b9217ac7e1af55b7b6193d9a832ce90bd7019f5e986"),
     # 2026-08-06, owner pick: "Charcoal & Gold Leaf" (direction 4 of
     # design/ui-overhaul/chic-style-board.html). The same gold as before -- the pixel art, the
     # dungeon plates and the town screens were all approved against it -- spent differently:
