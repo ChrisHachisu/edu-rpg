@@ -143,6 +143,19 @@
   function slabLook(sc,T){                                  // the painted slab once loaded (same bottom edge over the stele)
     if(T.slab.__r2 && (T.slab.__g || !glyphsIn(T.ord))) return; var k=texSlab2(sc,T.ord); if(!k) return; var d=slabDims2(T.ord.length);
     T.slab.__r2=true; T.slab.__g=glyphsIn(T.ord); T.slab.setTexture(k); T.slab.setDisplaySize(d.w,d.h); T.slabW=d.w; }
+  // A long order (9 glyphs, 5F) reached under the quest button: its first glyph was half covered. The slab moves right of the
+  // button when their heights meet, and is drawn a little smaller when it would then run off the screen.
+  // On a short phone (375x667) the map box lies over the slab's first glyphs: the box is put away while she reads.
+  var slabOver=null;
+  function slabMap(el){ if(slabOver===el) return; if(slabOver) slabOver.style.opacity=''; slabOver=el; if(el) el.style.opacity='0'; }
+  function slabClear(sc,T,wv){ var cv=sc.sys.game.canvas, els=document.querySelectorAll('#qok-field-hud > *'), c=cv.getBoundingClientRect(), k=wv.width/c.width, s=T.slab, w=T.slabW, h=s.height*w/s.width, bx=0, i, big=null; if(!(k>0)) return;
+    for(i=0;i<els.length;i++){ var r=els[i].getBoundingClientRect(); if(r.width<4||r.height<4) continue;
+      if(s.y+h/2<=wv.y+(r.top-c.top)*k || s.y-h/2>=wv.y+(r.bottom-c.top)*k) continue;
+      if((r.right-c.left)>c.width*0.25){ if(T.slabX-Math.min(w,wv.width-8)/2<wv.x+(r.right-c.left)*k) big=els[i]; }      // the map; else a small button at the left edge
+      else bx=Math.max(bx,wv.x+(r.right-c.left)*k+4); }
+    slabMap(T.show>0.05?big:null);
+    var fit=bx?Math.min(w,wv.right-4-bx):w; if(Math.abs(s.displayWidth-fit)>0.5) s.setDisplaySize(fit,h*fit/w);
+    if(bx) s.x=Math.round(Math.max(bx+fit/2,Math.min(wv.right-4-fit/2,T.slabX))); }
   function slabDims(n){ var pitch=n<=5?40:n<=7?36:33; return {pitch:pitch, w:n*pitch+22, h:pitch+22, size:pitch-8}; }
   function texSlab(sc,ord){ var d=slabDims(ord.length);
     return K.tex(sc,'d2a_slab_'+ord.join('.'),d.w,d.h,function(g,w,h){
@@ -245,7 +258,7 @@
         for(j=0;j<ord.length;j++) T.panel.push(K.img(ctx,texGlyph(sc,ord[j]),a.x*TILE+TILE/2-w/2+28+j*40,a.y*TILE-52,45.1).setScale(0.36).setTint(0xffd35a).setAlpha(0)); }
         T.show=0; st.tablets.push(T); st.solid.push({x:a.x,y:a.y}); }
     },
-    unload:function(ctx){ ctx.state.alive=false; hintDrop(); },
+    unload:function(ctx){ ctx.state.alive=false; hintDrop(); slabMap(null); },
     _paint:function(ctx,V){
       var R=V.R, k;
       for(k in V.imgs){ var li=litIndex(R,k), lit=li>=0 && li<V.n;
@@ -276,7 +289,8 @@
         if(T.stele){ steleLook(sc,T.stele); slabLook(sc,T); }                         // painted pictures once their PNGs are in
         for(var j=0;j<T.panel.length;j++) T.panel[j].setAlpha(T.show);
         if(T.slab && T.show>0){ try{ var wv=sc.cameras.main.worldView, hw=T.slabW/2+4;    // a long row stays on screen
-          T.slab.x=Math.round(Math.max(wv.x+hw,Math.min(wv.right-hw,T.slabX))); }catch(e){} }
+          T.slab.x=Math.round(Math.max(wv.x+hw,Math.min(wv.right-hw,T.slabX))); slabClear(sc,T,wv); T.near=true; }catch(e){} }
+        else if(T.near){ T.near=false; slabMap(null); }
  }
       // sunk plates: lit ones, and the one under her soles
       if(LOOKS) for(i=0;i<st.rooms.length;i++){ var Vs=st.rooms[i], on=plateAt(Vs.B,so.x,so.y);

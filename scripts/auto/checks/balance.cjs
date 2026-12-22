@@ -8,8 +8,8 @@
 //     node scripts/auto/checks/balance.cjs [gk] [g1] [g2] [g3] [g4] [g5] [g6] [zones]
 //
 // With no group all of them run, one after another, each in its own process (one Chromium at a time,
-// each under ~8 minutes; the whole check takes about 25-35 minutes for the eight groups). HONEST_DIST (default
-// /home/user/work/dist) is a built copy of the game: the bundle and the floor data are read from it. Output: [PASS]/[FAIL]/[INFO]
+// each under ~8 minutes; the whole check takes about 25-35 minutes for the eight groups). The bundle
+// and the floor data are read from the repository (honest/distfile.cjs), or from HONEST_DIST, a built copy of the game. Output: [PASS]/[FAIL]/[INFO]
 // lines, one summary line, exit 1 on a FAIL.
 //
 // gk g1 g2 g3 g4 g5 g6   (gk = kindergarten)   A reduced boss sampler. At each boss door stand THREE heroes: the one an honest
@@ -177,9 +177,9 @@ function judge(rows, profile, kind) {
 
 async function zones() {
   const L = require('../../acts/probe/lib.cjs'), W = require('../honest/world.cjs');
-  const DIST = process.env.HONEST_DIST || '/home/user/work/dist';
+  const distfile = require('../honest/distfile.cjs');
   const T = W.tables(), fx = JSON.parse(fs.readFileSync(DOORS, 'utf8'));
-  const A2 = JSON.parse(fs.readFileSync(path.join(DIST, 'acts-dungeons/manifest.json'), 'utf8')).floors, A1 = JSON.parse(fs.readFileSync(path.join(DIST, 'act1-dungeon-floors.json'), 'utf8')).floors;
+  const A2 = JSON.parse(fs.readFileSync(distfile('acts-dungeons/manifest.json'), 'utf8')).floors, A1 = JSON.parse(fs.readFileSync(distfile('act1-dungeon-floors.json'), 'utf8')).floors;
   const ids = z => T.zones[z].monsters.map(m => m.monsterId);
   const hero = fx.doors.g3.demonKing.record;
   const seed = (position, state) => ({ version: 4, timestamp: Date.now(), player: { ...(state || hero.state), position }, playtime: 0, quizStats: {} });

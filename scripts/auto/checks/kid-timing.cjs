@@ -13,19 +13,35 @@
 //   * the warning as drawn, timed in game time (the module's own clock, which stops while a box is
 //     up): from the first frame the cue shows to the strike / gust, it lasts the whole warning
 //     (within one frame plus 60 ms).
-//   NODE_PATH=/opt/node-tools/node_modules PROBE_URL=http://127.0.0.1:5521/ node scripts/auto/checks/kid-timing.cjs
+// Since 10 Dec 2026 the Spire strikes its whole floor but a few safe patches (storm-terrace.js, mode "patch"): its warning must give a
+// child time to react and walk two cells to a patch, at every grade; the plan's strike groups (options a/b below) play only with
+// localStorage 'qok-storm-patches' = '0' and are still checked there.
+//   NODE_PATH=/opt/node-tools/node_modules PROBE_URL=http://127.0.0.1:5521/ node scripts/auto/checks/kid-timing.cjs [group ...]
+//   groups: spire nest magma helper shadow options   (default: all, each in its own process, at most GROUP_MS each)
 const fs = require('fs'), path = require('path');
 const F = require('./field-lib.cjs');
+const GROUPS = ['spire', 'nest', 'magma', 'helper', 'shadow', 'options'], GROUP_MS = +(process.env.KID_GROUP_MS || 600000);
+const asked = process.argv.slice(2).filter(a => !a.startsWith('-')), wrong = asked.filter(a => !GROUPS.includes(a));
+if (wrong.length) { console.log(`[FAIL] no such group: ${wrong.join(', ')} (${GROUPS.join(' ')})`); process.exit(1); }
+if (asked.length !== 1) {
+  let n = 0, bad = 0;
+  for (const g of asked.length ? asked : GROUPS) { const t0 = Date.now(), q = require('child_process').spawnSync(process.execPath, [__filename, g], { encoding: 'utf8', timeout: GROUP_MS, killSignal: 'SIGTERM', maxBuffer: 64 << 20 });
+    const out = (q.stdout || '').replace(/^kid-timing: .*\n/m, ''); process.stdout.write(out); const f = (out.match(/^\[FAIL\]/gm) || []).length; n += f + (out.match(/^\[PASS\]/gm) || []).length; bad += f;
+    if (q.status !== 0 && !f) { console.log(`[FAIL] ${g}: group did not finish (${q.error ? q.error.code || q.error.message : 'exit ' + q.status})`); n++; bad++; }
+    console.log(`[INFO] ${g}: ${Math.round((Date.now() - t0) / 1000)} s`); }
+  console.log(`kid-timing: ${n} checks, ${bad} FAIL -- against ${F.URL_}`); process.exit(bad ? 1 : 0);
+}
+const on = g => asked[0] === g;
 const PLANS = path.join(F.ROOT, 'scripts/auto/feel/data/plans');
 const plan = (id, n) => JSON.parse(fs.readFileSync(path.join(PLANS, `${id}-f${n}.json`), 'utf8'));
 const L = F.L;
 
-async function seed(page, id, n, grade, kidOff) {
+async function seed(page, id, n, grade, kidOff, extra = {}) {
   const fl = F.floorOf(id, n), xy = F.midCell(fl, F.landing(fl));
   const s = L.save({ mapId: id, floor: n, x: xy[0], y: xy[1], flags: { ...L.allFlags(), ...F.ALLB }, inventory: F.INV, completedQuests: F.QUESTS });
   s.player.name = 'Mika'; s.player.quizDifficulty = grade;
   await page.goto(F.URL_, { waitUntil: 'domcontentloaded' });
-  await page.evaluate(([s, off]) => { localStorage.clear(); localStorage.setItem('edu-rpg-save', JSON.stringify(s)); if (off) localStorage.setItem('qok-kid-timing', off === true ? '0' : off); }, [s, kidOff]);   // true = '0' (the plan); a string = that switch value (day 4)
+  await page.evaluate(([s, off, extra]) => { localStorage.clear(); for (const k in extra) localStorage.setItem(k, extra[k]); localStorage.setItem('edu-rpg-save', JSON.stringify(s)); if (off) localStorage.setItem('qok-kid-timing', off === true ? '0' : off); }, [s, kidOff, extra]);   // true = '0' (the plan); a string = that switch value (day 4)
   await page.reload({ waitUntil: 'load' });
   await L.toTitle(page);
   await page.evaluate(() => { const t = window.__PHASER_GAME__.scene.getScene('TitleScene'); const i = t.menuItems.findIndex(m => m.getData && m.getData('action') === 'continue'); t.selectedIndex = i; t.confirmTitle(); });
@@ -51,15 +67,17 @@ function reloadAs(page, grade, sw) {
 function measure(page, kind) {
   return page.evaluate(kind => new Promise(res => {
     const c = window.__QOK_DNG2__.ctx(), S = c.state, sc = c.scene, out = { grade: window.__GAME_STATE__.player.state.quizDifficulty };
-    if (kind === 'storm') { const M = S.M; out.stateMs = Math.round(M.glow * S.ms); out.kid = !!M.kid; out.periodMs = Math.round(M.period * S.ms); out.ms = S.ms; out.calmMs = Math.round((M.gap - M.glow - M.strike) * S.ms); }
+    const patch = S.mode === 'patch';
+    if (patch) { const Tm = S.Tm; S.grace = 1e7; Object.assign(out, { tier: Tm.tier, stateMs: Math.round(Tm.glow * S.ms), calmMs: Math.round(Tm.calm * S.ms), strikeMs: Math.round(Tm.strike * S.ms), reach: Tm.reach, react: Tm.react, periodMs: Math.round(Tm.period * S.ms), ms: S.ms }); }   // (not struck while it is measured: a strike's box stops the clock)
+    else if (kind === 'storm') { const M = S.M; out.stateMs = Math.round(M.glow * S.ms); out.kid = !!M.kid; out.periodMs = Math.round(M.period * S.ms); out.ms = S.ms; out.calmMs = Math.round((M.gap - M.glow - M.strike) * S.ms); }
     else { const Ls = S.lanes; out.stateMs = Math.round(Math.min(...Ls.map(L => L.warn)) * 185); out.kid = !!S.kid; out.periodMs = Math.round(Ls[0].period * 185); out.gustShare = Math.max(...Ls.map(L => L.active / L.period)); }
     let prevClock = null, seenCalm = {}, start = {}, frames = 0, maxStep = 0; const t0 = Date.now();
     const clock = () => kind === 'storm' ? S.tick * S.ms : S.t;
-    const per = () => kind === 'storm' ? S.M.period * S.ms : Infinity;
+    const per = () => patch ? S.Tm.period * S.ms : kind === 'storm' ? S.M.period * S.ms : Infinity;
     function step() {
       frames++;
       const now = clock(); let d = prevClock === null ? 0 : now - prevClock; if (d < 0) d += per(); prevClock = now; if (d > maxStep) maxStep = d;
-      const units = kind === 'storm' ? S.M.cells.map((_, g) => ({ id: g, cue: S.spr.glow[g].alpha > 0.06, hit: S.spr.hit[g].alpha > 0 }))
+      const units = patch ? (S.spr && S.spr.glow ? [{ id: 0, cue: S.spr.glow.alpha > 0.06 && S.spr.hit.alpha === 0, hit: S.spr.hit.alpha > 0 }] : []) : kind === 'storm' ? S.M.cells.map((_, g) => ({ id: g, cue: S.spr.glow[g].alpha > 0.06, hit: S.spr.hit[g].alpha > 0 }))
         : S.lanes.map(L => ({ id: L.id, cue: L.state === 'warn' && (!L.win || L.win.glow.fillAlpha > 0.05), hit: L.state === 'gust' }));
       for (const u of units) {
         if (start[u.id] !== undefined) start[u.id] += d;
@@ -71,17 +89,30 @@ function measure(page, kind) {
       if (Date.now() - t0 > 25000) { out.timeout = true; return finish(); }
     }
     function finish() { sc.events.off('postupdate', step); res(out); }
-    sc.events.on('postupdate', step);
+    sc.events.on('postupdate', step); setTimeout(() => { if (out.drawnMs === undefined) { out.timeout = true; finish(); } }, 30000);   // (an error inside step must not leave the check waiting for ever)
   }), kind);
 }
 
 (async () => {
   const { browser, page } = await L.launch({ dpr: 1 });
   const floors = [
-    { id: 'stormreachSpire', n: 1, kind: 'storm', name: 'Stormreach Spire 1F', planMs: p => { const m = p.mechanic.params; return m.glowTicks * Math.max(120, Math.min(260, m.periodSec * 1000 / m.periodTicks)); } },
     { id: 'stormNest', n: 5, kind: 'gust', name: 'Storm Nest 5F', planMs: p => Math.min(...p.zones.filter(z => z.kind === 'gustLane').map(z => z.warn)) * 185 },
   ];
-  try {
+  // Stormreach Spire, every floor: the patch storm. The child's need is written here, not read from the module: her reaction (0.7 / 0.5 /
+  // 0.35 s), then two cells and 10 px at 0.85 x her 260 px/s walk (she steers, she does not run a ruler line).
+  const NEED = { 1: 700 + 106 / 221 * 1000, 3: 500 + 106 / 221 * 1000, 6: 350 + 106 / 221 * 1000 }, FLOOR_MS = { 1: 1400, 3: 950, 6: 0 };
+  if (on('spire')) try {
+    for (let n = 1; n <= 6; n++) { const name = `Stormreach Spire ${n}F`, s = await seed(page, 'stormreachSpire', n, '1', false);
+      if (!F.ok(s.pos.map === 'stormreachSpire' && s.pos.floor === n && s.ready, `${name} reached`, `at ${s.pos.map} ${s.pos.floor}F`)) continue;
+      for (const [grade, sw] of n === 1 ? [['1', null], ['3', null], ['6', null], ['1', '0']] : [['1', null], ['6', null]]) { const label = `grade ${grade}${sw === '0' ? ", qok-kid-timing='0'" : ''}`;
+        if (grade !== '1' || sw !== null) { const re = await reloadAs(page, grade, sw); if (re !== true) { F.ok(false, `${name} ${label}: module loaded again`, String(re)); continue; } await page.waitForTimeout(300); }
+        const r = await measure(page, 'storm'), need = sw === '0' ? NEED[6] : Math.max(FLOOR_MS[grade], NEED[grade]), tol = (r.maxStepMs || 17) + 60;
+        F.info(`${name} ${label}`, JSON.stringify(r));
+        F.ok(r.stateMs >= need, `${name} ${label}: the warning leaves ${sw === '0' ? 'the plan\'s (a quick player\'s)' : 'her'} time to react and walk two cells to a safe patch`, `${r.stateMs} ms (needed ${Math.round(need)} ms)`);
+        F.ok(!r.timeout && Math.abs(r.drawnMs - r.stateMs) <= tol, `${name} ${label}: the cue is drawn for the whole warning`, `drawn ${r.drawnMs} ms vs ${r.stateMs} ms (tolerance ${tol} ms)`);
+        F.ok(r.calmMs > 0 && r.reach >= 2, `${name} ${label}: a moment of calm before every warning, and patches are chosen within a walk of two cells or more`, `calm ${r.calmMs} ms, reach ${r.reach} cells`); } }
+  } catch (e) { F.ok(false, 'kid-timing Spire checks ran', String(e).slice(0, 200)); }
+  if (on('nest')) try {
     for (const fl of floors) {
       const planMs = Math.round(fl.planMs(plan(fl.id, fl.n)));
       const planCalm = fl.kind === 'storm' ? (() => { const m = plan(fl.id, fl.n).mechanic.params; return Math.round((Math.round(m.periodTicks / (m.groups || m.strikeGroups || 1)) - m.glowTicks - (m.strikeTicks || 2)) * Math.max(120, Math.min(260, m.periodSec * 1000 / m.periodTicks))); })() : null;
@@ -106,7 +137,7 @@ function measure(page, kind) {
     }
   } catch (e) { F.ok(false, 'kid-timing check ran', String(e).slice(0, 200)); }
   // Magma Tunnels (crust bridges: the cracks' glow before the crust melts)
-  try {
+  if (on('magma')) try {
     for (const fl of [{ id: 'magmaTunnels', n: 5, name: 'Magma Tunnels 5F', kind: 'magma' }, ]  /* Shadow Cave 3F flicker tried and dropped: no gain, see day-3 report */) {
       const p = plan(fl.id, fl.n);
       for (const [grade, off, label] of [['1', false, 'grade 1'], ['3', false, 'grade 3'], ['6', false, 'grade 6'], ['1', true, "grade 1, qok-kid-timing='0'"]]) {
@@ -126,7 +157,8 @@ function measure(page, kind) {
   } catch (e) { F.ok(false, 'kid-timing magma/shadow checks ran', String(e).slice(0, 200)); }
   // ---- Day 4 (track KT, 2026-11-27) -------------------------------------------------------------------------------
   // (1) Every module that carries the helper carries the same one (whichever loads first defines it), read from the build.
-  try {
+  if (on('helper')) try {
+    await page.goto(F.URL_, { waitUntil: 'domcontentloaded' });
     const srcs = await page.evaluate(async () => { const m = await (await fetch('acts-dungeons/manifest.json')).json(), out = {};
       for (const u of m.modules || []) { const t = await (await fetch(u)).text(), i = t.indexOf('window.__QOK_KIDTIME__ = {'); if (i < 0) continue; const j = t.indexOf('\n  });', i); out[u.split('/').pop()] = t.slice(i, j).replace(/\r/g, ''); }
       return out; });
@@ -136,7 +168,7 @@ function measure(page, kind) {
   // (2) Shadow Cave, every floor: the crystals' flicker (the cue that the light is about to change) lasts the age group's
   // warning and the shine lasts as much longer; the steady light, the dim stretch and the shadows' pace are the plan's.
   // One save a floor (grade 1); the other grades and the switch are read after the module's own unload and load.
-  try {
+  if (on('shadow')) try {
     const TK = 185, shadowState = () => page.evaluate(() => { const S = window.__QOK_DNG2__.ctx().state; return { fm: S.fm || 1000, shine: S.P.shineTicks, dim: S.P.dimTicks, step: S.P.shadowStepDimTicks, kid: !!S.kid }; });
     for (let n = 1; n <= 5; n++) {
       const name = `Shadow Cave ${n}F`, p = plan('shadowCave', n).mechanic.params, s = await seed(page, 'shadowCave', n, '1', false);
@@ -170,13 +202,14 @@ function measure(page, kind) {
   // period doubles) plays on 3F, 4F and 6F at every grade; 1F, 2F and 5F play neither option; option 'b' stays off. Before the
   // ruling neither option played unless asked for ('1' now gives that state back). Every terrace cell is still struck in its
   // turn, glow and strike as without it. The switch values keep working for testing: 'a', 'b', 'ab', '1', '0' (the plan).
-  try {
+  // (22 Dec: the groups themselves play only with 'qok-storm-patches' = '0' since the patch storm of 10 Dec.)
+  if (on('options')) try {
     const id = 'stormreachSpire';
     const read = () => page.evaluate(() => { const c = window.__QOK_DNG2__.ctx(), S = c.state, M = S.M, rows = c.mechanic.strikeGroups, G0 = (c.mechanic.params || {}).groups || 1;
       let planCells = 0, total = 0, halves = 0; for (const r of rows) for (let x = 0; x < r.length; x++) { const ch = r.charCodeAt(x) - 48; if (ch >= 0 && ch < G0) planCells++; }
       for (let g = 0; g < M.G; g++) for (const q of M.cells[g]) { total++; if (rows[q[1]].charCodeAt(q[0]) - 48 === g % G0) halves++; }
       return { opt: M.opt || '', G: M.G, glow: M.glow, strike: M.strike, gap: M.gap, period: M.period, pictures: S.spr ? S.spr.glow.length : 0, planCells, total, halves }; });
-    const at = async (n, sw, label) => { const s = await seed(page, id, n, '1', sw); return F.ok(s.pos.map === id && s.pos.floor === n && s.ready, `Stormreach Spire ${n}F reached (${label})`, `at ${s.pos.map} ${s.pos.floor}F`); };
+    const at = async (n, sw, label) => { const s = await seed(page, id, n, '1', sw, { 'qok-storm-patches': '0' }); return F.ok(s.pos.map === id && s.pos.floor === n && s.ready, `Stormreach Spire ${n}F reached (${label})`, `at ${s.pos.map} ${s.pos.floor}F`); };
     const as = async (grade, sw) => { const r = await reloadAs(page, grade, sw); if (r !== true) throw new Error('reload ' + r); await page.waitForTimeout(300); return read(); };
     const halved = (a, d) => a.G === 2 * d.G && a.period === 2 * d.period && a.glow === d.glow && a.strike === d.strike && a.gap === d.gap;
     const whole = a => a.total === a.planCells && a.halves === a.total && a.pictures === a.G;

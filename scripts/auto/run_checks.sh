@@ -3,7 +3,7 @@
 #   bash scripts/auto/run_checks.sh <url> <logdir> [job ...]
 # With no jobs it runs everything in ALL below. A job is "<kind> <name> [args]":
 #   check <name>        scripts/auto/checks/<name>.cjs
-#   probe <name> [args] scripts/acts/probe/<name>.cjs
+#   probe <name> [args] scripts/acts/probe/<name>.cjs  ("probe mech/<name>" too: logged as probe-mech-<name>)
 #   da <id>             scripts/acts/probe/dungeon_authored.cjs <id>
 #   jump                scripts/auto/jump/check_all.sh (8 groups)
 #   viewport            check viewport, all 14 groups (TMO 9000; about 100 minutes, so not in ALL)
@@ -47,7 +47,7 @@ for job in "$@"; do
     jump) cmd="sh scripts/auto/jump/check_all.sh 8 $LOG/jump"; name="jump";;
     *) echo "unknown job: $job" >&2; echo "unknown-job($job) rc=2" >> "$LOG/summary.txt"; RC=1; continue;;
   esac
-  name=$info$name; out=$LOG/out/$name; mkdir -p "$out"; t0=$(date +%s); tmo=${TMO:-3000}
+  name=$info${name//\//-}; out=$LOG/out/$name; mkdir -p "$out"; t0=$(date +%s); tmo=${TMO:-3000}
   for e in "${envs[@]}"; do [ "${e%%=*}" = TMO ] && tmo=${e#*=}; done
   env "${envs[@]}" PROBE_OUT=$out PT_DIR=$out PT_SHOTS=$out/shots/ BALANCE_OUT=$out timeout $tmo $cmd "$@" > "$LOG/$name.log" 2>&1; rc=$?
   # The older probes exit 0 whatever they found: their last line is "NAME n/m ..." or "{verdict} PASS|FAIL". Read it.

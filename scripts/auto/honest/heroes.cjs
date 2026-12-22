@@ -3,14 +3,13 @@
 // (the median-level playthrough at that door) it makes one two levels BELOW and one two levels ABOVE, with the bundle's own level table:
 // each level adds a fixed row of max HP / attack / defence / speed (the `al` table next to Player.addExp) and the XP line moves with it
 // (`Wr`). Gear, bag and gold stay those of the typical hero; current HP keeps its distance to the new maximum. Both tables are READ from
-// the built bundle (HONEST_DIST), never copied here, so a changed bundle changes the heroes.
+// the shipped bundle (distfile.cjs: the repository's, or HONEST_DIST), never copied here, so a changed bundle changes the heroes.
 //   const H = require('./heroes.cjs'); H.shift(record, -2)   ->   a new { state, quizStats }
-const fs = require('fs'), path = require('path');
+const fs = require('fs');
 let T = null;
 function tables() {
   if (T) return T;
-  const dist = process.env.HONEST_DIST || '/home/user/work/d4/b2/dist', f = fs.readdirSync(path.join(dist, 'assets')).find(n => /^index-.*\.js$/.test(n));
-  const src = fs.readFileSync(path.join(dist, 'assets', f), 'utf8');
+  const f = 'index-BhoGQRaA.js', src = fs.readFileSync(require('./distfile.cjs')('assets/' + f), 'utf8');
   const wr = /\bWr = \[([\d\s,e]+)\]/.exec(src), al = /\bal = \[([\s\S]*?)\n\s*\],?\n/.exec(src);
   if (!wr || !al) throw new Error('level tables not found in ' + f);
   const Wr = wr[1].split(',').map(Number), rows = [...al[1].matchAll(/\[\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\]/g)].map(m => m.slice(1, 5).map(Number));
