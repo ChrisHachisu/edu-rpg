@@ -6,7 +6,7 @@ const { L, manifest } = require('./_a-lib.cjs'), M = manifest(), id = 'stormreac
 (async () => { let fail = 0; const o = await L.launch(), page = o.page;
   for (const f of (process.argv[2] || '1,3,5,6').split(',').map(Number)) { const c = M.floors[`${id}-f${f}`].assets.find(a => a.kind === 'save');
     for (const [tag, dx, dy] of [['beside the crystal', 0, 1], ...(f === 1 ? [['control, open terrace', 4, 3]] : [])]) {
-      await L.bootSave(page, L.save({ mapId: id, x: c.x + dx, y: c.y + dy, floor: f, flags: L.allFlags(), inventory: [] }));
+      await L.bootSave(page, L.save({ mapId: id, x: c.x + dx, y: c.y + dy, floor: f, flags: { ...L.allFlags(), 'boss.stormSentinel.defeated': false }, inventory: [] }));   // the storm of 6F ends with the Sentinel (22 Dec)
       await L.noEncounters(page); await page.evaluate(() => { const p = window.__GAME_STATE__.player; window.__hp0 = p.state.hp; });
       let n = 0, moved = false; const t0 = Date.now(); let at = null;
       while (Date.now() - t0 < (+process.env.STAND_S || 45) * 1000) { await page.waitForTimeout(1000);

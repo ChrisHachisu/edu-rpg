@@ -38,7 +38,7 @@ const L = F.L;
 
 async function seed(page, id, n, grade, kidOff, extra = {}) {
   const fl = F.floorOf(id, n), xy = F.midCell(fl, F.landing(fl));
-  const s = L.save({ mapId: id, floor: n, x: xy[0], y: xy[1], flags: { ...L.allFlags(), ...F.ALLB }, inventory: F.INV, completedQuests: F.QUESTS });
+  const s = L.save({ mapId: id, floor: n, x: xy[0], y: xy[1], flags: { ...L.allFlags(), ...F.ALLB, ...(id === 'stormreachSpire' ? { 'boss.stormSentinel.defeated': false } : {}) }, inventory: F.INV, completedQuests: F.QUESTS });
   s.player.name = 'Mika'; s.player.quizDifficulty = grade;
   await page.goto(F.URL_, { waitUntil: 'domcontentloaded' });
   await page.evaluate(([s, off, extra]) => { localStorage.clear(); for (const k in extra) localStorage.setItem(k, extra[k]); localStorage.setItem('edu-rpg-save', JSON.stringify(s)); if (off) localStorage.setItem('qok-kid-timing', off === true ? '0' : off); }, [s, kidOff, extra]);   // true = '0' (the plan); a string = that switch value (day 4)
