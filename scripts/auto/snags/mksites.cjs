@@ -48,7 +48,10 @@ if (A1_CEN) {
     const cen = JSON.parse(fs.readFileSync(path.join(A1_CEN, key + '.json'), 'utf8')), m = S.build(key), fl = S.MAN.floors[key] || S.A1[key];
     const span = (x, y, d) => { const [ux, uy] = DV[d], lx = -uy, ly = ux; let a = 0, b = 0;
       while (a < 200 && S.free(m, x + (a + 1) * lx, y + (a + 1) * ly)) a++; while (b < 200 && S.free(m, x - (b + 1) * lx, y - (b + 1) * ly)) b++; return a + b; };
-    const objs = (fl.assets || []).map(a => [a.x * 48 + 24, a.y * 48 + 24]), farObj = (x, y) => objs.every(o => Math.hypot(o[0] - x, o[1] - y) > 110);
+    // A1FIX: the plan's mechanic objects (crystals, the order plaque, torches) and tide-zone cells count too: the glide
+    // stands down beside them by design (a lip there is not a snag the check should ask it to clear)
+    const objs = (fl.assets || []).concat(fl.mech || []).map(a => [a.x * 48 + 24, a.y * 48 + 24])
+      .concat(...(fl.zones || []).filter(z => z.kind === 'tideZone').map(z => z.cells.map(c => [c[0] * 48 + 24, c[1] * 48 + 24]))), farObj = (x, y) => objs.every(o => Math.hypot(o[0] - x, o[1] - y) > 110);
     const picks = [], far = e => picks.every(p => Math.hypot(p.stop[0] - e.stop[0], p.stop[1] - e.stop[1]) > 60);
     const ev = cen.eventList.filter(e => e.nDead === e.tried && !e.prop && e.k48 !== null && farObj(e.stop[0], e.stop[1]));
     const door = e => { const [ux, uy] = DV[e.d], cx = ux ? e.at : e.line, cy = ux ? e.line : e.at; return span(cx - 16 * ux + 0.5, cy - 16 * uy + 0.5, e.d) <= 130; };

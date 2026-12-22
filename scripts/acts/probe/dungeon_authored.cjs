@@ -29,7 +29,13 @@ const rows = [], shots = [];
 const rec = (dungeon, check, ok, note) => { const r = { dungeon, check, status: ok === true ? 'PASS' : ok === false ? 'FAIL' : String(ok), note: note === undefined ? '' : (typeof note === 'string' ? note : JSON.stringify(note)).slice(0, 700) };
   rows.push(r); console.log(`[${r.status}] ${dungeon}: ${check}${r.note ? ' -- ' + r.note : ''}`); flush(); return ok === true; };
 const flush = () => fs.writeFileSync(path.join(L.OUT, 'dungeon_authored.json'), JSON.stringify({ rows, shots }, null, 1));
-const nav = key => JSON.parse(fs.readFileSync(path.join(NAVDIR, key + '.json'), 'utf8'));
+const nav = key => { const N = JSON.parse(fs.readFileSync(path.join(NAVDIR, key + '.json'), 'utf8')), fl = man.floors[key];
+  // A1FIX (22 Dec): Crystal Cave's crystals are solid cells (a1-crystal-order: mapData tiles the mover refuses) but plan
+  // mechanic objects, so the export's grid has them as floor: take each crystal's cell, plus her sole radius, out of it.
+  for (const q of (fl && fl.mech) || []) if (q.kind === 'crystal') {
+    const c = N.cell, x0 = Math.floor((q.x * CELL - 12) / c), x1 = Math.floor(((q.x + 1) * CELL + 12) / c), y0 = Math.floor((q.y * CELL - 12) / c), y1 = Math.floor(((q.y + 1) * CELL + 12) / c);
+    for (let y = Math.max(0, y0); y <= y1 && y < N.rows.length; y++) N.rows[y] = N.rows[y].split('').map((v, x) => (x >= x0 && x <= x1 ? '0' : v)).join(''); }
+  return N; };
 
 // ---- in-page helpers -------------------------------------------------------------------------
 const PILOT = () => {
@@ -400,7 +406,9 @@ async function runDungeon(spec) {
           for (let ff = f; ff >= 1 && p.map === id; ff--) { const k2 = `${id}-f${ff}`, FF = man.floors[k2], NN = nav(k2); await page.evaluate(PILOT); await R.settle();
             const tgt = FF.assets.find(a => a.kind === (ff > 1 ? 'stairsUp' : 'mouth') && !a.extra); await R.ev(() => window.__D2P.dismiss());
             await R.go(NN, R.centreIn(NN, tgt.x, tgt.y), { maxMs: 180000, hold: 900 }); await page.waitForTimeout(1800); p = await L.pos(page); } }
-        rec(id, 'leaving after the boss returns her to the remapped overworld exit', p.map === 'overworld' && p.x === LM.exit[0] && p.y === LM.exit[1], { how, p });
+        // Crystal Cave (Act 1's last dungeon): the beaten serpent's way out is onward, to the Act 2 side (its toFloor 5 mouth)
+        const OUT = id === 'crystalCave' ? (acts.landmarks.find(l => l.mapId === id && l.toFloor === 5) || LM) : LM;
+        rec(id, 'leaving after the boss returns her to the remapped overworld exit' + (OUT !== LM ? ' (the Act 2 side)' : ''), p.map === 'overworld' && p.x === OUT.exit[0] && p.y === OUT.exit[1], { how, p, want: OUT.exit });
         await page.waitForTimeout(1500); await R.shot('exit-overworld');
       }
     }
