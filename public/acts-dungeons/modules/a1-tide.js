@@ -112,7 +112,7 @@
   //      over the sand and its shore is bent by a slow noise; the walking test above still reads the baked field, and the
   //      two stay within a few px of each other. Then a soft foam line and a band of damp sand.
   //      Moving water is never white: the brightest line is LINE below. -------------------------------------------------
-  var DEEP=[13,44,64], SHOAL=[38,92,112], LINE=[70,128,160], FOAMC=[134,176,182], PAD=48, BLUR=12;   // PAD: world px; BLUR: canvas px (2 world px)
+  var DEEP=[13,44,64], SHOAL=[38,92,112], LINE=[70,128,160], FOAMC=[168,204,204], PAD=48, BLUR=16;   // PAD: world px; BLUR: canvas px (2 world px)
   var SIN=new Float32Array(2048); for(var si=0;si<2048;si++) SIN[si]=Math.sin(si/2048*Math.PI*2);
   function sn(a){ return SIN[(a*325.949|0)&2047]; }             // a>=0
   var SEA={};                                               // floor -> {img, w, h, px} once loaded
@@ -146,9 +146,9 @@
       A=boxBlur(boxBlur(A,cw,ch,BLUR>>1),cw,ch,BLUR>>1); var N0=boxBlur(boxBlur(B,cw,ch,BLUR>>1),cw,ch,BLUR>>1), soft=boxBlur(B,cw,ch,1);
       var F0=new Float32Array(n), Fu=new Float32Array(n), C=new Float32Array(n), G=new Float32Array(n);
       for(q=0;q<n;q++) F0[q]=N0[q]>0.004?A[q]/N0[q]:cap;
-      // the shore's slow bends: the field is read a few px to the side, by three waves of unlike length (no grid shows)
+      // the shore's slow bends: the field is read a few px to the side, by two long waves (no grid shows, no ragged tufts)
       for(y=0;y<ch;y++) for(x=0;x<cw;x++){ q=y*cw+x; var wx=X0+x*2, wy=Y0+y*2;
-        var bx=x+3.2*Math.sin(wy*0.052+wx*0.013)+2.2*Math.sin(wy*0.117-wx*0.031+1.7)+1.1*Math.sin(wy*0.26+wx*0.09), by=y+3.2*Math.sin(wx*0.047-wy*0.011+0.6)+2.2*Math.sin(wx*0.109+wy*0.027+2.9)+1.1*Math.sin(wx*0.24-wy*0.08);
+        var bx=x+3.2*Math.sin(wy*0.052+wx*0.013)+1.3*Math.sin(wy*0.117-wx*0.031+1.7), by=y+3.2*Math.sin(wx*0.047-wy*0.011+0.6)+1.3*Math.sin(wx*0.109+wy*0.027+2.9);
         bx=Math.max(0,Math.min(cw-1.01,bx)); by=Math.max(0,Math.min(ch-1.01,by)); var jx=bx|0, jy=by|0, ux=bx-jx, uy=by-jy, j=jy*cw+jx;
         Fu[q]=N0[j]>0.004&&N0[j+cw+1]>0.004&&N0[j+1]>0.004&&N0[j+cw]>0.004 ? (F0[j]*(1-ux)+F0[j+1]*ux)*(1-uy)+(F0[j+cw]*(1-ux)+F0[j+cw+1]*ux)*uy : F0[q];
         C[q]=Math.max(0,Math.min(1,(soft[q]-0.35)/0.5)); }                                                 // cover: fades out on the rock's lip
@@ -177,7 +177,8 @@
         var dp=d<34?d/34:1; dp=dp*(2-dp);                     // shoal to deep over 34 px
         r=SHOAL[0]+(DEEP[0]-SHOAL[0])*dp; g=SHOAL[1]+(DEEP[1]-SHOAL[1])*dp; b=SHOAL[2]+(DEEP[2]-SHOAL[2])*dp; a=0.6+0.26*dp;
         k*=0.42*dp; r+=(LINE[0]-r)*k; g+=(LINE[1]-g)*k; b+=(LINE[2]-b)*k;
-        if(d<5){ k=(1-d/5)*fa*(0.55+0.3*sn(wx*0.13-wy*0.11+7)); r+=(FOAMC[0]-r)*k; g+=(FOAMC[1]-g)*k; b+=(FOAMC[2]-b)*k; }
+        if(d<9){ k=(d<2?0.55+0.225*d:1-(d-2)/7)*fa*(0.78+0.2*sn(wx*0.11-wy*0.09+7)); a+=(0.85-a)*k;   // the foam line along the edge
+          r+=(FOAMC[0]-r)*k; g+=(FOAMC[1]-g)*k; b+=(FOAMC[2]-b)*k; }
         md[o]=r; md[o+1]=g; md[o+2]=b; md[o+3]=a*c*255;
       } }
     ctx.putImageData(v.md,0,0); try{ v.tex.refresh(); }catch(e){}
