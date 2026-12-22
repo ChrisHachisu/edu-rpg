@@ -192,7 +192,7 @@ def f5():
 
 
 def f6():
-    F = Floor(6, 60, 32, "War General Malachar", "One last circling block, a crystal, then War General Malachar. A two-guard vault is off the first room.")
+    F = Floor(6, 60, 32, "War General Gorath", "One last circling block, a crystal, then War General Gorath. A two-guard vault is off the first room.")
     F.rect(3, 4, 7, 7); F.asset("stairsPrev", 6, 5)
     F.hcor(10, 19, 7)
     F.hcor(20, 39, 5); F.hcor(20, 39, 14); F.vcor(20, 5, 15); F.vcor(38, 5, 15)   # loop round a block

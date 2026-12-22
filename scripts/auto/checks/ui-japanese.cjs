@@ -87,6 +87,11 @@ async function field(page) {
   }
   // ending band (direct: VictoryScene started from the console)
   await page.evaluate(() => { window.__GAME_STATE__.player.state.kanjiMode = true; const g = window.__PHASER_GAME__; g.scene.start('VictoryScene'); g.scene.stop('WorldMapScene'); });
+  // the scene opens on the closing story (owner 2026-12-22): its box keeps phrases whole too, then Skip leads to the result card
+  await page.waitForSelector('#qok-ui .end-text', { timeout: 8000 }).catch(() => {}); await page.waitForTimeout(600);
+  const er = await breaks(page, '#qok-ui .end-text'); await shot(page, 'm7-closing-story-ja-kanji');
+  rec('m7 closing story in kanji mode: shown, and breaks only at spaces/punctuation', er.length > 0 && badBreaks(er).length === 0, { bad: badBreaks(er), lines: er[0] && er[0].breaks.length + 1 });
+  await U.tap(page, '[data-act="endSkip"]', 4000);
   await page.waitForTimeout(2500);
   const v = await page.evaluate(() => { const k = document.querySelector('#qok-ui .vic .title-kicker'); return { kicker: k && k.textContent, ui: document.getElementById('qok-ui').innerText.replace(/\s+/g, ' ').slice(0, 200) }; });
   await shot(page, 'm7-ending-ja-kanji');

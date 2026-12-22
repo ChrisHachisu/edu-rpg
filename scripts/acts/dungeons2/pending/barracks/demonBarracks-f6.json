@@ -8,8 +8,8 @@
  "cellPx": 48,
  "name": "Demon Barracks",
  "act": 4,
- "title": "War General Malachar",
- "description": "One last circling block, a crystal, then War General Malachar. A two-guard vault is off the first room.",
+ "title": "War General Gorath",
+ "description": "One last circling block, a crystal, then War General Gorath. A two-guard vault is off the first room.",
  "legend": {
   "#": "solid rock or wall",
   ".": "floor",
