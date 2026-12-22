@@ -39,10 +39,10 @@ async function boot(page, floor, ls, at) {
   const [x, y] = at || spot(`coastalReef-f${floor}`);
   await L.bootSave(page, L.save({ mapId: 'coastalReef', floor, x, y }), { extra: { ...A1D2LS, ...(ls || {}) }, settle: 2500 });
   await page.evaluate(PILOT);
-  await page.evaluate(() => { const D = window.__QOK_DNG2__, H = window.__A1MECH_HOST__, w = () => window.__PHASER_GAME__.scene.getScene('WorldMapScene');
+  await page.evaluate(grade => { const D = window.__QOK_DNG2__, H = window.__A1MECH_HOST__, w = () => window.__PHASER_GAME__.scene.getScene('WorldMapScene');
     const f0 = D.free, d0 = D.footDy; D.free = (x, y) => D.ctx() ? f0(x, y) : H.free(w(), x, y); D.footDy = () => D.ctx() ? d0() : H.footDy(w());
-    window.__GAME_STATE__.player.state.quizDifficulty = '1';                          // grade 1: the kid timing
-    window.__A1_DNG_SPEED__ = undefined; });
+    window.__GAME_STATE__.player.state.quizDifficulty = grade;   // the kid timing of that grade
+    window.__A1_DNG_SPEED__ = undefined; }, String(process.env.KID_GRADE || 1));
   await page.waitForFunction(() => window.__A1MECH_HOST__ && window.__A1MECH_HOST__.ready(window.__PHASER_GAME__.scene.getScene('WorldMapScene')), null, { timeout: 30000 }).catch(() => {});
   await page.waitForTimeout(600); await L.noEncounters(page);
   return page.evaluate(() => !!window.__QOK_A1TIDE__);
