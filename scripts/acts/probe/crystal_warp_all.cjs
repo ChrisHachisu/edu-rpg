@@ -19,15 +19,16 @@ const M = manifest(), want = process.argv.slice(2), ids = (want.length ? want : 
       const e = M.floors[id + '-f1'].land.entrance || { x: c1.x, y: c1.y + 1 };
       await L.bootSave(page, L.save({ mapId: id, x: e.x, y: e.y, floor: 1, flags, inventory: [{ itemId: 'herb', quantity: 5 }] }));
       await R.pilot(); await R.settle();
-      const menu = async (f) => { const c = save(f); let t = null; for (let k = 0; k < 4 && !t; k++) { await R.dismiss(); await R.go({ beside: [c.x, c.y], reach: 14 }); await R.ev(([x, y]) => window.__A.lean(x, y, 700), [c.x, c.y]); t = await R.tapPrompt(); }
+      const menu = async (f) => { const c = save(f); let t = null; for (let k = 0; k < 4 && !t; k++) { await cancel(); await R.dismiss(); await R.go({ beside: [c.x, c.y], reach: 14 }); await R.ev(([x, y]) => window.__A.lean(x, y, 700), [c.x, c.y]); if (await page.locator('#a1mCrystal').count()) break; t = await R.tapPrompt(); }
         await page.waitForTimeout(250); return R.ev(() => { const e = document.getElementById('a1mCrystal'); return e ? [...e.querySelectorAll('[role=button]')].map(b => b.textContent) : null; }); };
       const pick = async i => { await page.locator('#a1mCrystal [role=button]').nth(i).tap({ timeout: 3000 }); await page.waitForTimeout(1500); await R.pilot(); await R.settle(); await L.noEncounters(page); };
+      const cancel = async () => { const b = page.locator('#a1mCrystal [role=button].cancel'); if (await b.count()) { await b.first().tap({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(200); } };   // walking into a lit crystal opens its menu (it holds her until she answers it)
       const land = async (f, tag) => { const c = save(f), fl = M.floors[`${id}-f${f}`], s0 = await R.st(); await R.shot(tag);
         const free = await R.ev(() => { const w = window.__PHASER_GAME__.scene.getScene('WorldMapScene'); return window.__QOK_DNG2__.free(w.hero.x, w.hero.y); });
         await page.waitForTimeout(1500); const s1 = await R.st(), drift = Math.round(Math.hypot(s1.hx - s0.hx, s1.hy - s0.hy));
         const out = fl.land.fromPrev || fl.land.mouth, dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]]; let best = 0;
-        for (const [dx, dy] of dirs) { const a = await R.st(); await R.ev(([x, y]) => window.__A.push(x, y, 450), [dx, dy]); await R.dismiss(); const b = await R.st(); if (b.floor !== f || b.map !== id) { best = 99; break; } best = Math.max(best, Math.hypot(b.hx - a.hx, b.hy - a.hy)); }
-        let way = null; if (best < 99) { const g = await R.go({ soles: [out.x * 48 + 24, out.y * 48 + 24], r: 40 }, { maxMs: 2500 }); way = g; }
+        for (const [dx, dy] of dirs) { const a = await R.st(); await R.ev(([x, y]) => window.__A.push(x, y, 450), [dx, dy]); await R.dismiss(); await cancel(); const b = await R.st(); if (b.floor !== f || b.map !== id) { best = 9999; break; } best = Math.max(best, Math.hypot(b.hx - a.hx, b.hy - a.hy)); }
+        let way = null; if (best < 9999) { const g = await R.go({ soles: [out.x * 48 + 24, out.y * 48 + 24], r: 40 }, { maxMs: 2500 }); way = g; }
         const near = Math.max(Math.abs(s0.x - c.x), Math.abs(s0.y - c.y));
         const pathOk = way === null || way.ok || way.why === 'timeout' || (way.why === 'no-path' ? 'locked' : false);
         return R.rec(`${tag}: lands on floor ${f} beside its crystal, on free floor, holds still, walks away`, s0.map === id && s0.floor === f && near <= 1 && free && drift <= 2 && s1.hp >= s0.hp && best > 24 && !!pathOk,
