@@ -4776,12 +4776,24 @@
   // On an authored floor that scan can name the wrong object (a second mouth, a dead boss's exit,
   // the cell above a staircase that is rock), so the way she came in is recorded here and the
   // floor's own baked landing is applied on the next dungeon tick, under the transition's black.
+  // PORTAL ISLES (AUDIT 22 Dec 2026). The four Act 5 relic portals lead to 40x40 'portal-overworld' maps and villages that
+  // never got painted art: code-drawn grass over raw engine tiles, the same green wood for Frostfall, Twilight and the sea
+  // temple. OFF by default, Chris decides: localStorage qok-isle-skip='1' sends her from the portal straight into its
+  // painted dungeon, and out of the dungeon's mouth back to the portal (the cell is the bundle's own; acts-runtime maps it).
+  var A2D_ISLE={ stormreachIsles:['stormreachSpire',40,50], frostfallPeaks:['frostfallCavern',130,40], sunkenTempleIsle:['sunkenTempleDungeon',50,130], twilightRealm:['twilightDungeon',120,140] };
+  function a2dIsleSkip(scene,x){
+    try{ var I=x&&A2D_ISLE[x.targetMap]; if(!I || localStorage.getItem('qok-isle-skip')!=='1' || !a2dIs(I[0])) return x;
+      if(scene.currentMapId==='overworld') return {targetMap:I[0],toX:25,toY:10};
+      if(scene.currentMapId===I[0]) return {targetMap:'overworld',toX:I[1],toY:I[2]};
+    }catch(e){} return x;
+  }
   function a2dWrapTransition(scene){
     if(!scene || scene.__a2dPT || typeof scene.performTransition!=='function') return;
     var orig=scene.performTransition; scene.__a2dPT=true;
     scene.performTransition=function(x){
+      x=a2dIsleSkip(this,x);
       try{ a2dVia={to:x&&x.targetMap, from:this.currentMapId, floor:(x&&x.toFloor)||1, t:Date.now()}; }catch(e){}
-      return orig.apply(this,arguments);
+      return orig.call(this,x);
     };
   }
   function a2dArrive(scene,keyNow){
@@ -8465,6 +8477,13 @@
     return PROP_NAME[t]||null;
   }
   var specImgs={}, specMap=null;
+  // Left the dungeon: its object sprites live in the shared WorldMapScene and only the 'dng' branch of tick() ever
+  // hid them, so Storm Nest's save crystal stood on the grass at world px (1015,1291) until the next dungeon.
+  function dngSpecialDrop(){
+    var k;
+    if(specMap!==null){ for(k in specImgs){ try{ if(specImgs[k]) specImgs[k].destroy(); }catch(e){} } specImgs={}; specMap=null; }
+    if(a1dEntranceKey!==null){ for(k in a1dEntranceSpr){ try{ if(a1dEntranceSpr[k]) a1dEntranceSpr[k].destroy(); }catch(e){} } a1dEntranceSpr={}; a1dEntranceKey=null; }
+  }
   function dngSpecialObjects(scene){
     var map=scene.mapData, tg=scene.tileGrid; if(!map) return;
     // Act-1 floors on the BAKED layer: *-props.png already has chest/stairs/save/sign/boss painted
@@ -10065,6 +10084,7 @@
     // Guarded on kind==='ow', NOT kind!=='dng': sceneKind() returns null during map churn, and a
     // teardown on a transient null would make ensureDng rebuild the base canvas mid-dungeon.
     if (kind==='ow') destroyDng();                      // left a dungeon -> drop its base canvas + its fog
+    if (kind==='ow' || kind==='town') dngSpecialDrop(); // ... and its object sprites (crystal, stairs, chests): they stood on the overworld at the same world px (AUDIT 22 Dec)
     // The sea backdrop is screen-locked at depth 0.5, so left visible it would be a flat blue
     // sheet over a town or a dungeon floor. Hidden on ANY non-'ow' kind, re-shown by updateTerrain.
     // Guarded on a real kind, never a transient null, for the same reason destroyDng is.
