@@ -69,7 +69,7 @@ const mid = d => [d[0][0], d[Math.floor(d.length / 2)][1]];                  // 
         !!m.sprites && m.sprites.frames === frames.length && m.sprites.knights === P.assets.filter(a => a.kind === 'guard').length, m.sprites);
       await R.shot(`f${f}-arrive`);
       await avoidE(rooms);
-      const hp0 = s.hp;
+      let hp0 = s.hp;
 
       if (f === 1) {                                                           // the rule, in the open hall beside the gate
         const A = rooms[0], d = A.doors.entry, dc = mid(d), inX = A.rect[0] + 2;
@@ -148,6 +148,7 @@ const mid = d => [d[0][0], d[Math.floor(d.length / 2)][1]];                  // 
         R.rec('f7: touching the castle knight starts a Dark Knight battle; afterwards she stands where she was and the knight is half a loop away',
           r.ok && said && fr.entered && fr.won && /darkKnight/.test(String(fr.monster)) && st.battles === 1 && s.field && st.room === E.id && far >= 8, { r, said, fr, st, far });
         await R.shot('f7-after-the-knight');
+        console.log(`[INFO] f7: the Dark Knight battle this probe starts on purpose cost ${hp0 - s.hp} HP; the walk after it is checked from here`); hp0 = s.hp;
         const ch = P.assets.find(c => c.kind === 'chest' && c.mirrorRoom === E.id);
         const gs = await R.ev(c => window.__BM.sneak([[c[0], c[1] + 1], [c[0] - 1, c[1]], [c[0] + 1, c[1]], [c[0], c[1] - 1]]), [ch.x, ch.y]);
         await R.ev(([cx, cy]) => window.__B.lean(cx, cy, 700), [ch.x, ch.y]); const v = await R.tapPrompt(); await R.dismiss(); const fl = await R.ev(() => window.__B.flags());

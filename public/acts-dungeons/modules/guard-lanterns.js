@@ -355,7 +355,19 @@
       var poly = (S.vis && S.drawnAt === S.tick && S.vis[g.id]) || visionPoly(ctx, S.M, g, S.tick); if (inPoly(poly, s.x, s.y)) { who.push(g); polys.push(poly); } }
     if (who.length) { S.seenAt = [s.x, s.y]; S.seenPolys = polys; S.seenDrawn = S.drawnAt === S.tick; caught(ctx, who); }
   }
+  // the wall glide (snag-slide.js) asks before it bends her stick: no guard's cone, grown by 14 px, may touch the spot now or
+  // within the next 0.4 s, so the glide never carries her into a light she did not walk into herself.
+  function snagOk(ctx, sx, sy) {
+    var S = ctx.state; if (!S || !S.ok || !S.M.cones) return true;
+    if (S.busy) return false;
+    for (var i = 0; i < S.M.guards.length; i++) { var g = S.M.guards[i]; if (g.gone) continue;
+      for (var k = 0; k < 3; k++) { var o = pose(S.M, g, S.tick + k * 200 / S.ms), dx = sx - o[0], dy = sy - o[1]; if (dx * dx + dy * dy > (S.M.Rpx + 14) * (S.M.Rpx + 14)) continue;
+        var poly = visionPoly(ctx, S.M, g, S.tick + k * 200 / S.ms);
+        for (var a = 0; a < 5; a++) if (inPoly(poly, sx + [0, 14, -14, 0, 0][a], sy + [0, 0, 0, 14, -14][a])) return false; } }
+    return true;
+  }
   D.register('guard-lanterns', {
+    snagOk: snagOk,
     logic: { seq: seq, litCells: litCells, model: model, seenBy: seenBy, litBy: litBy, conesOn: conesOn, pose: pose, visionPoly: visionPoly, inPoly: inPoly, rayLen: rayLen, seesAt: seesAt, cellSeen: cellSeen },
     load: function (ctx) { ready(ctx); },
     unload: function (ctx) {                                                   // the pools' own textures (three per guard, named for this floor) go with the floor; a return draws them again
