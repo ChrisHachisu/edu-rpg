@@ -113,7 +113,7 @@
   // without the plinth's rim: BOULDER, texture px) keeps the old in-front / behind sorting.
   // localStorage 'qok-d4-looks' = '0': one picture, sorted whole, as before.
   var LOOKS = (function () { try { return window.localStorage.getItem('qok-d4-looks') !== '0'; } catch (e) { return true; } })();
-  var BOULDER = [15, 0, 82, 90];                                             // x, y, w, h of the boulder inside the 112 x 108 picture
+  var BOULDER = [12, 0, 88, 90];                                             // x, y, w, h of the boulder inside the 112 x 108 picture (Dec 2026: no square plinth any more, a ring of snow and a shadow lie under it)
   // Chris 2026-12-10 ("the ice block movement is a bit too quick and the scaling is not realistic"): the block is shown
   // at ONE fixed size, its plinth exactly one puzzle cell wide (BW x BH: the 112 x 108 picture at 96 / 112), set once
   // and never tweened (no scale, squash or stretch anywhere: a slide moves x/y only, sinking and the bell only fade).

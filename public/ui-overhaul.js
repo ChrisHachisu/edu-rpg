@@ -2416,8 +2416,8 @@ window.__QOK_D4_UI__ = true;
   }
   // ---- battle background (generated biome/boss art behind the battle) ----
   var MAP_BG = {
-    sunkenCellar: 'coast', whisperingWoodsCave: 'forest', coastalReef: 'coast', mistyGrotto: 'cave_misty', crystalCave: 'cave_misty',
-    ironMine: 'mountains', stormNest: 'storm_peak', hauntedForest: 'haunted_wood', frozenLake: 'frozen', shadowCave: 'cave_misty',
+    sunkenCellar: 'tomb_ruins', whisperingWoodsCave: 'forest', coastalReef: 'obsidian', mistyGrotto: 'cave_misty', crystalCave: 'obsidian',
+    ironMine: 'obsidian', stormNest: 'storm_peak', hauntedForest: 'haunted_wood', frozenLake: 'frozen', shadowCave: 'obsidian',
     oasisDepths: 'desert', desertTomb: 'tomb_ruins', banditHideout: 'canyon', scorchedRuins: 'desert',
     emberMines: 'magma', magmaTunnels: 'magma', obsidianCavern: 'obsidian', volcanicForge: 'magma',
     demonBarracks: 'demon_castle', voidRift: 'void', demonCastle: 'demon_castle',
@@ -2425,6 +2425,14 @@ window.__QOK_D4_UI__ = true;
     // B2 (day 4): the portal DUNGEONS have their own map ids, so every regular fight in them fell back to the meadow.
     stormreachSpire: 'storm_peak', frostfallCavern: 'frozen', sunkenTempleDungeon: 'tomb_ruins', twilightDungeon: 'void'
   };
+  // Dec 2026: five indoor dungeons fought on a beach, a mountain road or in a wood (on a phone only the middle of
+  // cave_misty shows, which is trees). They now stand in one of the game's own indoor pictures; where its colour
+  // belongs to another place, that picture takes the dungeon's own colour (a CSS blend, no new art),
+  // with a soft pool of light behind the enemy so a dark one (Shadow, Cave Spider) still reads.
+  var MAP_TINT = { sunkenCellar: 'rgba(96,122,140,.62)', coastalReef: 'rgba(20,150,150,.80)', ironMine: 'rgba(150,104,62,.85)', crystalCave: 'rgba(104,140,205,.62)', shadowCave: 'rgba(112,100,150,.30)' };
+  function battleTint(key) {
+    try { var id = (pstate() && pstate().position || {}).mapId; return (id && MAP_BG[id] === key && MAP_TINT[id]) || ''; } catch (e) { return ''; }
+  }
   // B3 (day 4): an overworld fight takes its backdrop from the ENCOUNTER ZONE the fight was rolled in
   // (BattleScene.currentZone), not from the hero's latitude. Acts 3 and 4 share the zone id
   // scorched-wastes: the acts index gives rows below 88 to Act 4 (ash and lava), the rest to Act 3 (sand).
@@ -2455,18 +2463,20 @@ window.__QOK_D4_UI__ = true;
       return zoneBg(bs && bs.currentZone, pos.y) || overworldBg(pos.y); // overworld: by encounter zone, latitude band as the fallback
     } catch (e) { return 'grass_plains'; }
   }
-  var _curBg = null;
+  var _curBg = null, _curTint = '';
   function setBattleBg(bs) {
     if (!root) return;
     var key = battleBgKey(bs);
-    if (key === _curBg) return;
-    _curBg = key;
+    var tint = battleTint(key);
+    if (key === _curBg && tint === _curTint) return;
+    _curBg = key; _curTint = tint;
     // Full-bleed bg on #qok-ui (border-box → covers the safe-area padding too, so the scene
     // continues behind the HUD — no black panel). position:center bottom keeps the FOREGROUND
     // anchored low; the monster is pinned to the HUD-top (.bstage flex:1, bottom-aligned), which
     // lands on that foreground. Scrim darkens the bottom for HUD legibility, lifts in the middle
     // so the monster reads clearly. Set here so it survives paint().
-    root.style.backgroundImage = "linear-gradient(180deg, rgba(8,9,20,.30) 0%, rgba(8,9,20,.08) 34%, rgba(8,9,20,.10) 58%, rgba(8,9,20,.38) 100%), url('assets/backgrounds/bg-" + key + ".webp')";
+    root.style.backgroundImage = "linear-gradient(180deg, rgba(8,9,20,.30) 0%, rgba(8,9,20,.08) 34%, rgba(8,9,20,.10) 58%, rgba(8,9,20,.38) 100%), " + (tint ? "radial-gradient(62% 26% at 50% 53%, rgba(214,226,240,.30), rgba(214,226,240,0) 100%), linear-gradient(" + tint + "," + tint + "), " : "") + "url('assets/backgrounds/bg-" + key + ".webp')";
+    root.style.backgroundBlendMode = tint ? 'normal, normal, color, normal' : '';
     root.style.setProperty('--qok-feety', (FEET_Y[key] || 64) + '%'); // raise the enemy onto bgs whose platform sits higher
   }
   function clearBattleBg() { if (root && _curBg !== null) { root.style.backgroundImage = ''; _curBg = null; } }
@@ -2564,8 +2574,8 @@ window.__QOK_D4_UI__ = true;
     banditArcher:[1024,940,179,109,858,938], banditLord:[1024,940,68,106,970,938], bat:[1024,579,85,138,935,577],
     blizzardBear:[1024,918,122,107,892,916], bruiser:[1024,912,152,143,837,910], bug:[1024,783,169,229,855,781],
     celestialGuardian:[1024,918,119,123,903,916], chimera:[1024,844,65,170,937,842], cloudWraith:[1024,913,155,143,859,911],
-    coralTitan:[1024,863,84,142,934,861], crab:[1024,811,129,225,890,809], crystalHydra:[1024,800,133,117,857,800],
-    darkKnight:[1024,815,168,84,846,815], darkSorcerer:[1024,922,158,120,828,920], demon:[1024,867,112,172,907,864],
+    coralTitan:[1024,863,84,142,934,861], crab:[1024,811,129,225,890,809], crystalHydra:[1024,1073,115,118,901,1045],
+    darkKnight:[1024,1064,111,85,848,1036], darkSorcerer:[1024,922,158,120,828,920], demon:[1024,867,112,172,907,864],
     demonKing:[1024,921,48,113,971,918], dragon:[1024,894,67,140,954,891], fireElemental:[1024,934,116,106,887,931],
     flameBat:[1024,752,65,301,961,750], flameTitan:[1024,909,65,94,949,906], frostMonarch:[1024,915,191,72,836,913],
     frostStalker:[1024,853,108,182,916,851], frostWolf:[1024,895,119,147,904,893], frozenSkeleton:[1024,903,129,125,784,901],
@@ -2579,7 +2589,7 @@ window.__QOK_D4_UI__ = true;
     piranha:[1024,847,164,126,886,845], rabbit:[1024,875,269,142,767,872], sandGolem:[1024,898,70,136,946,895],
     sandSerpentQueen:[1024,929,186,113,842,926], sandWraith:[1024,924,116,110,894,921], seaStar:[1024,844,112,144,910,841],
     serpent:[1024,854,199,135,813,851], shadow:[1024,962,126,101,889,960], shadowWisp:[1024,891,273,151,760,889], skeleton:[1024,892,132,145,803,890],
-    slime:[1024,678,156,194,889,678], spider:[1024,849,156,203,868,846], stormHarpy:[1024,927,95,93,930,925], stormRaptor:[1024,896,96,139,926,894],
+    slime:[1024,781,163,195,874,753], spider:[1024,849,156,203,868,846], stormHarpy:[1024,927,95,93,930,925], stormRaptor:[1024,896,96,139,926,894],
     stormSentinel:[1024,949,109,68,906,947], swordWraith:[1024,915,159,121,859,912], templeGuard:[1024,923,168,87,850,921],
     thornvineLurker:[1024,872,104,152,909,870], voidShade:[1024,954,167,116,873,952], warGeneralMalachar:[1024,922,78,98,925,920],
     wolf:[1024,852,250,178,835,850], wraith:[1024,923,176,132,842,921], wyvern:[1024,919,84,140,924,917]
@@ -2588,6 +2598,10 @@ window.__QOK_D4_UI__ = true;
   // Small creatures stand at 75%, a boss at 1.4x, in every layout (the unit shrinks when the stage is short).
   var BT_BAND = { reg: [1, 1.18], small: [0.75, 0.885], boss: [1.4, 1.72] }, BT_UNIT = 200, BT_FLY_LIFT = 18;
   var MON_SMALL = { rabbit: 1, bug: 1, slime: 1, bat: 1, mushroom: 1, magmaSlime: 1, flameBat: 1, iceSprite: 1, shadowWisp: 1, seaStar: 1, piranha: 1, jellyfish: 1 };
+  // Repainted from cut-off busts to full figures (Dec 2026): how much taller the whole figure is than the bust
+  // the bands above were set for, so the head and body keep the size they had. Never past the room there is.
+  // The knight would need 1.3; at that he stands as tall as his own General (1.4), so he stops where a boss is still 1.25 x him.
+  var MON_FULL = { darkKnight: 1.11, crystalHydra: 1.36 };
   // Creatures with no feet on the ground: lifted a little, with a smaller, fainter shadow under them (B9).
   var MON_FLY = { bat: 1, flameBat: 1, cloudWraith: 1, fireElemental: 1, iceSprite: 1, jellyfish: 1, sandWraith: 1, shadow: 1, shadowWisp: 1, voidShade: 1, wraith: 1, piranha: 1, wyvern: 1 };
   function btPct(v) { return (Math.round(v * 100000) / 1000) + '%'; }
@@ -2604,7 +2618,7 @@ window.__QOK_D4_UI__ = true;
     if (!b || !src || !isMonsterHd(sprite)) return '';   // the 128 px stand-in shown while the HD file loads keeps the old sizing
     var pw = b[4] - b[2], ph = b[5] - b[3], k = boss ? 'boss' : (MON_SMALL[id] ? 'small' : 'reg'), fly = !!MON_FLY[id];
     var anim = down.gone ? '' : (down.cls ? 'animation-delay:-' + down.delay + 'ms;' : '');
-    return '<div class="bfit ' + k + (fly ? ' fly' : '') + (down.gone ? ' gone' : '') + (down.cls ? ' down' : '') + '" data-k="' + k + '" data-pw="' + pw + '" data-ph="' + ph + '" data-lift="' + (fly ? BT_FLY_LIFT : 0) + '" style="aspect-ratio:' + pw + '/' + ph + ';">' +
+    return '<div class="bfit ' + k + (fly ? ' fly' : '') + (down.gone ? ' gone' : '') + (down.cls ? ' down' : '') + '" data-k="' + k + '" data-pw="' + pw + '" data-ph="' + ph + '" data-full="' + (MON_FULL[id] || 1) + '" data-lift="' + (fly ? BT_FLY_LIFT : 0) + '" style="aspect-ratio:' + pw + '/' + ph + ';">' +
       '<i class="bshadow"></i><div class="bfloat"' + (fly ? ' style="transform:translateY(-' + BT_FLY_LIFT + 'px);"' : '') + '>' +
       '<img class="bmon hd' + down.cls + '" src="' + src + '" alt="" style="width:' + btPct(b[0] / pw) + ';left:' + btPct(-b[2] / pw) + ';top:' + btPct(-b[3] / ph) + ';' + anim + '" /></div></div>';
   }
@@ -2654,7 +2668,7 @@ window.__QOK_D4_UI__ = true;
     var band = BT_BAND[box.getAttribute('data-k')] || BT_BAND.reg, pw = +box.getAttribute('data-pw') || 1, ph = +box.getAttribute('data-ph') || 1;
     var availH = sr.bottom - (cr ? cr.bottom : sr.top) - 10 - (+box.getAttribute('data-lift') || 0), availW = sr.width - 28;
     var unit = Math.min(BT_UNIT * Math.max(1, Math.min(1.7, sr.width / 390)), availH / BT_BAND.boss[0], availW / BT_BAND.boss[1]);
-    var s = Math.max(0, Math.min(unit * band[0] / ph, unit * band[1] / pw));
+    var s = Math.max(0, Math.min(unit * band[0] * (+box.getAttribute('data-full') || 1) / ph, unit * band[1] / pw, availH / ph, availW / pw));
     box.style.width = Math.round(pw * s) + 'px'; box.style.height = Math.round(ph * s) + 'px';
   }
   // Japanese battle text. The strings put spaces between phrases but run their sentences together

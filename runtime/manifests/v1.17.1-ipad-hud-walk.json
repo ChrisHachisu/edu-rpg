@@ -18,7 +18,7 @@
     ]
   },
   "fileCount": 257,
-  "totalBytes": 42683079,
+  "totalBytes": 42727619,
   "files": [
     {
       "path": "assets/backgrounds/bg-boss_celestial_guardian.webp",
@@ -1043,14 +1043,14 @@
     {
       "path": "assets/monsters-hd/monster-crystalHydra.webp",
       "category": "hd-monster",
-      "bytes": 151086,
-      "sha256": "4a2a30be48170768a482c9e91a60c6132ab80638ce8a2703c202a6837bfe51a6"
+      "bytes": 165240,
+      "sha256": "2bbc0c097c2859e0fe0ec06d05a7772da8772e01389f949101b264d9b5c853c3"
     },
     {
       "path": "assets/monsters-hd/monster-darkKnight.webp",
       "category": "hd-monster",
-      "bytes": 71794,
-      "sha256": "9357bc0dcfc6ebc7864131288677fec7127bbaa357cb2016d619dfdb988a0fca"
+      "bytes": 97052,
+      "sha256": "775a3b8bdf773cd36412749e66646861b52f4fb83d74fdd4f74b1cd43f490958"
     },
     {
       "path": "assets/monsters-hd/monster-darkSorcerer.webp",
@@ -1331,8 +1331,8 @@
     {
       "path": "assets/monsters-hd/monster-slime.webp",
       "category": "hd-monster",
-      "bytes": 58520,
-      "sha256": "86769a3e988ab99272f797cdc253c4d73d07b00deeb7741e2819430b7e097c25"
+      "bytes": 63648,
+      "sha256": "eaa6f712639f1abc2fae1f006e264e5dd7578d0b5ca5e7ef51bffb8d98817f80"
     },
     {
       "path": "assets/monsters-hd/monster-spider.webp",
