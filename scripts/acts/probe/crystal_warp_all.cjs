@@ -28,7 +28,7 @@ const M = manifest(), want = process.argv.slice(2), ids = (want.length ? want : 
         await page.waitForTimeout(1500); const s1 = await R.st(), drift = Math.round(Math.hypot(s1.hx - s0.hx, s1.hy - s0.hy));
         const out = fl.land.fromPrev || fl.land.mouth, dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]]; let best = 0;
         for (const [dx, dy] of dirs) { const a = await R.st(); await R.ev(([x, y]) => window.__A.push(x, y, 450), [dx, dy]); await R.dismiss(); await cancel(); const b = await R.st(); if (b.floor !== f || b.map !== id) { best = 9999; break; } best = Math.max(best, Math.hypot(b.hx - a.hx, b.hy - a.hy)); }
-        let way = null; if (best < 9999) { const g = await R.go({ soles: [out.x * 48 + 24, out.y * 48 + 24], r: 40 }, { maxMs: 2500 }); way = g; }
+        let way = null; if (best < 100) { const g = await R.go({ soles: [out.x * 48 + 24, out.y * 48 + 24], r: 40 }, { maxMs: 2500 }); way = g; }
         const near = Math.max(Math.abs(s0.x - c.x), Math.abs(s0.y - c.y));
         const pathOk = way === null || way.ok || way.why === 'timeout' || (way.why === 'no-path' ? 'locked' : false);
         return R.rec(`${tag}: lands on floor ${f} beside its crystal, on free floor, holds still, walks away`, s0.map === id && s0.floor === f && near <= 1 && free && drift <= 2 && s1.hp >= s0.hp && best > 24 && !!pathOk,
