@@ -26,8 +26,10 @@ const waitTown = () => S.page.waitForFunction(() => { const f = document.querySe
 async function arrive(isle, lm, extra) {      // Continue on the portal's exit cell, then a real walk into the portal
   const sv = L.save({ mapId: 'overworld', x: lm.exit[0], y: lm.exit[1], flags: L.allFlags() }); sv.player.name = 'Mika';
   await L.bootSave(S.page, sv, { extra }); await S.inject();
+  await S.ev(id => { const T = window.__isleArr = { frames: null, n: 0 }; const f = () => { const s = window.__PHASER_GAME__.scene.getScene('WorldMapScene'), I = window.__QOK_ISLES__;
+    if (s.currentMapId === id) { if (I && I.shown()) { T.frames = T.n; return; } T.n++; } if (T.n < 600) requestAnimationFrame(f); }; requestAnimationFrame(f); }, isle);
   const r = await L.walkCells(S.page, [lm.at], { maxMs: 20000 }); await S.page.waitForTimeout(3500); await S.inject(); await S.dismissAll();
-  return { walk: r.why, p: await L.pos(S.page) };
+  return { walk: r.why, p: await L.pos(S.page), framesUnpainted: await S.ev(() => window.__isleArr && window.__isleArr.frames) };
 }
 
 async function one(isle, d) {
@@ -37,6 +39,7 @@ async function one(isle, d) {
   S.rec(`${isle}: the portal on the overworld opens the isle at its dais`, a.p.map === isle && a.p.x === d.portal[0] && Math.abs(a.p.y - d.portal[1]) <= 1, a);
   await page.waitForFunction(() => window.__QOK_ISLES__ && window.__QOK_ISLES__.shown(), { timeout: 20000 }).catch(() => {});
   await page.waitForTimeout(600); const w = await world(); await S.shot(`${isle}-arrive`);
+  S.rec(`${isle}: the painting is there from the isle's first frames (fetched while she walks up to the portal; the procedural isle is not seen)`, a.framesUnpainted !== null && a.framesUnpainted <= 3, { framesUnpainted: a.framesUnpainted });
   const plate = w.kids[`Image|acts_isle_${isle}|1.5`], over = Object.entries(w.kids).filter(([k]) => /^Container\|\|5$/.test(k)).map(e => e[1]);
   S.rec(`${isle}: the painted plate is drawn, 1920 px wide, under the hero`, !!(w.isle && w.isle.shown && plate && plate.vis && Math.round(plate.w) === d.cells * 48 && w.hero.depth > 1.5 && w.hero.vis), { isle: w.isle, plate, hero: w.hero });
   const canopy = Object.entries(w.kids).filter(([k]) => /dqcanopy/.test(k)).map(e => e[1]), props = Object.keys(w.kids).filter(k => /owprop_|pine|peak/.test(k) && w.kids[k].vis);
@@ -130,7 +133,13 @@ async function one(isle, d) {
     const left = await S.ev(() => { const s = window.__PHASER_GAME__.scene.getScene('WorldMapScene'); return { plate: s.children.list.filter(c => c.texture && /^acts_isle_/.test(c.texture.key)).length, tex: Object.keys(s.textures.list).filter(k => /^acts_isle_/.test(k)).length }; });
     S.rec(`${isle}: the portal takes her back to the overworld at its exit cell, and the plate is released`, p.map === 'overworld' && p.x === lm.exit[0] && p.y === lm.exit[1] && left.plate === 0 && left.tex === 0, { walk: toP.why, at: [p.map, p.x, p.y], left });
   }
-  // ---- 8. the off switch: the same isle is the procedural one
+  // ---- 8. a save made on the old isle where the painting has sea: she is put on open ground and can walk
+  { const sv = L.save({ mapId: isle, x: 2, y: 2, flags: L.allFlags() }); sv.player.name = 'Mika'; await L.bootSave(page, sv, {}); await S.inject();
+    await page.waitForFunction(() => window.__QOK_ISLES__ && window.__QOK_ISLES__.shown(), { timeout: 20000 }).catch(() => {}); await page.waitForTimeout(800);
+    const q = await L.pos(page), t = await S.ev(() => { const s = window.__PHASER_GAME__.scene.getScene('WorldMapScene'); return { tile: s.mapData[s.heroTileY][s.heroTileX], st: window.__QOK_ISLES__.status().stats }; });
+    const wk = await isleWalk(`x===${d.portal[0]}&&y===${d.portal[1]-0}`); await page.waitForTimeout(3500); await S.inject(); await S.dismissAll(); const q2 = await L.pos(page); await S.shot(`${isle}-rescued`);
+    S.rec(`${isle}: Continue on a cell the painting made sea (2,2) puts her on the nearest open ground, and she walks to the portal and out`, (t.tile === 0 || t.tile === 1) && t.st.rescued === 1 && wk.why === 'transition' && q2.map === 'overworld', { at: [q.x, q.y], tile: t.tile, rescue: t.st.rescue, walk: wk.why, end: [q2.map, q2.x, q2.y] }); }
+  // ---- 9. the off switch: the same isle is the procedural one
   const b = await arrive(isle, lm, { 'qok-isle-art': '0' }); await page.waitForTimeout(1500); const w0 = await world(); await S.shot(`${isle}-switch-off`);
   const over0 = Object.entries(w0.kids).filter(([k]) => /^Container\|\|5$/.test(k)).map(e => e[1]);
   S.rec(`${isle}: with qok-isle-art=0 the isle is the procedural one (no plate, pines drawn, trees in the grid)`, b.p.map === isle && !Object.keys(w0.kids).some(k => /acts_isle_/.test(k)) && over0.some(o => o.kids > 50) && w0.tiles.some(r => r.includes(3)) && !(w0.isle && w0.isle.shown), { at: b.p, overlay: over0, isle: w0.isle });

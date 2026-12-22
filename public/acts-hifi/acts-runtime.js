@@ -2124,7 +2124,39 @@
     var md = s.mapData, n = e.n; if (e.md === md || !md || md.length !== n || !md[0] || md[0].length !== n) return false;
     var blocked = 0;
     for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) { var t = md[y][x]; if (ISLE_KEEP[t]) continue; var f = e.cells[y * n + x]; md[y][x] = f ? 0 : 4; if (!f) blocked++; }
-    e.md = md; isleStats.applied++; isleStats.cellsBlocked = blocked; return true;
+    e.md = md; isleStats.applied++; isleStats.cellsBlocked = blocked;
+    isleRescue(s, e); return true;
+  }
+  // A save made on the procedural isle can stand where the painting has sea or rock (every neighbour blocked: she could
+  // never move again). She is put on the nearest open cell, measured in cells, the road first among equals.
+  function isleRescue(s, e) {
+    var md = s.mapData, n = e.n, hx = s.heroTileX, hy = s.heroTileY, hero = s.hero;
+    if (!hero || s.isMoving || !(hx >= 0 && hy >= 0 && hx < n && hy < n) || md[hy][hx] !== 4) return;
+    var best = null, bd = 1e9;
+    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) { var t = md[y][x]; if (t !== 0 && t !== 1) continue; var d = Math.abs(x - hx) + Math.abs(y - hy) - (t === 1 ? 0.5 : 0); if (d < bd) { bd = d; best = [x, y]; } }
+    if (!best) return;
+    try {
+      s.heroTileX = best[0]; s.heroTileY = best[1]; hero.setPosition(best[0] * 48 + 24, best[1] * 48 + 24);
+      if (typeof s.updatePosition === 'function') s.updatePosition();
+      isleStats.rescued = (isleStats.rescued || 0) + 1; isleStats.rescue = [hx, hy, best[0], best[1]];
+    } catch (x) { isleStats.errors++; }
+  }
+  // Fetched ahead: within 12 cells of the portal of a painted isle the plate and the mask are loaded, so the painting is
+  // there on the first frame of the isle and the procedural one is never seen. Let go of again once she walks away.
+  var islePre = null;
+  function islePreload(s) {
+    if (ISLE_OFF) return;
+    if (isleIdx === 0) { isleEntry('?'); return; }
+    if (!ISLES) return;
+    var near = null;
+    for (var id in ISLES) { var L = DOOR[id]; if (L && Math.abs(L.at[0] - s.heroTileX) <= 12 && Math.abs(L.at[1] - s.heroTileY) <= 12) { near = isleEntry(id); break; } }
+    if (islePre && islePre !== near && islePre !== isleCur) { islePre.im = null; if (islePre.plateState === 2) islePre.plateState = 0; }
+    islePre = near; if (near) isleLoad(near);
+  }
+  function isleFrame() {                                           // every frame, and cheap: only a new map array does any work
+    try { var s = scene(); if (!s || !s.mapData || !s.currentMapId || s.currentMapId === 'overworld') return;
+      var e = isleCur && isleCur.id === s.currentMapId ? isleCur : (ISLES && ISLES[s.currentMapId] ? isleRt[s.currentMapId] : null);
+      if (e ? (e.md !== s.mapData || !e.img || e.img.scene !== s) : !!isleCur) isleTick(s); } catch (x) {}
   }
   function isleShown() { var e = isleCur; return !!(e && e.img && e.img.scene && e.img.scene.currentMapId === e.id); }
   function isleTick(s) {
@@ -2221,6 +2253,7 @@
       var list = wanted(s);
       underpaint(s, list); stream(s, list); landmarks(s); overrides(s);
       if (g && !g.__actsPrerender) { g.__actsPrerender = true; g.events.on('prerender', animateCrest); g.events.on('prerender', animateGates); }
+      try { islePreload(s); } catch (e) {}
     } else {
       if (wasOn) { park(); hideGates(); }
       nameHosted(s);
@@ -2228,6 +2261,7 @@
     }
     wasOn = on;
     try { isleTick(s); } catch (e) { isleStats.errors++; }
+    if (g && !g.__actsIsleFrame) { g.__actsIsleFrame = true; g.events.on('prestep', isleFrame); }
   }
   setInterval(tick, 100);
 
