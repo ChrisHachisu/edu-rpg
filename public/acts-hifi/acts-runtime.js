@@ -959,7 +959,16 @@
   }
   function qAsk(q) { return QASK[q.id] ? zB(QASK[q.id]) : text('quest.' + q.id + '.ask'); }
   function qOwn(s, T) { try { var t = s.getProgressiveDialogue(T.npc); return typeof t === 'string' && t.charAt(0) !== '[' ? t : null; } catch (e) { return null; } }
+  // A dungeon shut until its quest is taken said only "speak with someone in town first". The line now names the person
+  // and the town (W_FIX rows quest.dungeonBlocked.<map>); the door is the gated one she is standing at.
+  var Q_GATED = { coastalReef: [144, 372], oasisDepths: null, scorchedRuins: null, emberMines: null, obsidianCavern: null };
+  function qBlocked(s) {
+    var hx = +s.heroTileX, hy = +s.heroTileY;
+    for (var id in Q_GATED) { var at = (DOOR[id] && DOOR[id].at) || Q_GATED[id]; if (at && Math.abs(at[0] - hx) <= 4 && Math.abs(at[1] - hy) <= 4) return text('quest.dungeonBlocked.' + id); }
+    return null;
+  }
   function qLine(t, s) {
+    if (typeof t === 'string' && s && s.currentMapId === 'overworld' && t === zB('quest.dungeonBlocked')) return qBlocked(s) || t;
     var T = TALK, r = null; if (!T || typeof t !== 'string') return t;
     if (T.remind) {
       var rem = zB(T.base + '.questReminder'), row = M.strings && M.strings[T.base + '.questReminder'], pp = pstate();
@@ -1207,8 +1216,6 @@
     // B13 / W52: two monsters were both "Dark Knight" (and both 暗黒騎士). The silver one in the wastes is renamed;
     // battle sentences are handled by W_FOE below (this row answers the name bar's own lookup).
     'monster.knight': { en: 'Rogue Knight', ja: 'はぐれきし', kj: 'はぐれ騎士' },
-    // A quick right answer takes 40% off the blow, and the next line gives the damage: "blocked the blow! 3 damage!" said both.
-    'battle.enemyDamageReduced': { en: 'Quick answer! That made the blow much weaker!', ja: 'すばやい こたえで ダメージが ぐっと へった！', kj: '素早い 答えで ダメージが ぐっと 減った！' },
     // The enemy's quiz: Enter reads Defend, so the prompt says defend too (it said "dodge").
     'quiz.answerToDefend': { en: 'A fragment of lost knowledge appears! Answer to defend!' },
     // W29 / W30: the Desert Tomb rule today is glyph-plates.js (the tablet shows the order; a wrong plate wakes the
@@ -1287,6 +1294,21 @@
     'quest.owlsLesson.obj2': { en: 'Bring the book back to Professor Sage', ja: 'セージせんせいに ほんを とどける', kj: 'セージ先生に 本を 届ける' },
     // A person's "quest complete" line is written for their FIRST quest (the Sage: "My book!", Kiki: "a deal's a deal").
     // Their later quests are thanked in these lines instead (qLines above).
+    'quest.dungeonBlocked.coastalReef': {
+      en: 'You cannot go in yet. Talk to Captain Drake in Port Sapphire first.',
+      ja: 'まだ はいれない。さきに サファイアみなとの ドレイクせんちょうに はなそう。', kj: 'まだ 入れない。先に サファイア港の ドレイク船長に 話そう。' },
+    'quest.dungeonBlocked.oasisDepths': {
+      en: 'You cannot go in yet. Talk to Luna in Oasis Haven first.',
+      ja: 'まだ はいれない。さきに オアシスのやかたの ルナに はなそう。', kj: 'まだ 入れない。先に オアシスの館の ルナに 話そう。' },
+    'quest.dungeonBlocked.obsidianCavern': {
+      en: 'You cannot go in yet. Talk to Luna in Oasis Haven first.',
+      ja: 'まだ はいれない。さきに オアシスのやかたの ルナに はなそう。', kj: 'まだ 入れない。先に オアシスの館の ルナに 話そう。' },
+    'quest.dungeonBlocked.scorchedRuins': {
+      en: 'You cannot go in yet. Talk to the Archaeologist in Oasis Haven first.',
+      ja: 'まだ はいれない。さきに オアシスのやかたの こうこがくしゃに はなそう。', kj: 'まだ 入れない。先に オアシスの館の 考古学者に 話そう。' },
+    'quest.dungeonBlocked.emberMines': {
+      en: "You cannot go in yet. Talk to the Forgemaster in Ember's Rest first.",
+      ja: 'まだ はいれない。さきに ひのこのやすらぎの かじのおやかたに はなそう。', kj: 'まだ 入れない。先に 火の粉の安らぎの 鍛冶の親方に 話そう。' },
     'quest.crystalCaveGate.done': {
       en: 'You beat the Sea Serpent? Splendid! The way to the Iron Mountains is open now. Take this, and travel safely!',
       ja: 'うみへびを たおしたのか？みごとじゃ！これで てつの やまへの みちが ひらいたぞい。これを もって、きをつけて いくのじゃぞ！',
@@ -1396,8 +1418,10 @@
   var W_TERMS = {
     en: [[/War General Malachar/g, 'War General Gorath'], [/Darkfang Grotto/g, 'Misty Grotto'], [/Flame Cloak/g, 'Magma Cloak'], [/Ironkeep Fortress/g, 'Ironkeep'],
       [/Crystal of Wisdom/g, 'Crystal of Math Knowledge'], [/crabs in the basement/g, 'crabs in the cellar'], [/across 4 lands/g, 'across four lands'],
+      // A quick right answer takes 40% off the blow and the damage follows in the same line: "blocked the blow! 3 damage!" said both.
+      [/Your quick answer blocked the blow!/g, 'Quick answer! That made the blow much weaker!'],
       [/ defends!/g, ' guards!']],                                   // T2: the menu command is Guard (ui-overhaul.js, keypad design); Defend is the Enter key of the enemy's quiz
-    ja: [[/まぐんしょうマラカール/g, 'まぐんしょうゴラス'], [/くらやみのどうくつ/g, 'きりのどうくつ'], [/かいがんのさんごしょう/g, 'さんごのいわば'], [/さんごしょう/g, 'さんごのいわば'],
+    ja: [[/すばやい こたえで ダメージを ふせいだ！/g, 'すばやい こたえで ダメージが ぐっと へった！'], [/まぐんしょうマラカール/g, 'まぐんしょうゴラス'], [/くらやみのどうくつ/g, 'きりのどうくつ'], [/かいがんのさんごしょう/g, 'さんごのいわば'], [/さんごしょう/g, 'さんごのいわば'],
       [/アイアンキープようさい/g, 'アイアンキープ'], [/トリップワイヤ(?!ー)/g, 'トリップワイヤー'], [/ほのおのマント/g, 'マグマのマント'],
       [/かじし(?=[のにをがはも])/g, 'かじのおやかた'], [/ちえのクリスタル/g, 'さんすうのクリスタル'], [/こだい しんでん/g, 'こだいしんでん'],
       [/えいちのかんむり/g, 'ちえのかんむり'], [/まものが てごわい/g, 'モンスターが てごわい'],
@@ -1411,7 +1435,7 @@
       [/(みなみにし|にし|ひがし|きた|みなみ)にある/g, '$1に ある'],
       [/みなみにし/g, 'なんせい'], [/みなみひがし/g, 'なんとう'],
       [/きょむのほうしょくしゃ/g, 'きょむのほしょくしゃ'], [/てつこうせき/g, 'てっこうせき'], [/(^|[^お])ガエルのたて/g, '$1カエルのたて']],             // T3: 捕食者 reads ほしょくしゃ, 鉄鉱石 てっこうせき (the kana table had ほうしょくしゃ, てつこうせき); a frog alone is カエル (ガエル only after おお)      // 南西, 南東: the readings the Acts 2-5 rows already use
-    kj: [[/魔軍将マラカール/g, '魔軍将ゴラス'], [/暗闇の洞窟/g, '霧の洞窟'], [/海岸の珊瑚礁/g, '珊瑚の岩場'], [/珊瑚礁/g, '珊瑚の岩場'], [/アイアンキープ要塞/g, 'アイアンキープ'],
+    kj: [[/素早い 答えで ダメージを 防いだ！/g, '素早い 答えで ダメージが ぐっと 減った！'], [/魔軍将マラカール/g, '魔軍将ゴラス'], [/暗闇の洞窟/g, '霧の洞窟'], [/海岸の珊瑚礁/g, '珊瑚の岩場'], [/珊瑚礁/g, '珊瑚の岩場'], [/アイアンキープ要塞/g, 'アイアンキープ'],
       [/炎のマント/g, 'マグマのマント'], [/鍛冶師/g, '鍛冶の親方'], [/知恵のクリスタル/g, '算数のクリスタル'], [/古代 神殿/g, '古代神殿'],
       [/叡智の冠/g, '知恵の冠'], [/魔物が 手ごわい/g, 'モンスターが 手ごわい'], [/皮の鎧/g, '革の鎧'], [/皮で 作った鎧/g, '革で 作った鎧'], [/皮の帽子/g, '革の帽子'],
       [/大王烏賊/g, 'クラーケン'], [/海月/g, 'クラゲ'], [/飛竜/g, 'ワイバーン'], [/洞窟蜘蛛/g, '洞窟ぐも'], [/嵐の猛禽/g, 'ストームラプター'],
