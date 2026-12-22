@@ -206,7 +206,7 @@ async function vic(page, langs) {
       // boss win: the larger version with the boss's name as the kicker and confetti
       const name = await page.evaluate(() => window.__QOK.Z('monster.stormHarpy'));
       const b = await win(page, 'stormHarpy'); const bf = b.first || {};
-      rec(`vic ${lang}: a boss win is the larger version (boss name "${name}", confetti, larger headline)`, !!(bf.grand && /\bboss\b/.test(bf.cls || '') && bf.kick === name && bf.fx >= 10 && bf.headSize > f.headSize && bf.headBox && bf.headBox.x >= 6 && bf.headBox.r <= bf.vw - 6), { cls: bf.cls, kick: bf.kick, fx: bf.fx, size: [f.headSize, bf.headSize], box: bf.headBox });
+      rec(`vic ${lang}: a boss win is the larger version ("You beat ${name}!", confetti, larger headline)`, !!(bf.grand && /\bboss\b/.test(bf.cls || '') && bf.kick === (lang === 'en' ? `You beat ${name}!` : name + (lang === 'ja-kana' ? 'を たおした！' : 'を 倒した！')) && bf.fx >= 10 && bf.headSize > f.headSize && bf.headBox && bf.headBox.x >= 6 && bf.headBox.r <= bf.vw - 6), { cls: bf.cls, kick: bf.kick, fx: bf.fx, size: [f.headSize, bf.headSize], box: bf.headBox });
     }
   }
   if (langs.includes('en')) {
@@ -482,7 +482,7 @@ async function u2(page) {
     await shot(page, `u2-bosswin-${lang}`); await B.leave(page);
     const s = v.scrim;
     if (lang === 'ja-kana') rec('u2 ja-kana boss win: the boss-name kicker and the tile labels have normal letter spacing (no English tracking on Japanese)', v.ja && !!v.kick && /[぀-ヿ]/.test(v.kick) && (v.kickLs === 'normal' || v.kickLs === '0px') && (v.tileLs === 'normal' || v.tileLs === '0px'), { kick: v.kick, kickLs: v.kickLs, tile: v.tile, tileLs: v.tileLs });
-    else rec('u2 en boss win: English keeps its wide tracking on the kicker and the tile labels', !v.ja && parseFloat(v.kickLs) >= 2 && parseFloat(v.tileLs) >= 1, { kick: v.kick, kickLs: v.kickLs, tileLs: v.tileLs });
+    else rec('u2 en boss win: the kicker is a sentence with close tracking (owner 2026-12-22), the tile labels keep the wide one', !v.ja && /^You beat .+!$/.test(v.kick) && parseFloat(v.kickLs) < 1.5 && parseFloat(v.tileLs) >= 1, { kick: v.kick, kickLs: v.kickLs, tileLs: v.tileLs });
     rec(`u2 ${lang} victory dim layer: one screen (covers the viewport, at most 64 px beyond it on each side)`, !!s && s.x <= 0 && s.y <= 0 && s.x + s.w >= v.vw && s.y + s.h >= v.vh && s.w <= v.vw + 130 && s.h <= v.vh + 130, { scrim: s, vw: v.vw, vh: v.vh });
   }
 }

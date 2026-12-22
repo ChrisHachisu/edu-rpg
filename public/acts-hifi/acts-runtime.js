@@ -1224,8 +1224,8 @@
       kj: 'よく 来た、若き 勇者よ！わしは この 村の 長老じゃ。昔 お前の おばあさんが 魔王を 封印したのじゃ。' },
     'intro.elder2': {
       en: 'Now Demon King Malachar is awake, and he stole the world\'s knowledge! Books are blank. Nobody can remember their lessons.',
-      ja: 'じゃが まおうマラカールが めを さまし、せかいの ちしきを ぬすみおった！ほんは まっしろ、みんな なにも おぼえておらん。',
-      kj: 'じゃが 魔王マラカールが 目を 覚まし、世界の 知識を 盗みおった！本は 真っ白、みんな 何も 覚えておらん。' },
+      ja: 'その まおうマラカールが めを さまし、せかいの ちしきを ぬすみおった！ほんは まっしろ、みんな なにも おぼえておらん。',
+      kj: 'その 魔王マラカールが 目を 覚まし、世界の 知識を 盗みおった！本は 真っ白、みんな 何も 覚えておらん。' },
     'dungeon.demonCastle.boss.dialog3': {
       en: '"Your grandmother sealed me away once. It will not happen again!"',
       ja: '「おまえの おばあちゃんには いちど ふういんされた…だが にどめは ないぞ！」',
