@@ -761,6 +761,8 @@ body.qok-dialogue #qok-field-hud #qfh-dialog{bottom:calc(env(safe-area-inset-bot
 #qok-quest-completion .qqc-emblem{width:54px;height:54px;margin-bottom:10px;fill:#b89b5920;stroke:#d8bf7a;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
 #qok-quest-completion h2{margin:4px 0 8px;color:#f2dfa8;font-size:28px;font-weight:700;line-height:1.2;}
 #qok-quest-completion .qqc-title{margin:0 0 19px;color:#e8e2d4;font-size:17px;font-weight:700;line-height:1.4;}
+#qok-quest-completion .qqc-say{margin:-7px 2px 17px;color:#d3dadd;font-size:14px;line-height:1.5;text-align:left;}
+#qok-quest-completion .qqc-say b{display:block;color:#d8bf7a;font-size:13px;}
 #qok-quest-completion .qqc-rewards{display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));border-top:1px solid #786a46;border-bottom:1px solid #786a46;padding:14px 0;gap:10px;}
 #qok-quest-completion .qqc-rewards:empty{display:none;}
 #qok-quest-completion .qqc-rewards span{min-width:0;color:#bfc7cc;}

@@ -719,6 +719,16 @@
         return r;
       };
     }
+    // KID6 (22 Dec 2026): a person whose warning is over says so. The bundle knows ".act2/.act3/.act5done" lines for Act 1's people
+    // only, so the Oasis Elder went on sending her to a guardian she had already beaten. Before the first flag = the bundle's line.
+    if (typeof s.getProgressiveDialogue === 'function') {
+      var prog = s.getProgressiveDialogue;
+      s.getProgressiveDialogue = function (npc) {
+        var L = npc && W_LATER[npc.dialogueKey];
+        for (var i = 0; L && i < L.length; i++) if (L[i][0].every(bossDown)) { var t = text(L[i][1]); if (t) return t; }
+        return prog.apply(this, arguments);
+      };
+    }
     // Directions the bundle's text gives by the OLD map ("the Shadow Cave lies just north" of a town it
     // is now west of): a message that is exactly the bundle's text for a key the index re-words
     // (`strings` rows `geo.<bundle key>`, EN / kana / kanji), in the player's language, is shown as
@@ -991,9 +1001,20 @@
     if (!T.offer) return lines;
     var off = zB(T.base + '.questOffer'), ask = qAsk(T.offer), own;
     if (off && ask && lines.indexOf(off) >= 0) { stats.questWords = (stats.questWords || 0) + 1; return lines.map(function (l) { return l === off ? ask : l; }); }
-    if (!off && lines.length === 1 && lines[0] === zB(T.offer.descriptionKey) && (own = qOwn(s, T)) && own !== lines[0]) { stats.questWords = (stats.questWords || 0) + 1; return [own, lines[0]]; }
+    if (!off && lines.length === 1 && lines[0] === zB(T.offer.descriptionKey) && (own = qOwn(s, T)) && own !== lines[0]) { stats.questWords = (stats.questWords || 0) + 1; return [own, ask || lines[0]]; }
     return lines;
   }
+  // KID6 (22 Dec 2026): what this person says for the quest she is handing in now, for the Quest Complete card (ui-overhaul.js
+  // showQuestCompletion): the quest's own thanks (W_FIX quest.<id>.done), else the person's ".questComplete" line, else nothing.
+  window.__QOK_ACTS_THANKS__ = function (npc) {
+    var m = qm(), p = pstate(), act = npc && m && p ? m.getActiveQuests(p) : [];
+    for (var i = 0; i < act.length; i++) {
+      if (act[i].turnInNpcId !== npc.id || !m.isQuestReady(act[i].id, p)) continue;
+      var t = text('quest.' + act[i].id + '.done') || zB(String(npc.dialogueKey || '').replace('.greeting', '') + '.questComplete');
+      return t ? wText(t) : null;
+    }
+    return null;
+  };
   // COMPASS. The bundle asks its active quests in order and then its story chain. The same order is
   // kept, one quest at a time, so a quest can be passed over or re-aimed.
   function hereAct(s) {
@@ -1024,7 +1045,9 @@
       var d = qdef(all[i]); if (!d) continue;
       var pr = (p.questProgress || {})[d.id] || {}, ready = m.isQuestReady(d.id, p), t;
       if (d.id === 'kikisRescue') {                       // Kiki is at Haven's Edge and in Greenhollow; in between the story chain leads on
-        if (act === 5 && (pr.hauntedForest || 0) >= 1 && (t = doorAt('havensEdge'))) return t;
+        // KID6 (22 Dec 2026): not before Last Bastion, the first town out of the Volcanic Forge: The Four Relics starts there, and the
+        // needle led straight past its door to a town three times as far.
+        if (act === 5 && flag('compass.visited.lastBastion') && (pr.hauntedForest || 0) >= 1 && (t = doorAt('havensEdge'))) return t;
         if (act === 1 && (pr.hauntedForest || 0) >= 1) return only([d.id]);     // the bundle's answer: the Greenhollow Kiki
         continue;
       }
@@ -1139,6 +1162,73 @@
       kj: '村を 出たら 画面の 上を 見るのじゃ。地図で 今 いる 場所が わかるぞ。コンパスの 金の 針は 次に 行く 場所を 指しておる。針の 方へ 進むのじゃ、勇者よ！' },
     // After the Haunted Forest this step stays open for two whole acts, and the compass leads on past it: say where she is.
     'quest.kikisRescue.obj2': { en: 'Find Kiki in Greenhollow or Haven\'s Edge', ja: 'キキを さがす（グリーンホロウむらか あんそくのふち）', kj: 'キキを 探す（グリーンホロウ村か 安息の淵）' },
+    // KID6 (22 Dec 2026): what the people of Acts 3 to 5 say once the thing they warn about is done (W_LATER below), and the
+    // Forgemaster asking for his materials himself (the bundle showed the quest card, "The Forgemaster needs ...", as his words).
+    'quest.flameCloak.ask': {
+      en: 'Will you fetch materials for my forge? You find them in the Ember Mines. Go through the Magma Tunnels, then northeast.',
+      ja: 'わしの かじばの ために ざいりょうを とってきてくれんか？ひのこのこうざんに あるぞ。マグマトンネルを ぬけて ほくとうへ いくのじゃ。',
+      kj: 'わしの 鍛冶場の ために 材料を 取ってきてくれんか？火の粉の鉱山に あるぞ。マグマトンネルを 抜けて 北東へ 行くのじゃ。' },
+    'quest.demonBarracksQuest.ask': {
+      en: 'Will you help us? Beat 10 demons for me. Many hide in the Demon Barracks, far to the south. Keep out of the guards\' lantern light!',
+      ja: 'てつだって くれるか？あくまを 10たい たおしてくれ。とおい みなみの まぞくの へいしゃに たくさん いるぞ。みはりの ランタンに てらされるな！',
+      kj: '手伝って くれるか？悪魔を 10体 倒してくれ。遠い 南の 魔族の 兵舎に たくさん いるぞ。見張りの ランタンに 照らされるな！' },
+    'quest.flameCloak.done': {
+      en: 'Fine materials! Now my forge can burn again. Take this, hero. You have earned it!',
+      ja: 'いい ざいりょうじゃ！これで また かじばの ひを もやせるぞ。ゆうしゃよ、おれいじゃ。うけとってくれ！',
+      kj: 'いい 材料じゃ！これで また 鍛冶場の 火を 燃やせるぞ。勇者よ、お礼じゃ。受け取ってくれ！' },
+    'quest.demonBarracksQuest.done': {
+      en: 'Ten demons fewer! The people here can sleep again. Take this. It suits a hero like you.',
+      ja: '10たいも たおしてくれたか！これで みんな あんしんして ねむれる。うけとってくれ。おまえに ふさわしい ものだ。',
+      kj: '10体も 倒してくれたか！これで みんな 安心して 眠れる。受け取ってくれ。お前に ふさわしい ものだ。' },
+    'npc.oasisElder.later': {
+      en: 'You beat the Sand Golem! The way to the volcano is open. Ember\'s Rest lies far to the northwest. Go carefully, hero!',
+      ja: 'すなのゴーレムを たおしたか！かざんへの みちが ひらけたぞ。ひのこのやすらぎは ほくせいじゃ。きをつけて いくのじゃぞ！',
+      kj: '砂のゴーレムを 倒したか！火山への 道が 開けたぞ。火の粉の安らぎは 北西じゃ。気をつけて 行くのじゃぞ！' },
+    'npc.forgemaster.sandGolem': {
+      en: 'You beat the guardian of the Desert Tomb? Then you are ready. The magma tunnels beneath us lead north to the Volcanic Forge.',
+      ja: 'さばくのはかの ばんにんを たおしたか！ならば だいじょうぶじゃ。この したの マグマトンネルは きたの かざんのかじばに つながっておる。',
+      kj: '砂漠の墓の 番人を 倒したか！ならば 大丈夫じゃ。この 下の マグマトンネルは 北の 火山の鍛冶場に つながっておる。' },
+    'npc.forgemaster.lavaWyrm': {
+      en: 'The Lava Wyrm is gone, and the way north is open! The Volcanic Forge is the gate to the Demon King\'s land. Go when you are ready.',
+      ja: 'ようがんワイアームを たおしたか！きたへの みちが ひらいたぞ。かざんのかじばの さきは まおうの くにじゃ。じゅんびが できたら いくのじゃ。',
+      kj: '溶岩ワイアームを 倒したか！北への 道が 開いたぞ。火山の鍛冶場の 先は 魔王の 国じゃ。準備が できたら 行くのじゃ。' },
+    'npc.lavaMiner.later': {
+      en: 'You beat the Lava Wyrm? Now I can go back to work in the tunnels. Thank you, hero!',
+      ja: 'ようがんワイアームを たおしたのか？これで また トンネルで はたらけるぞ。ありがとう、ゆうしゃ！',
+      kj: '溶岩ワイアームを 倒したのか？これで また トンネルで 働けるぞ。ありがとう、勇者！' },
+    'npc.veteran.later': {
+      en: 'Excalibur and the Aegis of Dawn! You carry them just as your grandmother did. Malachar waits in the Demon Castle, to the west. Finish what she began!',
+      ja: 'エクスカリバーと あけぼののイージス！おばあさんの すがたを おもいだすぞ。まおうは にしの しろに いる。こんどこそ たおすんだ！',
+      kj: 'エクスカリバーと 暁のイージス！おばあさんの 姿を 思い出すぞ。魔王は 西の 城に いる。今度こそ 倒すんだ！' },
+    'npc.priestess.later': {
+      en: 'You found the Aegis of Dawn! Its light will keep you safe, even from the Demon King.',
+      ja: 'あけぼののイージスを みつけたのね！その ひかりが まおうからも あなたを まもってくれるわ。',
+      kj: '暁のイージスを 見つけたのね！その 光が 魔王からも あなたを 守ってくれるわ。' },
+    'npc.prophetess.later': {
+      en: 'All four relics are with you, hero. The seal of the Demon Castle will open now. Trust in everything you have learned.',
+      ja: 'よっつの でんせつの たからが そろったのね。まおうのしろの ふういんは もう ひらくわ。まなんだ ことを しんじて。',
+      kj: '四つの 伝説の 宝が そろったのね。魔王の城の 封印は もう 開くわ。学んだ ことを 信じて。' },
+    // There is no maze in front of the castle, and she can walk out of it again; its mirror rooms had no hint outside.
+    'npc.grizzledKnight': {
+      en: 'The Demon Castle lies to the north. In its mirror rooms, left and right are swapped! Be fully prepared before you go.',
+      ja: 'まおうのしろは きただ。しろの かがみの へやでは みぎと ひだりが いれかわるぞ！じゅんびを しっかり してから いけ。',
+      kj: '魔王の城は 北だ。城の 鏡の 部屋では 右と 左が 入れ替わるぞ！準備を しっかり してから 行け。' },
+    'npc.skyKeeper.later': {
+      en: 'The Storm Sentinel is gone, and the sky is calm at last. Use the Gale Shield well!',
+      ja: 'ストームセンチネルは きえ、そらが やっと しずかに なった。ゲイルシールドを たいせつに つかうのじゃぞ！',
+      kj: 'ストームセンチネルは 消え、空が やっと 静かに なった。ゲイルシールドを 大切に 使うのじゃぞ！' },
+    'npc.frostSage.later': {
+      en: 'You beat the Frost Monarch! The Crown of Wisdom suits you, young hero.',
+      ja: 'フロストモナークを たおしたか！ちえのかんむりが よく にあっておるぞ、わかき ゆうしゃよ。',
+      kj: 'フロストモナークを 倒したか！知恵の冠が よく 似合っておるぞ、若き 勇者よ。' },
+    'npc.templeScholar.later': {
+      en: 'The Sword Wraith can rest now, and Excalibur has chosen you. Your grandmother would be proud!',
+      ja: 'けんのぼうれいも これで やすめるじゃろう。エクスカリバーは おまえを えらんだのじゃ。おばあさんも よろこぶぞ！',
+      kj: '剣の亡霊も これで 休めるじゃろう。エクスカリバーは お前を 選んだのじゃ。おばあさんも 喜ぶぞ！' },
+    'npc.shadowWatcher.later': {
+      en: 'The Celestial Guardian gave you the Aegis of Dawn. The light has found its new keeper.',
+      ja: 'てんくうのしゅごしゃが あけぼののイージスを たくしたか。ひかりは あたらしい もちぬしを みつけたのじゃ。',
+      kj: '天空の守護者が 暁のイージスを 託したか。光は 新しい 持ち主を 見つけたのじゃ。' },
     'npc.mercenary': { kj: '山賊の 親分が 東の 洞窟に 隠れているらしい。みんな 探したが 見つからなかった。隠し部屋が あるに ちがいない。罠も たくさん しかけてあるそうだ。気をつけろ。' },
     'npc.skyKeeper': {                                             // T3: + the storm terrace rule (storm-terrace.js: a stone glows before its strike)
       en: 'The Storm Sentinel guards the Gale Shield at the top of the Spire. On the open terrace, a stone glows just before lightning hits it. Step off the glowing stones!',
@@ -1455,6 +1545,19 @@
   // T2. B13 / W52: a battle sentence carries the monster's name as plain text ("Dark Knight appeared!"), and two
   // monsters had that name. While the battle on screen is with one of these, its old name reads as the new one.
   var W_FOE = { knight: 'monster.knight' };
+  // Who has something new to say, and after which bosses (the furthest story step first). Rows: W_FIX.
+  var W_LATER = {
+    'npc.oasisElder': [[['sandGolem'], 'npc.oasisElder.later']],
+    'npc.forgemaster': [[['lavaWyrm'], 'npc.forgemaster.lavaWyrm'], [['sandGolem'], 'npc.forgemaster.sandGolem']],
+    'npc.lavaMiner': [[['lavaWyrm'], 'npc.lavaMiner.later']],
+    'npc.veteran': [[['swordWraith', 'celestialGuardian', 'stormSentinel', 'frostMonarch'], 'npc.veteran.later']],
+    'npc.priestess': [[['celestialGuardian'], 'npc.priestess.later']],
+    'npc.prophetess': [[['swordWraith', 'celestialGuardian', 'stormSentinel', 'frostMonarch'], 'npc.prophetess.later']],
+    'npc.skyKeeper': [[['stormSentinel'], 'npc.skyKeeper.later']],
+    'npc.frostSage': [[['frostMonarch'], 'npc.frostSage.later']],
+    'npc.templeScholar': [[['swordWraith'], 'npc.templeScholar.later']],
+    'npc.shadowWatcher': [[['celestialGuardian'], 'npc.shadowWatcher.later']]
+  };
   var W_MODE = null, W_REV = null, W_RULES = null, W_RULES_MODE = '', W_CACHE = {}, W_NCACHE = 0;
   function rawZ() { var q = window.__QOK, z = q && q.Z; return z && (z.__base || z); }
   // 'en' | 'ja' | 'kj', from the bundle's own language and the kanji flag (the kanji table answers a
