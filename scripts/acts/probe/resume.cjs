@@ -37,7 +37,8 @@ const CASES = [
   { id: 'dungeon-sunkenCellar', pos: { mapId: 'sunkenCellar', x: 15, y: 20 } },
   { id: 'dungeon-mistyGrotto', pos: { mapId: 'mistyGrotto', x: 30, y: 24 } },
   { id: 'dungeon-crystalCave', pos: { mapId: 'crystalCave', x: 20, y: 26 } },
-  // ... and records made on the floors before that: the saved cell is rock or off the map now, so she must stand at the same dungeon's way in
+  // ... and records made on the floors before that: the saved cell is rock or off the map now, so she must stand on floor at, or within 8 cells of,
+  // the same dungeon's way in (Darkfang Grotto's puts her beside the warp crystal or in the mouth, whichever the floor's mask, loading, finds first)
   { id: 'dungeon-sunkenCellar-old', pos: { mapId: 'sunkenCellar', x: 20, y: 25 }, mouth: true },
   { id: 'dungeon-mistyGrotto-old', pos: { mapId: 'mistyGrotto', x: 40, y: 26 }, mouth: true },
   { id: 'dungeon-crystalCave-old', pos: { mapId: 'crystalCave', x: 76, y: 31 }, mouth: true },
@@ -120,7 +121,7 @@ const near = (a, b, tol) => Array.isArray(a) && Array.isArray(b) && Math.abs(a[0
     const base = BASE && !c.later ? await run(BASE, c) : null, r = await run(L.URL_, c);
     const town = c.pos.mapId !== 'overworld' && !c.pos.mapId.match(/^(sunkenCellar|mistyGrotto|crystalCave)$/), art = c.later || c.pos.mapId;
     const fl = c.mouth ? DMAN.floors[c.pos.mapId + '-f1'] : null;
-    const where = fl ? r.map === c.pos.mapId && r.floor === 1 && fl.assets.concat([{ kind: 'mouth', ...fl.land.mouth }]).some(a => a.kind === 'mouth' && a.x === r.x && a.y === r.y) : r.map === c.pos.mapId && Math.abs(r.x - c.pos.x) < 0.01 && Math.abs(r.y - c.pos.y) < 0.01
+    const where = fl ? r.map === c.pos.mapId && r.floor === 1 && ((fl.assets.some(a => a.kind === 'mouth' && a.x === r.x && a.y === r.y)) || ((fl.rows[r.y + 1] || '')[r.x] === '.' && Math.hypot(r.x - fl.land.mouth.x, r.y - fl.land.mouth.y) <= 8)) : r.map === c.pos.mapId && Math.abs(r.x - c.pos.x) < 0.01 && Math.abs(r.y - c.pos.y) < 0.01
       && (!town || (r.town && r.town.art === art && r.town.ready === 'true' && (!c.cell || near(r.town.cell, c.cell, 0.1))))
       && (c.pos.mapId !== 'overworld' || (Math.abs(r.cx - c.pos.x - 0.5) < 0.2 && Math.abs(r.cy - c.pos.y - 0.5) < 0.2 && r.relocated === 0));
     const same = !base || (base.map === r.map && base.x === r.x && base.y === r.y && JSON.stringify(base.town && base.town.cell) === JSON.stringify(r.town && r.town.cell));

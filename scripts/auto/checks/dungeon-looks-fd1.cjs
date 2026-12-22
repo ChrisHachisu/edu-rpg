@@ -246,7 +246,7 @@ async function rim(page) {
     await seed(page, 'sunkenCellar', 1, at); await sleep(page, 900); await lib(page);
     const q = await page.evaluate(async ([ax, ay]) => { const sc = window.__PHASER_GAME__.scene.getScene('WorldMapScene'), D = window.__dl2, wait = () => new Promise(r => setTimeout(r, 120));
       const X = ax * 48 + 24, Y = ay * 48 + 24, obj = sc.children.list.filter(o => o.texture && o.visible && /asset/.test(o.texture.key) && Math.abs(o.x - X) < 30 && Math.abs(o.y - Y) < 60); if (!obj.length) return { none: true };
-      await D.snap('A'); obj.forEach(o => o.setVisible(false)); await wait(); await D.snap('B'); obj.forEach(o => o.setVisible(true));
+      await D.snap('A'); const G = window.__PHASER_GAME__, hide = () => obj.forEach(o => o.setVisible(false)); G.events.on('prerender', hide); await wait(); await D.snap('B'); G.events.off('prerender', hide); obj.forEach(o => o.setVisible(true));   // (the props pass shows its sprites again every tick)
       const A = D.shots.A, B = D.shots.B, v = A.view; let n = 0, strong = 0;
       for (let y = Y - 60; y < Y + 30; y++) for (let x = X - 26; x < X + 26; x++) { const px = Math.floor((x - v.x) * v.k), py = Math.floor((y - v.y) * v.k); if (px < 0 || py < 0 || px >= A.width || py >= A.height) continue; n++; const o = (py * A.width + px) * 4;
         if (Math.max(Math.abs(A.data[o] - B.data[o]), Math.abs(A.data[o + 1] - B.data[o + 1]), Math.abs(A.data[o + 2] - B.data[o + 2])) > 30) strong++; }

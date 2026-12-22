@@ -203,7 +203,7 @@
   }
   function rimsTick(sc){
     for(var i=S.rims.length-1;i>=0;i--){ var e=S.rims[i], t=e.target, im=e.img;
-      if(!alive(t) || !alive(im)){ kill(im); if(t) t.__d4rim=null; S.rims.splice(i,1); continue; }
+      if(!alive(t) || !alive(im)){ kill(im); if(t && t.__d4rim===e) t.__d4rim=null; S.rims.splice(i,1); continue; }   // (only its own: a new rim may already stand in its place, and forgetting that one drew the rim twice)
       if(e.fixed){ var dk=fogT(sc,im.x,im.y); im.setAlpha(e.base*dk).setVisible(dk>0.03); e.alpha=im.alpha; continue; }
       var R=e.R, k=(t.displayHeight||1)/R.h, fx=t.flipX?-1:1;
       var ox=t.originX, oy=t.originY; if(t.flipX) ox=1-ox;
