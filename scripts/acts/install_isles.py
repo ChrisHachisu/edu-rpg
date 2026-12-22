@@ -176,6 +176,8 @@ def isle(isle_id, src, fix, out, marks=None):
             sys.exit('FAIL %s: arrival cells in ground pieces %s, road %s, paved share %.2f (need 0.80). Fix the marks (open/block/roadSeeds) or pass --fix.' % (isle_id, ids, 'found' if road else 'NOT found', paved))
         keep = np.kron(lab == ids['portal'], np.ones((24, 24), bool))                  # ground that no open cell reaches is not ground
         pl, _ = ndi.label(walk); walk &= np.isin(pl, np.unique(pl[keep & walk]))
+        c1 = soles(walk, n); lab, _ = ndi.label(c1)                                     # nor is an open cell she cannot walk to a cell at a time (a pocket behind trees): a rescued save must never land there
+        for y, x in zip(*np.nonzero(c1 & (lab != lab[A['portal'][1], A['portal'][0]]))): walk[y * 24 + 24:y * 24 + 28, x * 24 + 8:x * 24 + 18] = False
         marks_out = {'portal': M['portal'], 'village': M['village'], 'dungeon': M['dungeon'], 'arrive': A, 'bundle': BUNDLE, 'road': road,
                      'villageMap': VILLAGE_OF[isle_id], 'dungeonMap': DUNGEON_OF[isle_id], 'shiftPx': [sx, sy], 'marks': 2}
         if M.get('fadePx'): marks_out['sea'] = sea

@@ -39,7 +39,15 @@ road one cell wide). The game now takes the places from the painting; nothing is
 3. `python3 scripts/acts/install_isles.py isle <isle> <painting.png>`: stops with FAIL if the three arrival cells are not
    on one piece of ground or under 80% of the found road is paved. LOOK at `public/acts-hifi/isles/<isle>-walk-qa.jpg`:
    red = blocked, yellow dots = road cells at her feet, squares = doors, rings = arrivals. Then delete the QA sheet.
-4. Village: `python3 scripts/acts/install_isles.py village <village> <painting.png>`. If the square has no save crystal,
+   More marks when the paint needs them (px of the SHIFTED 1920 px plate unless noted; see `marks/stormreachIsles.json`,
+   `marks/twilightRealm.json`): `blockPolys` (the foot of a tree, boulder, hut or massif the colours missed), `blockPx` (the same
+   as rectangles), `fadePx` (the plate runs out into one colour, `sea` in isles.json: for cloud or mist around the isle, or land
+   that runs off the painting), `patches` ([x0,y0,x1,y1,dx,dy] in px of the UNshifted plate: lays the painting's own paint over a
+   thing that stands in the road), `roadLine` (corner cells of the road when paving and grass are too alike for the search).
+   Open cells she cannot walk to a cell at a time are closed by the script (Frostfall had ten).
+4. Village: `python3 scripts/acts/install_isles.py village <village> <painting.png>`.
+   When the painter left the guide's lanes give `openRects` / `solidRects` (colour samples), `blockRects` and `blockPolys` in cells
+   (fractions allowed; `marks/twilightVillage.json`). If the square has no save crystal,
    `marks/<village>.json` sets the game's own crystal into the picture (see `marks/frostfallVillage.json`); the same file
    may override `startCell`, `savePoint`, `shopSpot`, `healer`, `villager`, `shopkeeper` when the houses moved.
 5. Manifests: on the Mac `python3 scripts/build_acts_hifi_manifest.py` (needs cv2; in the cloud add the village id to

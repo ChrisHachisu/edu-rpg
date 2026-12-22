@@ -10,7 +10,8 @@
   "lastBastion",
   "oasisHaven",
   "ruinsCamp",
-  "stormreachVillage"
+  "stormreachVillage",
+  "twilightVillage"
  ],
  "hosts": {
   "cinderwatch": "embersRest"
