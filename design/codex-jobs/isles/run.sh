@@ -6,6 +6,7 @@
 #   ./run.sh                     every job, in order
 #   ./run.sh sample              the SAMPLE: isle-frostfallPeaks + village-frostfallVillage
 #   ./run.sh isle-twilightRealm  one job (any brief name without .md)
+#   ./run.sh detail-frostfallPeaks   the four detail quarters of one isle (DETAIL.md; never part of a plain ./run.sh)
 #   TRIES=2 ./run.sh             tries per job (default 3; a try whose output exists is skipped)
 #   MODEL=... ./run.sh           override the model (default gpt-5.6-sol)
 #
@@ -36,6 +37,9 @@ JOBS=(
   "village-twilightVillage      $A/style-town-hauntedVillage.jpg $G/twilightVillage-guide.png $A/dungeon-twilightDungeon.jpg $A/style-overworld-act5.jpg"
 )
 
+# DETAIL PASS (DETAIL.md): the four quarter jobs of an isle, written by tools/make_detail_jobs.py into detail/<isle>/jobs.txt
+for f in detail/*/jobs.txt; do [ -f "$f" ] && while IFS= read -r line; do [ -n "$line" ] && JOBS+=("$line"); done < "$f"; done
+
 run_one() {   # name images...
   local name="$1"; shift
   local brief="briefs/$name.md"
@@ -64,5 +68,6 @@ want="${1:-}"
 for j in "${JOBS[@]}"; do
   # shellcheck disable=SC2086
   set -- $j
+  case "$1" in detail-*) if [ "$want" = "$1" ] || [ "${1%-q[0-3]}" = "$want" ]; then run_one "$@"; fi; continue;; esac   # detail jobs run only when asked for by name
   if [ -z "$want" ] || [ "$want" = "$1" ] || { [ "$want" = sample ] && case "$1" in *[Ff]rostfall*) true;; *) false;; esac; }; then run_one "$@"; fi
 done
