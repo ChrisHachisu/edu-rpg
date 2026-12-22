@@ -1104,6 +1104,21 @@
   // W_TERMS give ONE name to a thing the bundle calls by several (docs: autoloop/day4/words/REPORT-T.md).
   // Both are checked by scripts/auto/checks/words.cjs. The kill switch (qok-multiact-hifi=0) removes them.
   var W_FIX = {
+    // STORY (22 Dec 2026): lines that sent a child the wrong way or told of things that have not happened yet. The needle
+    // points at the next stop, not at north, and neither map nor compass shows inside a town. The three .act3 lines are
+    // spoken from the fall of the Shadow Cave's dragon on, before the desert has been reached.
+    'npc.elder.gaveMap': {
+      en: 'When you leave the village, look at the top of the screen. The map shows where you are. The gold needle of the compass points to the place you should go next. Follow it, young hero!',
+      ja: 'むらを でたら がめんの うえを みるのじゃ。ちずで いま いる ばしょが わかるぞ。コンパスの きんの はりは つぎに いく ばしょを さしておる。はりの ほうへ すすむのじゃ、ゆうしゃよ！',
+      kj: '村を 出たら 画面の 上を 見るのじゃ。地図で 今 いる 場所が わかるぞ。コンパスの 金の 針は 次に 行く 場所を 指しておる。針の 方へ 進むのじゃ、勇者よ！' },
+    'npc.elder.greeting.act3': { en: 'You beat the dragon of the Shadow Cave! Now go to the desert, far to the northeast. Look for the town of Oasis Haven.',
+      ja: 'かげのどうくつの ドラゴンを たおしたか！つぎは ほくとうの さばくじゃ。とおいが、オアシスのやかたと いう まちを さがすのじゃ。', kj: '影の洞窟の ドラゴンを 倒したか！次は 北東の 砂漠じゃ。遠いが、オアシスの館と いう 町を 探すのじゃ。' },
+    'npc.villager1.act3': { en: 'You beat a real dragon?! You are amazing!', ja: 'ほんものの ドラゴンを たおしたの？すごいね！', kj: '本物の ドラゴンを 倒したの？凄いね！' },
+    'npc.villager2.act3': { en: 'I heard the mountains are safe now. Amazing!', ja: 'やまが あんぜんに なったって！すごい！', kj: '山が 安全に なったって！凄い！' },
+    'npc.fisherman': { en: 'I lost my best rod in the old cellar west of the village. Something big moved in down there... a giant crab, maybe?',
+      ja: 'にしの ふるい ちかしつに だいじな つりざおを わすれちまってな。なんか おおきなのが おるらしい…おおガニかもしれん。', kj: '西の 古い 地下室に 大事な 釣り竿を 忘れちまってな。何か でかいのが おるらしい…大ガニかもしれん。' },
+    'npc.wisewoman': { en: 'The Misty Grotto lies to the west. Defeat the Giant Toad there to unseal the Crystal Cave to the north. That\'s where the first crystal shard awaits!',
+      ja: 'にしに きりのどうくつが あるの。おおガエルを たおせば きたの すいしょうのどうくつの ふういんが とけるわ。さいしょの クリスタルのかけらは そこよ。', kj: '西に 霧の洞窟が あるの。大ガエルを 倒せば 北の 水晶の洞窟の 封印が 解けるわ。最初の クリスタルのかけらは そこよ。' },
     'npc.mercenary': { kj: '山賊の 親分が 東の 洞窟に 隠れているらしい。みんな 探したが 見つからなかった。隠し部屋が あるに ちがいない。罠も たくさん しかけてあるそうだ。気をつけろ。' },
     'npc.skyKeeper': { ja: 'とうの てっぺんに ストームセンチネルが おる。ゲイルシールドを まもっておるのじゃ。ゆうかんな ものだけが たどりつけるぞ。' },
     'sign.oasisHavenFork': { ja: '← オアシスのやかた\n↓ さんぞくのアジト\n↑ やけたいせき', kj: '← オアシスの館\n↓ 山賊のアジト\n↑ 焼けた遺跡' },

@@ -55,14 +55,18 @@ async function dungeonAuthored(id, doorName, script, args = []) {
   return sv;
 }
 async function town(doorName, fn) { await S.travel(doorName); if (!(await S.enterTown(doorName))) return false; await S.shot(`${door(doorName).virtual || door(doorName).mapId}-in`); await fn(); await S.leaveTown(); return true; }
+// STORY (22 Dec 2026): the dial is an overworld thing (the bundle turns compassEnabled off on every other map, the portal isles
+// included), and its answer depends on the act she stands in. Asked anywhere else the function gives a bearing no player ever
+// sees, so every compass check says whether the dial is really on screen, and fails if it is not.
+const dialOn = () => S.ev(() => { const w = window.__PHASER_GAME__.scene.getScene('WorldMapScene'), e = document.getElementById('qfh-compass'); return w.currentMapId === 'overworld' && !!w.compassEnabled && !!(e && e.getBoundingClientRect().width > 0); });
 async function compassIs(what, mapIdOrDoor) {
-  const s = await S.st(); const d = door(mapIdOrDoor);
+  const s = await S.st(); const d = door(mapIdOrDoor); s.dial = await dialOn(); if (!s.dial) s.compass = null;
   S.rec(`compass points at ${what}`, !!s.compass && s.compass.ox === d.at[0] && s.compass.oy === d.at[1], { compass: s.compass, door: d.at });
 }
 // The compass with one optional quest set aside (the bundle points at an active quest's target first).
 async function compassIsWithout(q, what, mapIdOrDoor) {
   const d = door(mapIdOrDoor);
-  const c = await S.ev(q => { const s = window.__GAME_STATE__.player.state, w = window.__PHASER_GAME__.scene.getScene('WorldMapScene'), a = s.activeQuests.slice();
+  const c = !(await dialOn()) ? null : await S.ev(q => { const s = window.__GAME_STATE__.player.state, w = window.__PHASER_GAME__.scene.getScene('WorldMapScene'), a = s.activeQuests.slice();
     s.activeQuests = a.filter(x => x !== q); try { const t = w.getCompassTarget(); return t ? { ox: t.ox, oy: t.oy } : null; } finally { s.activeQuests = a; } }, q);
   S.rec(`compass points at ${what} (optional ${q} set aside)`, !!c && c.ox === d.at[0] && c.oy === d.at[1], { compass: c, door: d.at });
 }
@@ -106,7 +110,10 @@ SEGS.a1 = async () => {
 };
 SEGS.a1b = async () => {                       // Crystal Cave: the way from Act 1 into Act 2
   await S.open(JSON.parse(fs.readFileSync(IN, 'utf8'))); await S.buff();
-  const ok = await dungeonGenerated('crystalCave', 'crystalCave', { want: s => s.bosses.includes('serpent') });
+  // STORY (22 Dec 2026): the cave is an authored floor set since 11 Dec, and its crystal walls open only when the crystals are
+  // touched in the plaque's order, which the generated-floor solver does not know. dungeon_authored.cjs reads and solves them.
+  await dungeonAuthored('crystalCave', 'crystalCave', 'dungeon_authored.cjs', ['crystalCave:full']);
+  S.rec('the Sea Serpent is beaten', (await S.st()).bosses.includes('serpent'), (await S.st()).bosses);
   const s = await S.st(); await S.shot('act2-arrival');
   S.rec('Crystal Cave lets her out on the Act 2 side', s.map === 'overworld' && s.x === door('Crystal Cave (Act 2 side)').exit[0] && s.y === door('Crystal Cave (Act 2 side)').exit[1], [s.map, s.x, s.y]);
   // Owner's ruling, 3 Dec 2026 (packet 1, c2 = b): the Sage's report waits in the quest log; the compass goes on to Ironkeep.
@@ -252,6 +259,13 @@ async function isle(id, portal, script) {          // a portal on the overworld,
   if (!sv) throw new Error('no record back from ' + script);
   await S.open(sv); await S.inject(); await L.noEncounters(S.page); return true;
 }
+// Off the isle again on foot, as a player goes: down to its south edge and out by the portal's own exit cell. The isle is the
+// bundle's stepped map (arrow keys, a tile at a time).
+async function leaveIsle(portal) {
+  const d = door(portal); await S.dismissAll(); const w = await S.ev(() => window.__P.walk((x, y) => x === 20 && y === 39, 'portal-overworld', { maxMs: 90000 }));
+  await S.page.waitForTimeout(3000); await S.inject(); await L.noEncounters(S.page); await S.dismissAll(); const s = await S.st();
+  S.rec(`walks off the isle: back on the overworld at ${portal}`, s.map === 'overworld' && s.x === d.exit[0] && s.y === d.exit[1], { walk: w.why, at: [s.map, s.x, s.y], want: d.exit });
+}
 // A quest step with a person: talk (twice if the first line was another one), and check the quest moved.
 async function questTalk(npc, kind, q, label) {
   let r = await S.talk(npc, { label: `${label} (${kind} ${q})` });
@@ -309,12 +323,17 @@ SEGS.a5b = async () => {
   await S.open(load()); await S.buff();
   await compassIsWithout('kikisChallenge', 'the first portal (Stormreach Isles), after Continue', 'Portal - Stormreach Isles');
   await isle('stormreachSpire', 'Portal - Stormreach Isles', 'mech/storm-terrace.cjs');
+  await leaveIsle('Portal - Stormreach Isles');
   await compassIsWithout('kikisChallenge', 'the next portal (Frostfall Peaks)', 'Portal - Frostfall Peaks');
   await isle('frostfallCavern', 'Portal - Frostfall Peaks', 'mech/push-ice.cjs');
+  await leaveIsle('Portal - Frostfall Peaks');
   await compassIsWithout('kikisChallenge', 'the next portal (Sunken Temple)', 'Portal - Sunken Temple');
   await isle('sunkenTempleDungeon', 'Portal - Sunken Temple', 'mech/maze-hunter.cjs');
+  await leaveIsle('Portal - Sunken Temple');
   await compassIsWithout('kikisChallenge', 'the next portal (Twilight Realm)', 'Portal - Twilight Realm');
   await isle('twilightDungeon', 'Portal - Twilight Realm', 'mech/matching-portals.cjs');
+  await leaveIsle('Portal - Twilight Realm');
+  await compassIsWithout('kikisChallenge', 'the Demon Castle (four relics)', 'Demon Castle');
   const s = await S.st(); const need = ['excalibur', 'aegisOfDawn', 'galeShield', 'crownOfWisdom'];
   const eq = await S.ev(() => ({ ...window.__GAME_STATE__.player.state.equipment }));
   S.rec('the four portal guardians left the four relics the Demon Castle asks for', need.every(n => s.inv.includes(n) || Object.values(eq).includes(n)), { inv: s.inv, eq });
