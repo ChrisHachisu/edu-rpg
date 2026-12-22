@@ -515,6 +515,22 @@
       var qq = left / span; b2.setVisible(true).setAlpha(Math.min(1, qq + 0.2) * (0.82 + 0.18 * Math.sin(S.tick * 31 + i)));
       f2.setVisible(true).setAlpha(Math.min(1, qq * 1.1)).setScale(0.7 + 0.7 * (1 - qq)); }
   }
+  // The storm is the Storm Sentinel's: once she is beaten it never strikes on her floor again (22 Dec 2026: bolts beside the way out
+  // threw the hero back off it, 2 of 3 grade 3 runs). Read from the story flag every tick, so it holds from the end of the fight and
+  // after a reload or a later visit. The floors below keep their storm.
+  function stormOver(ctx) {
+    var S = ctx.state;
+    if (S.bossFloor === undefined) { var as = (ctx.plan && ctx.plan.assets) || [], i; S.bossFloor = false; for (i = 0; i < as.length; i++) if (as[i].kind === 'boss') S.bossFloor = true; }
+    return S.bossFloor && !!ctx.bossDown && !!ctx.bossDown();
+  }
+  function hush(ctx) {                                                       // no glow, no bolt, no flash: whatever was lit when the fight began goes dark
+    var S = ctx.state, sp = S.spr, k, i, v;
+    S.K.quiet(ctx.scene); S.pick = null; S.was = {}; S.over = true;
+    if (!sp || sp.hushed) return;
+    for (k in sp) { v = sp[k]; if (k === 'masks' || !v) continue; v = Array.isArray(v) ? v : [v];
+      for (i = 0; i < v.length; i++) if (v[i] && typeof v[i].setVisible === 'function') v[i].setVisible(false); }
+    sp.hushed = true;
+  }
   function ptick(ctx, dt) {
     var S = ctx.state, K = S.K, Tm = S.Tm, t0 = S.tick;
     K.quiet(ctx.scene);
@@ -558,7 +574,7 @@
 
   D.register('storm-terrace', {
     logic: { model: model, kidScale: kidScale, thin: thin, spireOpt: spireOpt, groupAt: groupAt, striking: striking, glowing: glowing,
-      patchOn: patchOn, ptiming: ptiming, pmodel: pmodel, choose: choose, pphase: pphase, struckCell: struckCell, REACT: REACT, KID_PX_S: KID_PX_S },
+      patchOn: patchOn, ptiming: ptiming, pmodel: pmodel, choose: choose, stormOver: stormOver, pphase: pphase, struckCell: struckCell, REACT: REACT, KID_PX_S: KID_PX_S },
     load: function (ctx) { ready(ctx); },
     unload: function (ctx) {                                                   // the groups' soft pictures are named for this floor: they go with it (a return draws them again)
       var S = ctx.state, sp = S && S.spr, tm = ctx.scene && ctx.scene.textures, g, i;
@@ -571,6 +587,7 @@
     },
     tick: function (ctx, dt) {
       if (!ready(ctx)) return;
+      if (stormOver(ctx)) return hush(ctx);
       if (ctx.state.mode === 'patch') return ptick(ctx, dt);
       var S = ctx.state, K = S.K, M = S.M, t0 = S.tick;
       K.quiet(ctx.scene);
