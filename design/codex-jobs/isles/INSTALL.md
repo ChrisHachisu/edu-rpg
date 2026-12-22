@@ -22,6 +22,32 @@ State on 22 Dec 2026 (workers ISLES, then ISLERT). Tested = run here; UNVERIFIED
 7. Sharpness: if the installed isle reads coarse beside the overworld, DETAIL.md has the detail pass (4 pictures an isle).
 `--out DIR` on either command writes a preview tree instead of `public/`.
 
+## The painting's own places (ISLE2, 22 Dec 2026): do this for EVERY isle
+A painter does not keep to the layout guide (Frostfall try 3: cave 5 cells east, village and portal 3 to 4 cells north,
+road one cell wide). The game now takes the places from the painting; nothing is warped. Per isle, the same five steps:
+1. Grid sheet: `python3 scripts/acts/install_isles.py isle <isle> <painting.png> --grid --out /tmp/g` and open `/tmp/g/<isle>-grid.jpg`
+   (the painting under numbered 48 px cells).
+2. Fill `design/codex-jobs/isles/marks/<isle>.json` by eye (copy `marks/frostfallPeaks.json`):
+   - `shiftPx` [dx,dy]: move the picture so the road runs down the middle of a cell column and her soles (the bottom edge
+     of her cell) fall on the horizontal road. Rerun step 1 with the marks file in place to see the shifted grid.
+   - `portal`, `village`, `dungeon`: the cell she steps INTO (disc centre, gate arch, dark of the mouth);
+     `arrive`: the cell she stands on coming out (portal: the disc cell itself; village: the road cell under the gate;
+     dungeon: the step in front of the mouth).
+   - `roadSeeds`: five or six cells that are plainly paved. `openRects` / `solidRects`: a few rectangles of plain ground
+     and of sea, massif, trees, pond, buildings (colour samples for the classifier; they force nothing).
+   - `open` / `block` (single cells) and `blockRects` (plateau tops that read as ground) only after looking at the QA sheet.
+3. `python3 scripts/acts/install_isles.py isle <isle> <painting.png>`: stops with FAIL if the three arrival cells are not
+   on one piece of ground or under 80% of the found road is paved. LOOK at `public/acts-hifi/isles/<isle>-walk-qa.jpg`:
+   red = blocked, yellow dots = road cells at her feet, squares = doors, rings = arrivals. Then delete the QA sheet.
+4. Village: `python3 scripts/acts/install_isles.py village <village> <painting.png>`. If the square has no save crystal,
+   `marks/<village>.json` sets the game's own crystal into the picture (see `marks/frostfallVillage.json`); the same file
+   may override `startCell`, `savePoint`, `shopSpot`, `healer`, `villager`, `shopkeeper` when the houses moved.
+5. Manifests: on the Mac `python3 scripts/build_acts_hifi_manifest.py` (needs cv2; in the cloud add the village id to
+   `towns` in `public/acts-hifi/manifest.json` by hand), then `write_gate_manifest.py` and `--check`; build a cloud dist and
+   run `scripts/auto/checks/isles.cjs` (walks every installed isle by its marks), `isle-skip.cjs`, `automap.cjs`.
+Runtime: `acts-runtime.js` "MARKS" and `isleArrival`. An isle entry without `arrive` keeps the bundle's cells as before.
+Tested on the real Frostfall paintings: isles.cjs 27 pass, 0 fail.
+
 ## What is tested (in the rendered game, one Chromium, stand-in pictures = the layout guides, put into a cloud dist
 by `tools/standin_dist.sh`; nothing of the stand-in is in public/)
 - PASS `scripts/auto/checks/isles.cjs`, 26 of 26: portal -> isle (plate drawn, no pines/peaks/canopy/props, painting
