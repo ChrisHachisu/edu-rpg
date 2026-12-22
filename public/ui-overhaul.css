@@ -709,6 +709,8 @@
 #qok-field-hud #qfh-quest-toggle{appearance:none;display:flex;align-items:center;gap:7px;width:100%;min-height:44px;padding:8px 9px;border:0;border-radius:0;background:transparent;color:#c9a961;font-family:inherit;font-size:13px;font-weight:500;line-height:1.35;text-align:left;}
 #qok-field-hud #qfh-quest-toggle>svg:first-child{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;flex:none;}
 #qok-field-hud #qfh-quest-toggle .qfq-chevron{width:12px;height:12px;margin-left:auto;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;opacity:.75;transition:transform .16s ease-out;}
+/* VP-11: on a 375 px screen (iPhone SE) the open 156 px list covered the hero's left side, 155 px in. */
+@media(max-width:380px){#qok-field-hud #qfh-quest:not(.collapsed){width:140px;}}
 #qok-field-hud #qfh-quest.collapsed{width:44px;height:44px;}
 #qok-field-hud #qfh-quest.collapsed #qfh-quest-toggle{justify-content:center;padding:7px;}
 #qok-field-hud #qfh-quest.collapsed #qfh-quest-toggle>span,#qok-field-hud #qfh-quest.collapsed .qfq-chevron{display:none;}

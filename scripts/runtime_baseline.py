@@ -196,7 +196,7 @@ ACT1_OVERLAY_FILES = {
     # bundled rather than fetched; the short version is that it never reached the phone at all.
     # Like ui-overhaul.js above, first override of this file since the baseline was frozen.
     "ui-overhaul.css": (
-        108352, "e08e9fbd6e6af7d8bf01468690dfddfe535beea80d789dcd21e30666a2d1faba"),
+        108539, "e7c116f6fc65883d4312a838d07b65689b8a2fdfdc2903cb173a3e7d654857b6"),
 }
 # 2026-08-06, owner-picked ("Charcoal & Gold Leaf", direction 4 of
 # design/ui-overhaul/chic-style-board.html): the chrome the theme needs on disk rather than
@@ -474,7 +474,7 @@ ACT1_TOWN_FILES = {
     # Selected male town protagonist, using the existing approved sheet.
     "act1-hifi/hero-g3/hero-act1-male-walk-8x3-64-g3.png": (125699, "02162ba11fec942c3524fd0c528f66be8ee86e7bb574c196dbeb93b99f37b90b"),
     "act1-hifi/town.html": (
-        73204, "bf114f19280f41e2d9e917d96683921a01fe2301f6de4b68febf7e4abceb5a35"),
+        74546, "c8415621a536b4d04a3da55a69bfbf4acb2dd166e9555c4ba5b7c087974798e2"),
     "act1-hifi/town/portSapphire-town.json": (
         13579, "530cc5f02f4d6b84b3170e9c3e76e4456351ab18c7b011ce241de23a391dfcac"),
     "act1-hifi/town/portSapphire-walkable.json": (
