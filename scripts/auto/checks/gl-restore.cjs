@@ -53,10 +53,12 @@ const walk = async (page, dy, until) => { for (let i = 0; i < 14; i++) { await L
     try {
       const b0 = await ground(page);
       const inn = await walk(page, -1, m => m !== 'overworld'); await page.waitForTimeout(2500);
+      // since 5eac02ba the overworld's chunks leave the GPU on the way in: with none held there is no picture to kill
+      const held = await page.evaluate(() => { const t = window.__PHASER_GAME__.textures.list; return Object.keys(t).filter(k => /^a1a_/.test(k) && t[k].source[0] && t[k].source[0].image && typeof t[k].source[0].image.close === 'function').length; });
       const n = await killAndRestore(page, true); await page.waitForTimeout(800);
       const out = await walk(page, 1, m => m === 'overworld'); await page.waitForTimeout(4000);
       const b1 = await ground(page); await L.shot(page, 'dungeon-out');
-      ok(inn && out && n > 0 && b0 > 60 && b1 > 60, 'dungeon: after a context restore in the Sunken Cellar the overworld she walks out to is painted', JSON.stringify({ inn, out, closed: n, before: b0, after: b1 }));
+      ok(inn && out && n === held && b0 > 60 && b1 > 60, 'dungeon: after a context restore in the Sunken Cellar the overworld she walks out to is painted', JSON.stringify({ inn, out, held, closed: n, before: b0, after: b1 }));
     } finally { await S.browser.close(); }
   }
   if (on('field')) {

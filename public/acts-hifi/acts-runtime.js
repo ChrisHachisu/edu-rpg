@@ -1152,6 +1152,7 @@
     'dungeon.frostfallCavern.plaque': { en: 'The ice moves when you push it... shape your own path.', ja: 'こおりは おせば うごく…じぶんで みちを つくれ。', kj: '氷は 押せば 動く…自分で 道を つくれ。' },
     'npc.villager1.name': { en: 'Villager', ja: 'むらびと', kj: '村人' },
     'npc.villager2.name': { en: 'Villager', ja: 'むらびと', kj: '村人' },
+    'npc.shadowWatcher.name': { en: 'Shadow Watcher', ja: 'かげのばんにん', kj: '影の番人' },     // Twilight Village: the bundle has his words but no name, and the painted village shows it
     'npc.oasisElder.name': { en: 'Oasis Elder', ja: 'オアシスのちょうろう', kj: 'オアシスの長老' },
     'gameover.restart_save': { ja: 'セーブポイントから つづける', kj: 'セーブポイントから 続ける' },
     'npc.survivor': {                                              // T3: the prompt shows at a wire's END peg (tripwires-and-spikes.js); no falling corridor
