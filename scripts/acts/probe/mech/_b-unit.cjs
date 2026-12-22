@@ -146,7 +146,9 @@ T['guard-lanterns'] = () => {
     }
     const ever = new Set();
     for (let t = 0; t < P; t++) for (const g of md.guards) for (const k in Lg.litBy(c, md, g, t)) ever.add(k);
-    const zone = new Set(c.plan.zones.find(z => z.kind === 'everLit').cells.map(q => q.join(',')));
+    // the narrow floors (22 Dec) are planned against the vision cones: they name everSeen, not everLit (guard-cones checks it)
+    const zl = c.plan.zones.find(z => z.kind === 'everLit'), zone = zl ? new Set(zl.cells.map(q => q.join(','))) : ever;
+    if (!zl) ok(`${fid}: a floor without an everLit zone names what the cones see instead (everSeen)`, !!c.plan.zones.find(z => z.kind === 'everSeen'));
     const miss = [...zone].filter(k => !ever.has(k)), extra = [...ever].filter(k => !zone.has(k));
     ok(`${fid}: the cells ever lit are exactly the plan's everLit zone (${zone.size} cells)`, miss.length === 0 && extra.length === 0, { miss: miss.slice(0, 5), extra: extra.slice(0, 5) });
     // a dark cell is never seen; a lit one starts a battle and removes that guard for good
@@ -431,6 +433,17 @@ T['storm-patches'] = () => {
     H3.standCell(c3, mid[0], mid[1]); H3.mod.load(c3); const S3 = c3.state; S3.grace = 0; let lit = 0;
     while (Lg.pphase(S3.Tm, S3.tick).strike) { H3.mod.tick(c3, 16); if (S3.spr && S3.spr.glow && S3.spr.glow.alpha > 0) lit++; }
     ok(`${tag}: the turn under way when she comes in neither glows nor strikes`, (S3.struck || 0) === 0 && H3.state.hp === 100 && lit === 0 && S3.pick === null, { struck: S3.struck, lit });
+    // coming back down from the floor above sets her down below the stairs up: that landing is safe too, and a strike's
+    // knock never leaves her middle on a staircase cell (only walking INTO one fires it) (22 Dec 2026, Spire 1F)
+    const up = plan.assets.find(a => a.kind === 'stairsNext');
+    if (up) { const H4 = U.load('storm-terrace'), c4 = H4.ctxFor(fid); if (STORM_TIERS[tn]) H4.state.quizDifficulty = STORM_TIERS[tn];
+      const way = () => { const h = c4.hero(); return [6, 9, 10, 12].includes(c4.tile(Math.floor(h.x / 48), Math.floor(h.y / 48))); };
+      c4.place((up.x + 0.5) * 48, (up.y + 1.5) * 48); H4.scene.heroDir = 0; H4.mod.load(c4); const S4 = c4.state;
+      for (let q = 0; S4.seq < 4 && q < 4000; q++) H4.mod.tick(c4, 16);
+      ok(`${tag}: arriving from the floor above, she may stand on the landing for as long as she likes`, S4.seq >= 4 && !(S4.struck || 0) && !way(), { struck: S4.struck });
+      S4.arrival = false; if (S4.P.arrivedOn) S4.P.haven[S4.P.arrivedOn[1] * S4.P.W + S4.P.arrivedOn[0]] = 0; S4.grace = 0; S4.trail = [];
+      for (let q = 0; !(S4.struck || 0) && q < 4000; q++) { H4.scene.showingMessage = false; H4.mod.tick(c4, 16); }
+      ok(`${tag}: a knock right under the stairs never puts her on the stairs cell`, (S4.struck || 0) > 0 && !way(), { struck: S4.struck }); }
     // the landings beside the stairs and the way in are never struck
     const hv = []; for (let i = 0; i < P.walk.length; i++) if (P.haven[i]) hv.push(i);
     ok(`${tag}: the landings by the stairs and the way in are never struck (${hv.length} cells)`, hv.length >= 2 && hv.every(i => !Lg.struckCell(P, null, i % W, Math.floor(i / W))));
