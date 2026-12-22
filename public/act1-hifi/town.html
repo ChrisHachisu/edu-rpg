@@ -64,6 +64,9 @@
     touch-action: manipulation; z-index: 12; }
   /* Hit-target only while visible: an invisible pill must never swallow a tap meant for the map. */
   #prompt[data-show="true"] { opacity: 1; pointer-events: auto; }
+  ruby.qf { ruby-position: over; ruby-align: center; }   /* the parent's furigana (ui-overhaul.css), on the Talk button */
+  ruby.qf rt::before { content: attr(data-r); }
+  ruby.qf rt { font-size: .5em; font-weight: 700; line-height: 1; opacity: .92; }
   #prompt:active { background: rgba(24,42,58,.92); }
   /* 2026-08-14, from device: the owner reported "Talk to X" hidden under the bottom tab bar. It
      was never actually moved to clear it -- this rule still read 12px + env(safe-area-inset-bottom),
@@ -954,7 +957,7 @@ Object.assign(camera, cameraTarget());
 // band) and comes home when they have moved away. 6 px of room to leave, 14 px to return, so it does not flutter.
 // Old fixed pill: qok-f2-old=pill.
 const PROMPT_FIXED = F2_OLD('pill');
-let promptLift = 0;
+let promptLift = 0; let promptShown = '';
 function spriteBox(point) {                       // an actor's drawn box in CSS px (36 px sprite, feet at row 58 of 64)
   const z = camera.zoom, x = (point.x - camera.x) * z, y = (point.y - camera.y) * z;
   return { l: x - 15 * z, r: x + 15 * z, t: y - 31 * z, b: y + 2 * z };
@@ -1068,7 +1071,12 @@ function frame(now) {
     : nearNpc ? ((typeof tl === 'function' && tl('talk', npcName, nearNpc.nameKey)) || `Talk to ${npcName}`)
     : null;
   promptEl.dataset.show = label ? 'true' : 'false';
-  if (label) promptEl.textContent = label;
+  if (label) {
+    // The button gets the readings every other Japanese line has (「キキと 話す」 had none; 話 is a grade 2 kanji).
+    let furi = null; try { furi = parent.__QOK_FURI__; furi = furi && furi.on() ? furi : null; } catch (e) { furi = null; }
+    const shown = (furi ? 'f:' : 't:') + label;
+    if (shown !== promptShown) { promptShown = shown; if (furi) promptEl.innerHTML = furi.html(label); else promptEl.textContent = label; }
+  }
   placePrompt(Boolean(label));
   if (debugEl && search.has('debug')) {
     debugEl.textContent = `cell ${(position.x / CELL_W).toFixed(1)}, ${(position.y / CELL_W).toFixed(1)}`
