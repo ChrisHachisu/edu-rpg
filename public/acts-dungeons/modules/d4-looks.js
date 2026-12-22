@@ -124,7 +124,7 @@
       if(m.kind==='mouth2' && m.sealedUntil==='bossDefeated' && !bossDown) continue;    // a rock fall stands in it: no daylight
       k=m.side||'down'; if(k==='south') k='down'; if(k==='north') k='up'; if(k==='west') k='left'; if(k==='east') k='right';
       var dist=(k==='down')?H-1-m.y:(k==='up')?m.y:(k==='left')?m.x:W-1-m.x;
-      if(dist>1) continue;                                   // a mouth deep inside the map is a painted bay, not an edge
+      if(dist>2) continue;                                   // a mouth deep inside the map is a painted bay, not an edge (two rows in, Demon Barracks 1F: its corridor is painted on to the edge)
       (by[k]=by[k]||[]).push(m); }
     for(k in by){ var c=by[k], lo=1e9, hi=-1e9, vert=(k==='down'||k==='up');
       for(i=0;i<c.length;i++){ var v=vert?c[i].x:c[i].y; if(v<lo) lo=v; if(v>hi) hi=v; }
