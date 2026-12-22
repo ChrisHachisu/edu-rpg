@@ -474,11 +474,11 @@ ACT1_TOWN_FILES = {
     # Selected male town protagonist, using the existing approved sheet.
     "act1-hifi/hero-g3/hero-act1-male-walk-8x3-64-g3.png": (125699, "02162ba11fec942c3524fd0c528f66be8ee86e7bb574c196dbeb93b99f37b90b"),
     "act1-hifi/town.html": (
-        74546, "c8415621a536b4d04a3da55a69bfbf4acb2dd166e9555c4ba5b7c087974798e2"),
+        75594, "f2b55f3af8b65f82e6fa001022c881f6b0672aa81bbfabdb897bbb632398b8ed"),
     "act1-hifi/town/portSapphire-town.json": (
-        13579, "530cc5f02f4d6b84b3170e9c3e76e4456351ab18c7b011ce241de23a391dfcac"),
+        13609, "c1db832fe6788c3647d6f36858a7a1c34ab94b4659825f6d4b4308551d7467de"),
     "act1-hifi/town/portSapphire-walkable.json": (
-        26439, "5bffa523782a65736de9ac4ce70a6047385f9ce69f10c48e175ecba5593bf590"),
+        27251, "154c4d3c448b70ae99ecbc148f7a14256d14fa7af2cd5610fbbe0f20d6b29360"),
     "act1-hifi/town/portSapphire-screen.png": (
         8721920, "d883904e7cd7301af82099dc04cb968bf6e30017948f8f62de04902bbe91e4f9"),
     # 2026-08-14, owner-authorised ("draw over the hero AND be passable"): the overhead-prop
@@ -520,9 +520,9 @@ ACT1_TOWN_FILES = {
     # can see: it reports "0 updated", leaves the zeros in place, and the very next step fails with
     # "Act 1 town identity mismatch" pointing at the file you just added. Cost 2026-08-21.
     "act1-hifi/town/greenhollow-town.json": (
-        16181, "bad058745e6bbe5959e73c16b62fb5ecdb55e6d55b580063cb234ec83580aec7"),
+        16211, "537a601616c154ab9fe98c047cefb04af7cfbeec7c6048dba863d475ab8c5253"),
     "act1-hifi/town/greenhollow-walkable.json": (
-        37034, "2a5fcb42919627e99d1de21972c895452584b4181b781398d300822c6a4a16cb"),
+        28764, "08ae5449963544420a3b48d03bb183f2d33c90fcebe85dbad52491c266397810"),
     "act1-hifi/town/npc/greenhollow-elder-4x3-64.png": (
         83896, "93b763cebc3c419e5ef7d8e3368507bf604445133e4bcd37b6106881561293f7"),
     "act1-hifi/town/npc/greenhollow-fisherman-4x3-64.png": (
@@ -555,11 +555,11 @@ ACT1_TOWN_FILES = {
     "act1-hifi/town/npc/millbrook-sage-4x3-64.png": (
         75065, "84d718b211333b17a09859dcace6c58d8ae4b7645a4c0504e4ab3c34066b49d8"),
     "act1-hifi/town/greenhollow-walkable.json": (
-        37034, "2a5fcb42919627e99d1de21972c895452584b4181b781398d300822c6a4a16cb"),
+        28764, "08ae5449963544420a3b48d03bb183f2d33c90fcebe85dbad52491c266397810"),
     "act1-hifi/town/millbrook-walkable.json": (
-        39256, "7e43d448441c4d19fe36eed22d55970f65a29a9a98f51237812e9623473aab53"),
+        40068, "f584b024bdd044e10a48e357767d628fc3fc76a999bae69e7424edc4e8788760"),
     "act1-hifi/town/millbrook-town.json": (
-        12510, "37012eb9d4ebe3ae1f0d0eb08a9d32b75704b2e8ce3474c2306ecf661bcf5924"),
+        12527, "8ed9a1ecf10d5a178bdbca77ad38bbf3c2adb1881fd5741b4b251069878dbd92"),
     # 2026-08-21: the two plates the note above was waiting for. Both are the four-tile bake,
     # exposure-matched per tile and quilted on a minimum-error cut by scripts/stitch_plate.py.
     # Placeholder zeros; `npm run repin` fills the real size/hash in -- and the FILES ARE ON DISK
