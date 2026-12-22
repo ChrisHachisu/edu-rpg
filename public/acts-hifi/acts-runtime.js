@@ -1890,6 +1890,12 @@
     var orig = window.__A1_VISIBLE_BASE_COVERAGE__;
     if (typeof orig !== 'function' || orig.__acts) return;
     function coverage(s) {
+      // Out of a portal isle's village: there are no chunks at all there, and the way back stood on "Loading..." for the
+      // adapter's whole 5 s (22 Dec 2026). A painted isle is ready when its plate is drawn, a procedural one at once.
+      if (s && /^(stormreachIsles|frostfallPeaks|sunkenTempleIsle|twilightRealm)$/.test(s.currentMapId)) {
+        var isle = isleEntry(s.currentMapId), up = !isle || isleShown() || isle.tries >= 1;
+        return { ready: up, visible: 1, missing: up ? [] : [s.currentMapId], reason: up ? 'ready' : 'missing-visible-base', isle: true };
+      }
       var r = orig(s), ids = Object.keys(onScreen);
       if (!r || !ids.length || !s || s.currentMapId !== 'overworld' || (r.visible > 0 && r.missing.length)) return r;
       var missing = ids.filter(function (id) { var e = res[id]; return !(e && !e.parked && e.ground); });
