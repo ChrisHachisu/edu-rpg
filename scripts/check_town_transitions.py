@@ -51,6 +51,16 @@ def landmark_exits() -> dict[str, tuple[int, int]]:
         for l in json.load(open(index_path)).get("landmarks", []):
             if l.get("tile") == 6 and l.get("exit"):
                 exits.setdefault(l.get("virtual") or l["mapId"], (l["exit"][0], l["exit"][1]))
+    # The four painted portal isles (22 Dec 2026): their villages open onto the isle, not the overworld. The village json
+    # carries the engine's own cell, one south of the isle's village tile; acts-runtime.js (isleArrival) turns that cell
+    # into the painted one, `arrive.village` in public/acts-hifi/isles/isles.json. Both must be there. The walk itself is
+    # scripts/auto/checks/isles.cjs.
+    isles_path = os.path.join(ROOT, "public/acts-hifi/isles/isles.json")
+    if os.path.isfile(isles_path):
+        for e in json.load(open(isles_path)).get("isles", {}).values():
+            if e.get("villageMap") and (e.get("arrive") or {}).get("village"):
+                x, y = e["bundle"]["village"]
+                exits.setdefault(e["villageMap"], (x, y + 1))
     return exits
 
 

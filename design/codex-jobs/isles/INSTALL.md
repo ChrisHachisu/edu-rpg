@@ -54,6 +54,11 @@ road one cell wide). The game now takes the places from the painting; nothing is
 5. Manifests: on the Mac `python3 scripts/build_acts_hifi_manifest.py` (needs cv2; in the cloud add the village id to
    `towns` in `public/acts-hifi/manifest.json` by hand), then `write_gate_manifest.py` and `--check`; build a cloud dist and
    run `scripts/auto/checks/isles.cjs` (walks every installed isle by its marks), `isle-skip.cjs`, `automap.cjs`.
+When stone and ground share one colour (Sunken Temple, ISLE4): `blockPx` = one rectangle per painted column, ruin or building in px of the
+shifted 1920 px plate; `roadCorners` = the road's corners by eye, walked straight between them. The QA sheet has a green bar at her soles
+in every cell she can stand on: no bar may lie on an object. Village: `openRects`/`solidRects` are colour samples (cells) that replace the
+guide's lanes, `groundRects` the paving inside its kerbs: nothing outside them is ground.
+After the last isle: `node scripts/auto/jump/build.cjs --cells` (testers' Jump menu follows the painted doors), then the gate manifest.
 Runtime: `acts-runtime.js` "MARKS" and `isleArrival`. An isle entry without `arrive` keeps the bundle's cells as before.
 Tested on the real Frostfall paintings: isles.cjs 27 pass, 0 fail.
 

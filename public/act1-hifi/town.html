@@ -913,10 +913,22 @@ function cameraYTarget(height) {
 }
 function cameraTarget() {
   const width = canvas.clientWidth, height = canvas.clientHeight;
-  return {
-    x: cameraAxisTarget(position.x, width, camera.zoom, WORLD, HERO_EDGE_REVEAL_X),
-    y: cameraYTarget(height),
-  };
+  const x = cameraAxisTarget(position.x, width, camera.zoom, WORLD, HERO_EDGE_REVEAL_X), y = cameraYTarget(height);
+  const lean = padLean(width, height, y), most = WORLD + HERO_EDGE_REVEAL_X - width / camera.zoom;
+  return { x: lean ? Math.max(Math.min(x, -HERO_EDGE_REVEAL_X), Math.min(Math.max(x, most), x + lean)) : x, y };
+}
+// VP-12 (22 Dec 2026): just inside a south gate the camera rests at the map's end, she stands low on the screen, and on a phone the
+// joystick's ring reaches the middle column, so it lay over her arm on every arrival. While her feet are level with the ring
+// the view leans sideways by just what clears her sprite (28 px on a 390 px screen, 35 on an iPhone SE, 0 on a tablet) and
+// comes back over the next 40 px of her walk north. Joystick in the middle: no lean can clear it, none is made. Old: qok-f2-old=townpad.
+const PAD_LEAN_OFF = F2_OLD('townpad');
+function padLean(width, height, camY) {
+  const side = document.body.dataset.ctrl === 'left' ? -1 : document.body.dataset.ctrl === 'center' ? 0 : 1;
+  if (PAD_LEAN_OFF || !side || !pad.offsetWidth) return 0;
+  const z = camera.zoom, over = width / 2 + 15 * z + 6 - (width - 20 - pad.offsetWidth);          // her sprite's half width and 6 px of air against the ring's near edge
+  if (over <= 0) return 0;
+  const feet = (position.y - camY) * z + 2 * z, top = height - saBottomPx - 76 - pad.offsetHeight;
+  return side * over / z * Math.max(0, Math.min(1, (feet - top + 40) / 40));
 }
 Object.assign(camera, cameraTarget());
 

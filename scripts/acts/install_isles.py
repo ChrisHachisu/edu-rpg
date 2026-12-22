@@ -130,6 +130,13 @@ def road_cells(work, cells, M, n):
         out = [tuple(b0)]
         while out[-1] != tuple(a0): out.append(prev[out[-1]])
         return out[::-1]
+    if M.get('roadCorners'):                                                           # sand and paving of one colour: the road's corners by eye, straight between them, and every cell of it must be open
+        road = []
+        for (x0, y0), (x1, y1) in zip(M['roadCorners'], M['roadCorners'][1:]):
+            k = max(abs(x1 - x0), abs(y1 - y0)); [road.append(c) for c in ([x0 + (x1 - x0) * i // k, y0 + (y1 - y0) * i // k] for i in range(k + 1)) if c not in road]
+        shut = [c for c in road if not cells[c[1], c[0]]]
+        if shut: print('road cells that are not open:', shut); return None, 0.0, roadpx
+        return road, float(np.mean([share[y, x] >= 0.3 for x, y in road])), roadpx
     A = M['arrive']; p1 = path(A['portal'], A['village']); p2 = path(A['village'], A['dungeon'])
     if not p1 or not p2: return None, 0.0, roadpx
     if M.get('roadLine'):                                                               # the road's corner cells by eye (paving and grass too alike in colour for the search): straight runs, every cell must be open
@@ -223,6 +230,7 @@ def qa_marks(work, walk, road, M, path):
     a = np.asarray(work.convert('RGB')).astype(np.float32); a[~walk] = a[~walk] * 0.55 + np.array([255, 40, 40]) * 0.45
     im = Image.fromarray(a.astype(np.uint8)).resize((1920, 1920), Image.NEAREST); dr = ImageDraw.Draw(im)
     for i in range(41): dr.line((i * 48, 0, i * 48, 1920), fill=(0, 0, 0)); dr.line((0, i * 48, 1920, i * 48), fill=(0, 0, 0))
+    for y, x in np.argwhere(soles(walk, 40)): dr.rectangle((x * 48 + 14, y * 48 + 48, x * 48 + 34, y * 48 + 53), fill=(0, 255, 0))     # the cells she can stand on: green bar at her soles
     for x, y in road: dr.ellipse((x * 48 + 18, y * 48 + 44, x * 48 + 30, y * 48 + 56), fill=(255, 230, 0), outline=(0, 0, 0))
     for k, col in (('portal', (0, 200, 255)), ('village', (255, 120, 0)), ('dungeon', (200, 0, 255))):
         x, y = M[k]; dr.rectangle((x * 48 + 2, y * 48 + 2, x * 48 + 46, y * 48 + 46), outline=col, width=4)
@@ -287,6 +295,9 @@ def village(vil, src, fix, out, marks=None):
     for P in M.get('blockPolys', []):                                                            # the foot of a painted object, by eye, in cells
         from PIL import ImageDraw
         m = Image.new('1', (Wd, Wd)); ImageDraw.Draw(m).polygon([(x * wpc, y * wpc) for x, y in P], fill=1); walk &= ~np.asarray(m)
+    if M.get('groundRects'):                                                                     # only paving inside the kerbs is ground; specks inside it are cobbles, not objects
+        walk &= rects('groundRects'); hl, k = ndi.label(~walk); size = np.bincount(hl.ravel()); walk |= size[hl] < 40
+    side = np.abs(np.arange(Wd) / wpc - 20.0) >= 2.2; walk[int(39.0 * wpc):, side] = False          # nothing beside the exit's mouth (town.html EXIT_HALF_WIDTH 2.4): a step past the line there would not leave (check_town_exits.py)
     walk[:3] = False; walk[:, :3] = False; walk[:, -3:] = False                                    # one way out: the bottom edge only
     if base:                                                                                      # the crystal's stone base is solid: she saves standing in front of it
         yy, xx = np.mgrid[0:Wd, 0:Wd]; walk[((xx - base[0] * wpc) / (base[2] * wpc)) ** 2 + ((yy - (base[1] - 0.45) * wpc) / (0.55 * wpc)) ** 2 <= 1] = False

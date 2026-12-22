@@ -169,7 +169,7 @@ async function one(isle, d) {
   if (!ids.length) { console.log('isles: no painted isle is installed in this dist (acts-hifi/isles/isles.json): nothing to walk. 0 pass, 0 fail'); process.exit(0); }
   await S.open(L.save({ mapId: 'overworld', x: 140, y: 192, flags: L.allFlags() }));
   const errs = []; S.page.on('pageerror', e => errs.push(String(e.message).slice(0, 200)));
-  for (const id of ids) { try { await one(id, J.isles[id]); } catch (e) { S.rec(`${id}: the walk ran to its end`, false, String(e && e.stack || e).slice(0, 600)); } }
+  for (const id of ids.filter(i => !process.env.ISLE || i === process.env.ISLE)) { try { await one(id, J.isles[id]); } catch (e) { S.rec(`${id}: the walk ran to its end`, false, String(e && e.stack || e).slice(0, 600)); } }
   S.rec('no page error during the walks', errs.length === 0, errs.slice(0, 5));
   const pass = S.rows.filter(r => r.status === 'PASS').length, fail = S.rows.length - pass;
   console.log(`isles: ${ids.length} isle(s) [${ids.join(', ')}], ${pass} pass, ${fail} fail; shots in ${SHOTS}`);

@@ -22,7 +22,7 @@ const W = WORLD.build(), T = W.tables;
 const J = f => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'));
 
 // ---------------------------------------------------------------- the median run
-// --cells: the floors changed, the heroes did not: only the floor and boss-door points of the existing file are written again (no honest runs needed)
+// --cells: the floors changed, the heroes did not: only the floor, boss-door and painted-isle door points of the existing file are written again (no honest runs needed)
 const CELLS = process.argv.includes('--cells');
 const runs = CELLS ? [{ d: 'none', ev: [], done: true, exp: 0 }] : fs.readdirSync(HONEST).filter(d => new RegExp(`^${PROFILE}-r\\d+$`).test(d)).map(d => {
   const ev = fs.readFileSync(path.join(HONEST, d, 'events.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
@@ -84,8 +84,14 @@ function bossCell(f) {
   return c[0] || nearestWalk(f, b.x, b.y + 3) || nearestWalk(f, b.x, b.y + 2);
 }
 
+const ISLES = J('public/acts-hifi/isles/isles.json').isles;   // the painted portal isles (scripts/acts/install_isles.py)
 if (CELLS) {
   const old = JSON.parse(fs.readFileSync(OUT, 'utf8')); let n = 0, bad = 0;
+    const move = (p, c) => { if (p.pos.x === c[0] && p.pos.y === c[1]) return; console.log(`${p.id}: ${p.pos.x},${p.pos.y} -> ${c}`); p.pos.x = c[0]; p.pos.y = c[1]; n++; };
+  for (const a of old.acts) for (const pl of a.places) for (const p of pl.points) {      // a painted portal isle has its own doors, its painted village its own gate
+    const isle = ISLES[p.pos.mapId], tf = path.join(ROOT, 'public/act1-hifi/town', p.pos.mapId + '-town.json');
+    if (p.kind === 'entrance' && isle && isle.arrive) move(p, isle.arrive.dungeon);
+    if (p.kind === 'gate' && Object.values(ISLES).some(i => i.villageMap === p.pos.mapId) && fs.existsSync(tf)) move(p, JSON.parse(fs.readFileSync(tf, 'utf8')).startCell); }
   for (const a of old.acts) for (const pl of a.places) { if (pl.kind !== 'dungeon') continue; const fl = floorsOf(pl.id), was = {}, half = Math.ceil(fl.length / 2);
     pl.points.forEach(p => { was[p.id] = p; }); const ent = pl.points.find(p => p.kind === 'entrance'), boss = pl.points.find(p => p.kind === 'boss'), pts = [ent], last = fl[fl.length - 1];
     if (!ent || !fl.length) { console.log('no entrance point or no floors: ' + pl.id); bad++; continue; }
@@ -104,6 +110,7 @@ if (CELLS) {
 // ---------------------------------------------------------------- doors
 const A1DOORS = {}; { const m = /var LANDMARKS = (\[.*?\]);/.exec(fs.readFileSync(path.join(ROOT, 'public/act1-world-map.js'), 'utf8')); for (const l of JSON.parse(m[1])) A1DOORS[l.mapId] = [l.exit.x, l.exit.y]; }
 function doorExit(name) { const l = MAN.landmarks.find(x => x.name === name); if (l) return l.exit; if (A1DOORS[name]) return A1DOORS[name]; throw new Error('no door ' + name); }
+const isleDoor = i => (ISLES[i] && ISLES[i].arrive ? ISLES[i].arrive.dungeon : [25, 11]);
 const ISLE_EXIT = { stormreachSpire: 'stormreachIsles', frostfallCavern: 'frostfallPeaks', sunkenTempleDungeon: 'sunkenTempleIsle', twilightDungeon: 'twilightRealm' };
 // A town record keeps the hero's cell in the PAINTED town (act1-hifi/adapter.js townSavePosition: 65-cell grid) and
 // Continue resumes there, so the gate is the town's own arrival cell (startCell). A town with no painted plate (the
@@ -220,7 +227,7 @@ function dungeonPoints(s, id, doorName) {
   const rA = rec(fromStatus(arrive, s.n, { notBoss: [boss] })), rB = rec(fromStatus(atDoor, s.n, { notBoss: [boss] }));
   const pts = [], tower = !!TOWERS[id];
   const isle = ISLE_EXIT[id];
-  pts.push({ id: id + ':entrance', kind: 'entrance', r: rA, pos: isle ? { mapId: isle, x: 25, y: 11, floor: 1 } : (() => { const x = doorExit(doorName); return { mapId: 'overworld', x: x[0], y: x[1], floor: 1 }; })() });
+  pts.push({ id: id + ':entrance', kind: 'entrance', r: rA, pos: isle ? { mapId: isle, x: isleDoor(isle)[0], y: isleDoor(isle)[1], floor: 1 } : (() => { const x = doorExit(doorName); return { mapId: 'overworld', x: x[0], y: x[1], floor: 1 }; })() });
   const half = Math.ceil(fl.length / 2);
   for (const { n, f, engine } of fl) { const c = engine ? engine.land : landing(f); if (!c) { missing.push(`landing ${id} ${n}`); continue; }
     pts.push({ id: `${id}:f${n}`, kind: 'floor', floor: n, tower: tower || undefined, single: fl.length === 1 || undefined, r: n <= half ? rA : rB, pos: { mapId: id, x: c[0], y: c[1], floor: n } }); }
