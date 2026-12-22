@@ -262,7 +262,7 @@ async function isle(id, portal, script) {          // a portal on the overworld,
 // Off the isle again on foot, as a player goes: down to its south edge and out by the portal's own exit cell. The isle is the
 // bundle's stepped map (arrow keys, a tile at a time).
 async function leaveIsle(portal) {
-  const d = door(portal); await S.dismissAll(); const w = await S.ev(() => window.__P.walk((x, y) => x === 20 && y === 39, 'portal-overworld', { maxMs: 90000 }));
+  const d = door(portal); await S.dismissAll(); const w = await S.ev(() => window.__P.walk((x, y) => window.__PHASER_GAME__.scene.getScene('WorldMapScene').mapData[y][x] === 9, 'portal-overworld', {}));
   await S.page.waitForTimeout(3000); await S.inject(); await L.noEncounters(S.page); await S.dismissAll(); const s = await S.st();
   S.rec(`walks off the isle: back on the overworld at ${portal}`, s.map === 'overworld' && s.x === d.exit[0] && s.y === d.exit[1], { walk: w.why, at: [s.map, s.x, s.y], want: d.exit });
 }
@@ -337,6 +337,10 @@ SEGS.a5b = async () => {
   const s = await S.st(); const need = ['excalibur', 'aegisOfDawn', 'galeShield', 'crownOfWisdom'];
   const eq = await S.ev(() => ({ ...window.__GAME_STATE__.player.state.equipment }));
   S.rec('the four portal guardians left the four relics the Demon Castle asks for', need.every(n => s.inv.includes(n) || Object.values(eq).includes(n)), { inv: s.inv, eq });
+};
+SEGS.a5l = async () => {                        // the way off an isle, from a record taken at its dungeon door
+  await S.open(load()); const isleOf = { stormreachIsles: ['Portal - Stormreach Isles', 'Portal - Frostfall Peaks'], frostfallPeaks: ['Portal - Frostfall Peaks', 'Portal - Sunken Temple'] }[(await S.st()).map];
+  await leaveIsle(isleOf[0]); await compassIsWithout('kikisChallenge', `the next portal (${isleOf[1]})`, isleOf[1]);
 };
 SEGS.a5s = async () => {                        // the Sunken Temple again (its first run was lost to a probe walker snag), then the relics
   await S.open(load()); await S.buff();
