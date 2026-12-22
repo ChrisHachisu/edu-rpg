@@ -149,6 +149,12 @@ async function jumpOne(page, o, p, first) {
   const qSame = JSON.stringify(s2.active) === JSON.stringify(s.active) && JSON.stringify(s2.done) === JSON.stringify(s.done);
   const qDelta = s2.qs && before.qs ? { starts: s2.qs.starts - before.qs.starts, ends: s2.qs.ends - before.qs.ends } : null;
   rec(`${name}: no quest card or quest change on arrival`, !s2.card && qSame && (!qDelta || (qDelta.starts === 0 && qDelta.ends === 0)), { card: s2.card, qDelta, active: s2.active, activeAfter: s.active });
+  // a floor with a rule of its own says it once on arrival (kit-b.js hintOnce, 22 Dec 2026): read it and close it, as a player does
+  const said = async () => page.evaluate(() => { const w = window.__PHASER_GAME__.scene.getScene('WorldMapScene'); return !!(w && w.showingMessage); }).catch(() => false);
+  if (!p.town && await said()) {
+    let k = 0; while (k < 10 && await said()) { await page.keyboard.press('z'); await page.waitForTimeout(300); k++; }
+    rec(`${name}: the floor's rule message closes`, k < 10, { presses: k });
+  }
   const st = await step(page, p.town && pos.hifiTown, pt.kind === 'boss');      // no step back toward a boss
   rec(`${name}: hero can take a step`, st.ok, st);
   const slots1 = await slotsSnap(page);
