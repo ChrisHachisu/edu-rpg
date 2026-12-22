@@ -302,7 +302,7 @@
 #qok-ui .vic-line{ display:flex; justify-content:center; gap:10px; width:100%; max-width:360px; }
 #qok-ui .vic-stat{ flex:1 1 0; min-width:0; padding:12px 6px 10px; border-radius:16px; background:linear-gradient(180deg,rgba(60,44,12,.85),rgba(20,17,12,.85)); border:1px solid rgba(240,205,120,.55); box-shadow:0 6px 18px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,236,170,.25); }
 #qok-ui .vic-stat b{ display:block; font-size:clamp(22px,6.6vw,28px); line-height:1.15; font-weight:800; color:#f6d98c; white-space:nowrap; }
-#qok-ui .vic-stat span{ display:block; margin-top:4px; font-size:12px; letter-spacing:.14em; text-transform:uppercase; font-weight:700; color:#e9dcb8; }
+#qok-ui .vic-stat > span{ display:block; margin-top:4px; font-size:12px; letter-spacing:.14em; text-transform:uppercase; font-weight:700; color:#e9dcb8; }
 #qok-ui .t-screen.vic .btn-gold{ background:linear-gradient(180deg,#f6d98c,#c9a14a); box-shadow:0 0 0 1px #fff3c4 inset,0 8px 26px rgba(240,205,120,.35); }
 @keyframes qok-vicfall{ 0%{ transform:translate3d(0,-10vh,0) rotate(0deg); } 100%{ transform:translate3d(24px,112vh,0) rotate(620deg); } }
 @keyframes qok-victwinkle{ 0%,100%{ opacity:.15; transform:scale(.6); } 50%{ opacity:1; transform:scale(1.15); } }

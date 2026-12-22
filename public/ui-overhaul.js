@@ -5049,7 +5049,7 @@ window.__QOK_D4_UI__ = true;
     function tile(lab, val) { return '<div class="vic-stat"><b>' + esc(val) + '</b><span>' + esc(lab) + '</span></div>'; }
     var line = tile(T3('Time', 'じかん', '時間'), v.time) +
       tile(T3('Correct', 'せいかい', '正解'), v.pct === null ? '–' : (v.pct + '%')) +
-      (v.grade ? tile(T3('Grade', 'がくねん', '学年'), String(Z('grade.' + v.grade)).replace(/\s*Grade$/, '').replace(/年生$/, '年').replace(/ねんせい$/, 'ねん')) : '');
+      (v.grade ? tile(T3('Grade', 'がくねん', '学年'), String(Z('grade.' + v.grade)).replace(/\s*Grade$/, '').replace(/ねんせい$/, 'ねん')) : '');
     // Celebration dressing: deterministic confetti so the paint key stays stable between ticks.
     var fx = '', cols = ['#f0cd78', '#fff6d8', '#c9a961', '#6fd3c0', '#e8788a', '#a99cf0'];
     for (var ci = 0; ci < 34; ci++) {

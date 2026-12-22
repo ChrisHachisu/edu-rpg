@@ -391,7 +391,9 @@ G.act5a = async () => {
   await S.open(base({ ...exitOf('lastBastion'), flags: flagsOf('mosswarden', 'serpent', 'stormHarpy', 'dragon', 'sandSerpentQueen', 'sandGolem', 'lavaWyrm', 'crystalHydra', 'flameTitan'), completedQuests: done,
     activeQuests: ['kikisChallenge', 'kikisRescue'], progress: { kikisChallenge: { kiki: 1, crab: 2 }, kikisRescue: { hauntedForest: 1 } } }));
   let c = await S.compass();
-  S.rec('Act 5 with the Act 1 crab hunt and Kiki\'s Shadow both open: the compass points at Haven\'s Edge, where Kiki is (not back to Act 1)', same(c, door('havensEdge')), c);
+  S.rec('Act 5 with the Act 1 crab hunt and Kiki\'s Shadow both open, Last Bastion not visited yet: the compass points at Last Bastion first (not past it, not back to Act 1)', same(c, door('lastBastion')), c);
+  c = await S.ev(() => { const f = window.__GAME_STATE__.player.state.storyFlags, k = 'compass.visited.lastBastion', w = window.__PHASER_GAME__.scene.getScene('WorldMapScene'), had = f[k]; f[k] = true; try { const t = w.getCompassTarget(); return t ? { ox: t.ox, oy: t.oy } : null; } finally { if (had === undefined) delete f[k]; else f[k] = had; } });
+  S.rec('... and once she has been to Last Bastion it points at Haven\'s Edge, where Kiki is (not back to Act 1)', same(c, door('havensEdge')), c);
   await S.settle(3); let q = await S.q(); c = await compassWithout(['kikisRescue', 'kikisChallenge']);
   S.rec('Act 5 before Last Bastion (Kiki\'s quests set aside): the compass points at Last Bastion, and The Four Relics has not started (packet 1 c1)', same(c, door('lastBastion')) && !q.active.includes('portalRelics'), { compass: c, active: q.active });
   await S.enterTown('lastBastion'); await S.settle(4); q = await S.q(); let h = await S.heard();
