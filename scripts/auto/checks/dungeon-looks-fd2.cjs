@@ -387,10 +387,12 @@ async function portal(page) {
 
 // ---- Desert Tomb glyph plates (DB-07, DB-06) -----------------------------------------------------
 async function glyph(page) {
-  for (const n of [1, 5]) {
-    const f = fl('desertTomb', n), tb = f.mech.find(m => m.kind === 'tablet');
+  // (5F, the longest order, on the smallest phone too: there the map box lies where the slab stands and is put away while she reads)
+  for (const [n, small] of [[1, 0], [5, 1], [5, 0]]) {
+    const f = fl('desertTomb', n), vp = small ? { width: 375, height: 667 } : { width: 390, height: 844 }, on_ = small ? ' at 375x667' : '', tb = f.mech.find(m => m.kind === 'tablet');
+    await page.setViewportSize(vp);
     await seed(page, 'desertTomb', n, F.nearestWalk(f, tb.x, tb.y + 2) || [tb.x, tb.y + 1]);
-    F.ok(await waitSt(page, 'S && S.tablets && S.tablets.length'), `Desert Tomb ${n}F: the glyph module is running`);
+    F.ok(await waitSt(page, 'S && S.tablets && S.tablets.length'), `Desert Tomb ${n}F${on_}: the glyph module is running`);
     await place(page, tb.x * T + 24, (tb.y + 1) * T + 30); await sleep(page, 900);
     const r = await page.evaluate(([tx, ty]) => {
       const c = window.__QOK_DNG2__.ctx(), S = c.state, sc = c.scene, T0 = S.tablets.find(t => t.x === tx && t.y === ty), v = sc.cameras.main.worldView;
@@ -398,16 +400,16 @@ async function glyph(page) {
       const p = T0.panel[0], stele = S.sort.find(o => o.texture && /^(d2a_tablet|r2_tomb-stele)/.test(o.texture.key) && Math.abs(o.x - (tx * 48 + 24)) < 2);
       return { boxes, panelKey: p.texture.key, alpha: +p.alpha.toFixed(2), px: p.x, py: p.y, pw: p.displayWidth, ph: p.displayHeight, items: T0.panel.length, stele: stele ? stele.texture.key : null, steleTop: stele ? stele.y - stele.displayHeight * stele.originY : null,
         view: [v.x, v.right], order: T0.V.R.order, ord: T0.ord, slabTop: p.y - p.displayHeight / 2 - v.y, glyph: p.displayHeight - 22, hero: [sc.hero.x, sc.hero.y],
-        hud: ['#dpad', '#fieldTabs > *', '#qok-field-hud > *', '#qok-quest-hud'].flatMap(q => [...document.querySelectorAll(q)]).map(e => e.getBoundingClientRect()).filter(q => q.width > 4 && q.height > 4 && q.width * q.height < 150000).map(q => [q.left, q.top, q.right, q.bottom].map(Math.round)), slab: [p.x - p.displayWidth / 2 - v.x, p.y - p.displayHeight / 2 - v.y, p.x + p.displayWidth / 2 - v.x, p.y + p.displayHeight / 2 - v.y].map(Math.round) };
+        hud: ['#dpad', '#fieldTabs > *', '#qok-field-hud > *', '#qok-quest-hud'].flatMap(q => [...document.querySelectorAll(q)]).filter(e => +getComputedStyle(e).opacity > 0.05).map(e => e.getBoundingClientRect()).filter(q => q.width > 4 && q.height > 4 && q.width * q.height < 150000).map(q => [q.left, q.top, q.right, q.bottom].map(Math.round)), slab: [p.x - p.displayWidth / 2 - v.x, p.y - p.displayHeight / 2 - v.y, p.x + p.displayWidth / 2 - v.x, p.y + p.displayHeight / 2 - v.y].map(Math.round) };
     }, [tb.x, tb.y]);
     F.info(`desert tomb ${n}F tablet`, JSON.stringify(r));
     const cx = tb.x * T + 24, clamped = r.px - r.pw / 2 <= r.view[0] + 8 || r.px + r.pw / 2 >= r.view[1] - 8;
-    F.ok(r.boxes === 0 && /^(d2a|r2)_slab_/.test(r.panelKey) && r.items === 1, `Desert Tomb ${n}F: the order is not shown in a UI box (one carved slab instead)`, `${r.boxes} box(es), panel ${r.panelKey}`);
-    F.ok(r.alpha >= 0.95 && (Math.abs(r.px - cx) <= 2 || clamped) && r.py + r.ph / 2 <= r.steleTop + 8 && r.py + r.ph / 2 >= r.steleTop - 40, `Desert Tomb ${n}F: the slab stands directly over the stele while she reads it`, `slab centre ${Math.round(r.px)},${Math.round(r.py)} h ${r.ph}, stele x ${cx} top ${r.steleTop}`);
-    F.ok(r.slab[0] >= 0 && r.slab[2] <= 390 && r.slab[1] >= 0 && r.glyph >= 24 && r.panelKey.split('_').pop().replace(/\.g$/, '') === r.ord.join('.') && r.hud.every(h => r.slab[2] <= h[0] || r.slab[0] >= h[2] || r.slab[3] <= h[1] || r.slab[1] >= h[3]),
-      `Desert Tomb ${n}F: the whole order can be read while she stands at the tablet (every glyph of it, 24 px or more, on screen, no HUD box over it)`, JSON.stringify({ slab: r.slab, glyphRow: r.glyph, hud: r.hud, order: r.ord }));
-    F.ok(/^(d2a_tablet2|r2_tomb-stele\.png)$/.test(r.stele || ''), `Desert Tomb ${n}F: the stele no longer carries glyphs of its own that contradict the order`, r.stele);
-    if (SHOTS) await shot(page, `tomb-f${n}-tablet`);
+    F.ok(r.boxes === 0 && /^(d2a|r2)_slab_/.test(r.panelKey) && r.items === 1, `Desert Tomb ${n}F${on_}: the order is not shown in a UI box (one carved slab instead)`, `${r.boxes} box(es), panel ${r.panelKey}`);
+    F.ok(r.alpha >= 0.95 && (Math.abs(r.px - cx) <= 2 || clamped) && r.py + r.ph / 2 <= r.steleTop + 8 && r.py + r.ph / 2 >= r.steleTop - 40, `Desert Tomb ${n}F${on_}: the slab stands directly over the stele while she reads it`, `slab centre ${Math.round(r.px)},${Math.round(r.py)} h ${r.ph}, stele x ${cx} top ${r.steleTop}`);
+    F.ok(r.slab[0] >= 0 && r.slab[2] <= vp.width && r.slab[1] >= 0 && r.glyph >= 24 && r.panelKey.split('_').pop().replace(/\.g$/, '') === r.ord.join('.') && r.hud.every(h => r.slab[2] <= h[0] || r.slab[0] >= h[2] || r.slab[3] <= h[1] || r.slab[1] >= h[3]),
+      `Desert Tomb ${n}F${on_}: the whole order can be read while she stands at the tablet (every glyph of it, 24 px or more, on screen, no HUD box over it)`, JSON.stringify({ slab: r.slab, glyphRow: r.glyph, hud: r.hud, order: r.ord }));
+    F.ok(/^(d2a_tablet2|r2_tomb-stele\.png)$/.test(r.stele || ''), `Desert Tomb ${n}F${on_}: the stele no longer carries glyphs of its own that contradict the order`, r.stele);
+    if (SHOTS) await shot(page, `tomb-f${n}-tablet${small ? '-small' : ''}`);
   }
   // pressed plates: the first plate of the order lit (progress 1), she stands on another plate: both sink; every other plate looks the same
   const r = await page.evaluate(() => {
