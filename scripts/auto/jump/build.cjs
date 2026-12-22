@@ -23,7 +23,8 @@ const J = f => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'));
 
 // ---------------------------------------------------------------- the median run
 // --cells: the floors changed, the heroes did not: only the floor, boss-door and painted-isle door points of the existing file are written again (no honest runs needed)
-const CELLS = process.argv.includes('--cells');
+// --quests: a quest rule (QAFTER) changed, the heroes did not: only quests that now start by themselves are added to the existing records
+const QUESTS = process.argv.includes('--quests'), CELLS = QUESTS || process.argv.includes('--cells');
 const runs = CELLS ? [{ d: 'none', ev: [], done: true, exp: 0 }] : fs.readdirSync(HONEST).filter(d => new RegExp(`^${PROFILE}-r\\d+$`).test(d)).map(d => {
   const ev = fs.readFileSync(path.join(HONEST, d, 'events.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
   let ck = null; try { ck = JSON.parse(fs.readFileSync(path.join(HONEST, d, 'ckpt.json'), 'utf8')); } catch (e) {}
@@ -85,7 +86,7 @@ function bossCell(f) {
 }
 
 const ISLES = J('public/acts-hifi/isles/isles.json').isles;   // the painted portal isles (scripts/acts/install_isles.py)
-if (CELLS) {
+if (CELLS && !QUESTS) {
   const old = JSON.parse(fs.readFileSync(OUT, 'utf8')); let n = 0, bad = 0;
     const move = (p, c) => { if (p.pos.x === c[0] && p.pos.y === c[1]) return; console.log(`${p.id}: ${p.pos.x},${p.pos.y} -> ${c}`); p.pos.x = c[0]; p.pos.y = c[1]; n++; };
   for (const a of old.acts) for (const pl of a.places) for (const p of pl.points) {      // a painted portal isle has its own doors, its painted village its own gate
@@ -174,12 +175,15 @@ function progress(p, S, id) {
 const ready = (p, id) => T.quests[id].objectives.every(o => (p.questProgress[id][o.targetId] || 0) >= (o.count || 1));
 // acts-runtime.js QAFTER (owner's packet 1 pick c1, 3 Dec 2026): The Four Relics starts once The Volcanic Forge is done
 // and she has been to Last Bastion, in place of the table's prerequisites.
-const QAFTER = { portalRelics: { quests: ['volcanicGate'], visit: 'lastBastion', flag: 'compass.visited.lastBastion' } };
+// KID6 (22 Dec 2026): Act 4's two main quests stand in the log from Ember's Rest and from Cinderwatch.
+const QAFTER = { portalRelics: { quests: ['volcanicGate'], visit: 'lastBastion', flag: 'compass.visited.lastBastion' },
+  magmaPath: { quests: ['desertGate'], flag: 'compass.visited.embersRest' }, volcanicGate: { quests: ['magmaPath'], flag: 'compass.visited.cinderwatch', or: 'lunasProphecy' } };
 function wants(p, id, S) {
   const q = T.quests[id]; if (p.activeQuests.includes(id) || p.completedQuests.includes(id)) return false;
   const aft = QAFTER[id];
   const pre = (aft ? aft.quests : (q.prerequisites || [])).every(x => p.completedQuests.includes(x) || p.storyFlags[x])
     && (!aft || !!p.storyFlags[aft.flag] || !!(S && S.visited && S.visited.has(aft.visit)));
+  if (aft && aft.or && p.completedQuests.includes(aft.or)) return true;
   return pre || q.objectives.some(o => o.type === 'defeat' && p.storyFlags[`boss.${o.targetId}.defeated`]);
 }
 function settleQuests(p, S) {
@@ -197,6 +201,14 @@ function settleQuests(p, S) {
   }
 }
 function finish(p, id) { p.activeQuests = p.activeQuests.filter(x => x !== id); if (!p.completedQuests.includes(id)) p.completedQuests.push(id); delete p.questProgress[id]; }
+
+if (QUESTS) {
+  const old = JSON.parse(fs.readFileSync(OUT, 'utf8')), S = { visited: new Set() }; let n = 0;
+  old.records.forEach((p, i) => { for (const id of AUTO) { if (!T.quests[id] || !wants(p, id, S)) continue;
+    p.activeQuests.push(id); progress(p, S, id); if (AUTO_END[id] && ready(p, id)) finish(p, id); console.log(`record ${i}: + ${id}`); n++; } });
+  if (n) fs.writeFileSync(OUT, JSON.stringify(old));
+  console.log(`${n} quests added`); process.exit(0);
+}
 
 // ---------------------------------------------------------------- points
 const records = [], recIx = new Map();
