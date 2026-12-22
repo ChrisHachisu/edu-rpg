@@ -1291,9 +1291,9 @@
       ja: 'よるになると くらい まものが もりを うろつく。かげのどうくつの かげは すいしょうが ひかる あいだ うごけない。その すきに とおりぬけるんだ！',
       kj: '夜になると 暗い 魔物が 森を うろつく。影の洞窟の 影は 水晶が 光る 間 動けない。その すきに 通り抜けるんだ！' },
     'npc.luna.questOffer': {                                       // sluice-wheels.js; also a third shorter (it was 93 words)
-      en: 'The stars have been silent lately... An ancient star map was shattered long ago, and one piece lies deep in the Oasis Depths. Without it I cannot read the prophecy about the Demon King. The depths are flooded. Turn the wheels there to move the water and open a dry path. Will you bring me the star map fragment?',
-      ja: 'さいきん ほしたちが しずかなの…。いにしえの ほしの ちずが くだかれて、かけらの ひとつが オアシスの おくふかくに ねむっているの。あれが ないと まおうの よげんが よめないわ。おくは みずびたしよ。ハンドルを まわして みずを うごかせば みちが できるわ。ほしの ちずの かけらを さがしてきてくれる？',
-      kj: '最近 星たちが 静かなの…。古の 星の 地図が 砕かれて、かけらの 一つが オアシスの 奥深くに 眠っているの。あれが ないと 魔王の 予言が 読めないわ。奥は 水びたしよ。ハンドルを 回して 水を 動かせば 道が できるわ。星の 地図の かけらを 探してきてくれる？' },
+      en: 'The stars have been silent lately... An ancient star map was shattered long ago, and one piece lies deep in the Oasis Depths. Without it the prophecy about the Demon King stays unfinished. The depths are flooded. Turn the wheels there to move the water and open a dry path. Will you bring me the star map fragment?',
+      ja: 'さいきん ほしたちが しずかなの…。いにしえの ほしの ちずが くだかれて、かけらの ひとつが オアシスの おくふかくに ねむっているの。あれが ないと まおうの よげんが みかんせいの ままなの。おくは みずびたしよ。ハンドルを まわして みずを うごかせば みちが できるわ。ほしの ちずの かけらを さがしてきてくれる？',
+      kj: '最近 星たちが 静かなの…。古の 星の 地図が 砕かれて、かけらの 一つが オアシスの 奥深くに 眠っているの。あれが ないと 魔王の 予言が 未完成の ままなの。奥は 水びたしよ。ハンドルを 回して 水を 動かせば 道が できるわ。星の 地図の かけらを 探してきてくれる？' },
     'npc.lavaMiner': {                                             // crust-bridges.js: crust (walkable), cracks glow (warning), molten
       en: 'I used to mine in the tunnels below, but a Lava Wyrm drove us out. Down there the lava cools into dark rock, then melts again. Cross while it is dark, and hurry when the cracks glow!',
       ja: 'むかしは したの トンネルで ほっとったんだが、ようがんワイアームに おいだされてな。あそこの ようがんは ひえて くろい いわに なり、また とける。くろい うちに わたれ。ひびが ひかったら いそぐんだ！',
