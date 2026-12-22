@@ -22,11 +22,20 @@ const acts = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/acts-hifi/manife
 const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/acts-dungeons/manifest.json'), 'utf8'));
 const QUESTS = { whisperingWoodsCave: ['owlsLesson'], coastalReef: ['drakeCargo'], emberMines: ['flameCloak'], obsidianCavern: ['lunasProphecy'], oasisDepths: ['lunasMap'], scorchedRuins: ['ancientRelic'] };
 const CELL = 48;
+// A full run of an Act 1 dungeon that needs story progress to enter or cross (A1FIX 22 Dec): Crystal Cave opens after the
+// Giant Toad; its crystal walls are solved here (the puzzle itself: mech/a1-crystal-order.cjs, floors 1-5 solved and walked).
+const FULL_FLAGS = { crystalCave: { 'boss.giantToad.defeated': true, ...Object.fromEntries([1, 2, 3, 4, 5].map(n => [`a1crystal.crystalCave.f${n}.solved`, true])) } };
 const rows = [], shots = [];
 const rec = (dungeon, check, ok, note) => { const r = { dungeon, check, status: ok === true ? 'PASS' : ok === false ? 'FAIL' : String(ok), note: note === undefined ? '' : (typeof note === 'string' ? note : JSON.stringify(note)).slice(0, 700) };
   rows.push(r); console.log(`[${r.status}] ${dungeon}: ${check}${r.note ? ' -- ' + r.note : ''}`); flush(); return ok === true; };
 const flush = () => fs.writeFileSync(path.join(L.OUT, 'dungeon_authored.json'), JSON.stringify({ rows, shots }, null, 1));
-const nav = key => JSON.parse(fs.readFileSync(path.join(NAVDIR, key + '.json'), 'utf8'));
+const nav = key => { const N = JSON.parse(fs.readFileSync(path.join(NAVDIR, key + '.json'), 'utf8')), fl = man.floors[key];
+  // A1FIX (22 Dec): Crystal Cave's crystals are solid cells (a1-crystal-order: mapData tiles the mover refuses) but plan
+  // mechanic objects, so the export's grid has them as floor: take each crystal's cell, plus her sole radius, out of it.
+  for (const q of (fl && fl.mech) || []) if (q.kind === 'crystal') {
+    const c = N.cell, x0 = Math.floor((q.x * CELL - 12) / c), x1 = Math.floor(((q.x + 1) * CELL + 12) / c), y0 = Math.floor((q.y * CELL - 12) / c), y1 = Math.floor(((q.y + 1) * CELL + 12) / c);
+    for (let y = Math.max(0, y0); y <= y1 && y < N.rows.length; y++) N.rows[y] = N.rows[y].split('').map((v, x) => (x >= x0 && x <= x1 ? '0' : v)).join(''); }
+  return N; };
 
 // ---- in-page helpers -------------------------------------------------------------------------
 const PILOT = () => {
@@ -188,7 +197,7 @@ async function runDungeon(spec) {
     if (!LM) { rec(id, 'an overworld mouth (a portal-isle dungeon is entered from its isle: see its mech/ probe)', 'SKIP'); return; }
     // layout mode: the entrance locks of the bundle (Shadow Cave, Volcanic Forge, Magma Tunnels, and the Demon Castle's
     // four relics) are passed as a player who got there would
-    const seed = { mapId: 'overworld', x: LM.exit[0], y: LM.exit[1], activeQuests: QUESTS[id] || [], flags: layout ? { ...L.allFlags(), 'boss.sandGolem.defeated': true } : {},
+    const seed = { mapId: 'overworld', x: LM.exit[0], y: LM.exit[1], activeQuests: QUESTS[id] || [], flags: layout ? { ...L.allFlags(), 'boss.sandGolem.defeated': true } : (FULL_FLAGS[id] || {}),
       ...(layout ? { inventory: [{ itemId: 'herb', quantity: 5 }, { itemId: 'flameCloak', quantity: 1 }, { itemId: 'windbreakerStone', quantity: 1 },
         ...['excalibur', 'aegisOfDawn', 'galeShield', 'crownOfWisdom'].map(itemId => ({ itemId, quantity: 1 }))] } : {}) };
     const extra = mode === 'smoke' ? { 'qok-dungeons2-smoke': '1' } : mode === 'off' ? { 'qok-dungeons2': '0' } : {};
@@ -397,7 +406,9 @@ async function runDungeon(spec) {
           for (let ff = f; ff >= 1 && p.map === id; ff--) { const k2 = `${id}-f${ff}`, FF = man.floors[k2], NN = nav(k2); await page.evaluate(PILOT); await R.settle();
             const tgt = FF.assets.find(a => a.kind === (ff > 1 ? 'stairsUp' : 'mouth') && !a.extra); await R.ev(() => window.__D2P.dismiss());
             await R.go(NN, R.centreIn(NN, tgt.x, tgt.y), { maxMs: 180000, hold: 900 }); await page.waitForTimeout(1800); p = await L.pos(page); } }
-        rec(id, 'leaving after the boss returns her to the remapped overworld exit', p.map === 'overworld' && p.x === LM.exit[0] && p.y === LM.exit[1], { how, p });
+        // Crystal Cave (Act 1's last dungeon): the beaten serpent's way out is onward, to the Act 2 side (its toFloor 5 mouth)
+        const OUT = id === 'crystalCave' ? (acts.landmarks.find(l => l.mapId === id && l.toFloor === 5) || LM) : LM;
+        rec(id, 'leaving after the boss returns her to the remapped overworld exit' + (OUT !== LM ? ' (the Act 2 side)' : ''), p.map === 'overworld' && p.x === OUT.exit[0] && p.y === OUT.exit[1], { how, p, want: OUT.exit });
         await page.waitForTimeout(1500); await R.shot('exit-overworld');
       }
     }

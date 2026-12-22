@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path'), cp = require('child_process');
 const dir = process.argv[2], out = process.argv[3];
 const DV = { E: [1, 0], W: [-1, 0], S: [0, 1], N: [0, -1] };
 const sites = { made: 'day 4 track S, from the browser confirmation on the build before the fix (game files at 7b7b6ab plus the sound commit)', floors: {}, robot: [] };
-const files = fs.readdirSync(dir).filter(f => /^base-.*\.json$/.test(f)).sort();
+const files = dir === '-' ? [] : fs.readdirSync(dir).filter(f => /^base-.*\.json$/.test(f)).sort();
 for (const f of files) {
   const r = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))[0]; if (!r || !r.walks) continue;
   const lips = [], per = {};
@@ -35,16 +35,27 @@ sites.robot = [
 // from the model's census of those floors (SNAG_A1_CENSUS: the folder census.cjs wrote them to), two of each size: with
 // the game clock stepped steadily the model and the browser agree to 0.1 px a frame (cmp.cjs, day 4), and the check
 // itself shows them dead on a build without the fix.
-const A1_FLOORS = ['whisperingWoodsCave-f1', 'sunkenCellar-f2', 'mistyGrotto-f3', 'coastalReef-f2'];
+// A1FIX (22 Dec): the Act 1 dungeons ship on the acts-dungeons floors (A1D2), so the sites are taken on those (the
+// manifest's floor wins over act1-dungeon-floors.json; masks.py writes the new masks), Crystal Cave included, plus a
+// fourth class 'door': a lip in a doorway (the floor across her push is at most 130 px wide where she starts).
+// SNAG_A1_ONLY=1 keeps the Acts 2-5 part of <out> as it is and rewrites only its act1 block:
+//   SNAG_MASKS=<masks> SNAG_A1_CENSUS=<census of the floors below> SNAG_A1_ONLY=1 node mksites.cjs - scripts/auto/snags/sites.json
+const A1_FLOORS = ['whisperingWoodsCave-f1', 'sunkenCellar-f2', 'mistyGrotto-f3', 'coastalReef-f2', 'crystalCave-f2'];
 const A1_CEN = process.env.SNAG_A1_CENSUS;
 if (A1_CEN) {
-  const S = require('./snaglib.cjs'); sites.act1 = { floors: {} };
+  const S = require('./snaglib.cjs'); sites.act1 = { made: 'A1FIX 22 Dec: the acts-dungeons Act 1 floors (static model census)', floors: {} };
   for (const key of A1_FLOORS) {
-    const cen = JSON.parse(fs.readFileSync(path.join(A1_CEN, key + '.json'), 'utf8')), m = S.build(key), fl = S.A1[key];
-    const objs = (fl.assets || []).map(a => [a.x * 48 + 24, a.y * 48 + 24]), farObj = (x, y) => objs.every(o => Math.hypot(o[0] - x, o[1] - y) > 110);
+    const cen = JSON.parse(fs.readFileSync(path.join(A1_CEN, key + '.json'), 'utf8')), m = S.build(key), fl = S.MAN.floors[key] || S.A1[key];
+    const span = (x, y, d) => { const [ux, uy] = DV[d], lx = -uy, ly = ux; let a = 0, b = 0;
+      while (a < 200 && S.free(m, x + (a + 1) * lx, y + (a + 1) * ly)) a++; while (b < 200 && S.free(m, x - (b + 1) * lx, y - (b + 1) * ly)) b++; return a + b; };
+    // A1FIX: the plan's mechanic objects (crystals, the order plaque, torches) and tide-zone cells count too: the glide
+    // stands down beside them by design (a lip there is not a snag the check should ask it to clear)
+    const objs = (fl.assets || []).concat(fl.mech || []).map(a => [a.x * 48 + 24, a.y * 48 + 24])
+      .concat(...(fl.zones || []).filter(z => z.kind === 'tideZone').map(z => z.cells.map(c => [c[0] * 48 + 24, c[1] * 48 + 24]))), farObj = (x, y) => objs.every(o => Math.hypot(o[0] - x, o[1] - y) > 110);
     const picks = [], far = e => picks.every(p => Math.hypot(p.stop[0] - e.stop[0], p.stop[1] - e.stop[1]) > 60);
     const ev = cen.eventList.filter(e => e.nDead === e.tried && !e.prop && e.k48 !== null && farObj(e.stop[0], e.stop[1]));
-    for (const [cls, fn] of [['1-3', e => e.k48 <= 3], ['4-10', e => e.k48 >= 4 && e.k48 <= 10], ['11-24', e => e.k48 >= 11 && e.k48 <= 24]]) {
+    const door = e => { const [ux, uy] = DV[e.d], cx = ux ? e.at : e.line, cy = ux ? e.line : e.at; return span(cx - 16 * ux + 0.5, cy - 16 * uy + 0.5, e.d) <= 130; };
+    for (const [cls, fn] of [['1-3', e => e.k48 <= 3], ['4-10', e => e.k48 >= 4 && e.k48 <= 10], ['11-24', e => e.k48 >= 11 && e.k48 <= 24], ['door', e => e.k48 <= 24 && door(e)]]) {
       const pool = ev.filter(fn); let c = 0;
       for (let i = 0; i < pool.length && c < 2; i++) { const e = pool[Math.floor((i * 7919 + 13) % pool.length)]; if (!far(e)) continue;
         const [ux, uy] = DV[e.d], cx = ux ? e.at : e.line, cy = ux ? e.line : e.at;
@@ -59,6 +70,7 @@ if (A1_CEN) {
     sites.act1.floors[key] = { seed, lips: picks, walls: w.slice(0, 2), chests: (fl.assets || []).filter(a => a.kind === 'chest').map(a => [a.x, a.y]) };
   }
 }
-fs.writeFileSync(out, JSON.stringify(sites, null, 1));
+if (process.env.SNAG_A1_ONLY === '1') { const cur = JSON.parse(fs.readFileSync(out, 'utf8')); cur.act1 = sites.act1; fs.writeFileSync(out, JSON.stringify(cur, null, 1)); }
+else fs.writeFileSync(out, JSON.stringify(sites, null, 1));
 if (sites.act1) console.log('Act 1:', Object.keys(sites.act1.floors).map(k => k + ' ' + sites.act1.floors[k].lips.length + ' lips ' + sites.act1.floors[k].walls.length + ' walls').join(', '));
 console.log(Object.keys(sites.floors).length, 'floors', Object.values(sites.floors).reduce((a, f) => a + f.lips.length, 0), 'lips', Object.values(sites.floors).reduce((a, f) => a + f.walls.length, 0), 'walls');

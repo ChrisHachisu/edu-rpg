@@ -46,6 +46,11 @@ const SAFETY = process.env.SNAGS_SAFETY === '1';   // SNAGS_SAFETY=1 (debug): on
 const S2 = JSON.parse(fs.readFileSync(path.join(F.ROOT, 'scripts/auto/snags/sites-s2.json'), 'utf8'));
 const S2_TRACE = process.env.SNAGS_TRACE || null;                              // a folder: every safety walk's positions are written there (evidence)
 const ACT1 = (SITES.act1 && SITES.act1.floors) || {};
+// A1FIX (22 Dec): the Act 1 sites (sites.json act1, sites-s2.json Act 1 entries) are on the acts-dungeons Act 1 floors
+// (A1D2, the game's default since 11 Dec): five floors, Crystal Cave B2F among them, lips of the three sizes plus a
+// 'door' class (a lip in a doorway). Those floors run as authored floors (the dungeon hook's ctx), the glide asked by
+// the mover itself (a1live). A1D2=0 (the old floors) is not what these sites were chosen on: not supported.
+const A1OLD = process.env.A1D2 === '0';
 const DV = { E: [1, 0], W: [-1, 0], S: [0, 1], N: [0, -1] }, FACE = { E: 2, W: 1, S: 0, N: 3 };
 
 async function seed(page, key, ls) {
@@ -220,7 +225,7 @@ const STALL = 6;   // frames she may stand at a lip before the glide carries her
   try {
     for (const key of keys) {
       const A1 = !!ACT1[key], S = A1 ? ACT1[key] : SITES.floors[key], s = await seed(page, key);
-      if (!F.ok(s.ok && (A1 ? !s.live.authored : s.live.authored), `${key}: reached (Continue on the floor)`, `at ${s.pos.map} ${s.pos.floor}F${A1 ? ' (Act 1: the mover alone, no mechanic)' : ''}`)) continue;
+      if (!F.ok(s.ok && (A1 && A1OLD ? !s.live.authored : s.live.authored), `${key}: reached (Continue on the floor)`, `at ${s.pos.map} ${s.pos.floor}F${A1 ? ' (Act 1 on the acts-dungeons floor: the mover\'s own glide, a1live)' : ''}`)) continue;
       if (SAFETY) { await s2Floor(page, key); continue; }
       if (A1) F.ok(s.live.api && s.live.on && s.live.a1 && s.live.a1live, `${key}: the wall glide is live in the mover (Act 1)`, JSON.stringify(s.live));
       else F.ok(s.live.api && s.live.on && s.live.wrapped, `${key}: the wall glide is live on this floor's mechanic (${s.live.mech})`, JSON.stringify(s.live));

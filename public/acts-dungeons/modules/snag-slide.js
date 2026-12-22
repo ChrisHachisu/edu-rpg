@@ -283,6 +283,10 @@
   var reg = D.register;
   D.register = function (id, mod) { return reg.call(D, id, wrap(id, mod)); };
   D.register('none', {});
+  // A1FIX (22 Dec): the Act 1 dungeons on the acts-dungeons floors (A1D2) run as authored floors, so the mover's own
+  // Act 1 ask (a1mSnagBend: baked floors only) is not made there, and their mechanics (tide, light, crystal order) live
+  // in dq-tiles.js, not in a registered module: an empty one each, like 'none', is what the glide wraps.
+  ['a1-tide', 'a1-light-misty', 'a1-light-woods', 'a1-crystal-order'].forEach(function (id) { D.register(id, {}); });
   // modules that registered before this file ran: wrapped when their floor is live
   var timer = setInterval(function () {
     try { var c = D.ctx && D.ctx(), man = D.manifest && D.manifest(), ds = man && man.dungeons, k, all = !!ds;
