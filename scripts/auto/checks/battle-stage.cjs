@@ -32,10 +32,10 @@ const GROUP = U.runGroups(__filename, ['table', 'bg1', 'bg2', 'bg3', 'zone', ...
 
 // dungeon -> [its backdrop, one regular enemy of its table, its boss]
 const DUNGEON = {
-  sunkenCellar: ['coast', 'crab', 'giantCrab'], whisperingWoodsCave: ['forest', 'wolf', 'mosswarden'], coastalReef: ['coast', 'crab', 'coralTitan'],
-  mistyGrotto: ['cave_misty', 'bandit', 'giantToad'], crystalCave: ['cave_misty', 'spider', 'serpent'], ironMine: ['mountains', 'golem', 'oreColossus'],
+  sunkenCellar: ['tomb_ruins', 'crab', 'giantCrab'], whisperingWoodsCave: ['forest', 'wolf', 'mosswarden'], coastalReef: ['obsidian', 'crab', 'coralTitan'],
+  mistyGrotto: ['cave_misty', 'bandit', 'giantToad'], crystalCave: ['obsidian', 'spider', 'serpent'], ironMine: ['obsidian', 'golem', 'oreColossus'],
   stormNest: ['storm_peak', 'harpy', 'stormHarpy'], hauntedForest: ['haunted_wood', 'thornvineLurker', 'phantomStag'], frozenLake: ['frozen', 'frostWolf', 'iceWyrm'],
-  shadowCave: ['cave_misty', 'wyvern', 'dragon'], oasisDepths: ['desert', 'merfolk', 'sandSerpentQueen'], desertTomb: ['tomb_ruins', 'mummy', 'sandGolem'],
+  shadowCave: ['obsidian', 'wyvern', 'dragon'], oasisDepths: ['desert', 'merfolk', 'sandSerpentQueen'], desertTomb: ['tomb_ruins', 'mummy', 'sandGolem'],
   banditHideout: ['canyon', 'bandit', 'banditLord'], scorchedRuins: ['desert', 'skeleton', 'ashenGuardian'], emberMines: ['magma', 'lizard', 'magmaBeetleKing'],
   magmaTunnels: ['magma', 'flameBat', 'lavaWyrm'], obsidianCavern: ['obsidian', 'demon', 'crystalHydra'], volcanicForge: ['magma', 'lavaGolem', 'flameTitan'],
   demonBarracks: ['demon_castle', 'darkKnight', 'warGeneralMalachar'], voidRift: ['void', 'voidShade', 'nullDevourer'], demonCastle: ['demon_castle', 'chimera', 'demonKing'],

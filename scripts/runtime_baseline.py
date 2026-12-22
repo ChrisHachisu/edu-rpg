@@ -41,7 +41,10 @@ EXPECTED_FILE_COUNT = 257
 # and hand-edited, so this constant, BUNDLE_SIZE/BUNDLE_SHA256, the manifest, the preserved
 # baseline COPY of the bundle, repin.sh's md5 tripwire and eight other provenance points all
 # move together -- they are one identity chain, not independent numbers.
-EXPECTED_TOTAL_BYTES = 42_683_079
+# 2026-12-22: slime, darkKnight and crystalHydra in assets/monsters-hd/ repainted as whole figures (they were
+# cut off in a straight line): the baseline copies, the manifest rows and this total moved together,
+# written by scripts/auto/battle/install_monster_art.py --restamp.
+EXPECTED_TOTAL_BYTES = 42_727_619
 ACT1_OVERLAY_FILES = {
     # 2026-09-21: additive loss/retry guard. It restores the live player after
     # defeat without changing the frozen bundle and polls until its hooks exist.

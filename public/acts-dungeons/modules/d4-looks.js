@@ -244,7 +244,7 @@
 
   // ---- 4. the boss on the field: its own battle painting (qok-boss-field=art) -------------------
   var A1BOSS={ sunkenCellar:'giantCrab', coastalReef:'coralTitan', mistyGrotto:'giantToad', whisperingWoodsCave:'mosswarden' };
-  var BALL_TEX='a1dasset_boss', BALL_SCALE=2.2, ART_H=256, ART_HEROES=1.6, bossReq={};
+  var BALL_TEX='a1dasset_boss', BALL_SCALE=2.2, ART_H=256, ART_HEROES=1.6, ART_FULL={ crystalHydra:1.36 }, bossReq={};   // ART_FULL: a whole figure where the art used to be a bust, so its heads keep their size
   function bossIdFor(sc){
     var id=sc.currentMapId, D=window.__QOK_DNG2__, m=null; try{ m=D&&D.manifest&&D.manifest(); }catch(e){}
     var d=m&&m.dungeons&&m.dungeons[id]; return (d&&d.bossId)||A1BOSS[id]||null;
@@ -286,7 +286,7 @@
     var tk=bossTex(sc,bossId), sk=shadowTex(sc); if(!tk||!sk) return;                         // still loading: the ball stays
     for(i=0;i<balls.length;i++){ var b=balls[i], id=b.__d4id||(b.__d4id='b'+(++bossTick.n)), f=B[id];
       if(!f){
-        var hh=heroHeight(sc)*ART_HEROES, art=sc.add.image(b.x,b.y,tk).setOrigin(0.5,1), sh=sc.add.image(b.x,b.y,sk).setOrigin(0.5,0.5).setDepth(3.05);
+        var hh=heroHeight(sc)*ART_HEROES*(ART_FULL[bossId]||1), art=sc.add.image(b.x,b.y,tk).setOrigin(0.5,1), sh=sc.add.image(b.x,b.y,sk).setOrigin(0.5,0.5).setDepth(3.05);
         var s0=hh/ART_H; art.__d4='boss:art'; sh.__d4='boss:shadow';
         f=B[id]={ball:b,art:art,shadow:sh,s0:s0,y0:b.y,sw:Math.max(40,art.width*s0*0.78),t0:Date.now(),bossId:bossId,h:hh};
       }
