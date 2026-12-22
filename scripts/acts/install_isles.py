@@ -155,6 +155,7 @@ def isle(isle_id, src, fix, out, marks=None):
             sys.exit('FAIL %s: arrival cells in ground pieces %s, road %s, paved share %.2f (need 0.80). Fix the marks (open/block/roadSeeds) or pass --fix.' % (isle_id, ids, 'found' if road else 'NOT found', paved))
         keep = np.kron(lab == ids['portal'], np.ones((24, 24), bool))                  # ground that no open cell reaches is not ground
         pl, _ = ndi.label(walk); walk &= np.isin(pl, np.unique(pl[keep & walk]))
+        for y, x in np.argwhere(soles(walk, n) & (lab != ids['portal'])): walk[y * 24 + 20:y * 24 + 30, x * 24 + 5:x * 24 + 19] = False    # a pocket no step reaches (behind a grove): a rescued save must never be put there
         marks_out = {'portal': M['portal'], 'village': M['village'], 'dungeon': M['dungeon'], 'arrive': A, 'bundle': BUNDLE, 'road': road,
                      'villageMap': VILLAGE_OF[isle_id], 'dungeonMap': DUNGEON_OF[isle_id], 'shiftPx': [sx, sy], 'marks': 2}
         note = 'marks: portal %s village %s dungeon %s, road %d cells from the paint (%.0f%% paved)' % (M['portal'], M['village'], M['dungeon'], len(road), 100 * paved)
