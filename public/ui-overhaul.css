@@ -824,7 +824,7 @@ body.qok-dialogue #qok-field-hud #qfh-dialog{bottom:calc(env(safe-area-inset-bot
 
 /* Town feedback sits above the preserved iframe; input always passes through. */
 /* The quest message stands under the compass, beside the map panel: at bottom:17% it lay over the joystick (22 Dec 2026). */
-#qok-town-quest-toast { z-index:151; left:auto; bottom:auto; right:10px; top:calc(env(safe-area-inset-top,0px) + 86px); transform:none;
+#qok-town-quest-toast { z-index:151; word-break:keep-all; line-break:strict; overflow-wrap:break-word; left:auto; bottom:auto; right:10px; top:calc(env(safe-area-inset-top,0px) + 86px); transform:none;
   box-sizing:border-box; max-width:min(320px, calc(100% - 196px)); padding:10px 14px; animation-name:qok-quest-toast; }
 @keyframes qok-quest-toast{ 0%{opacity:0; transform:translateY(-10px);} 9%{opacity:1; transform:none;} 82%{opacity:1; transform:none;} 100%{opacity:0; transform:translateY(-8px);} }
 
