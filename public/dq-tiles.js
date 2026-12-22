@@ -29,6 +29,15 @@
   function owPhysical(v){ return v*OW_SCALE; }
   function owCanonical(v){ return v/OW_SCALE; }
   function owCellCenter(v){ return (v+0.5)*OW_TILE; }
+  // PORTAL ISLES (STORY, 22 Dec 2026). Only the real overworld is compressed to OW_SCALE. The four Act 5 portal isles
+  // (frostfallPeaks, stormreachIsles, sunkenTempleIsle, twilightRealm) are the bundle's own 40x40 maps at full 48 px cells, but
+  // they share this file's 'ow' branch, so their ground, trees and props were drawn at 0.7 over a map drawn at 1.0: the
+  // road and the dungeon's mouth were hidden under grass that belonged somewhere else. Every layer an isle uses takes its
+  // scale from here.
+  function owScaleOf(scene){ return scene&&scene.currentMapId&&scene.currentMapId!=='overworld'?1:OW_SCALE; }
+  function owTileOf(scene){ return TILE*owScaleOf(scene); }
+  // One cheap cue per isle, so that the frost peaks do not look like the sky isles.
+  var ISLE_TINT={ stormreachIsles:0xc4cfe6, frostfallPeaks:0xd6f0ff, sunkenTempleIsle:0xf0dca8, twilightRealm:0xb8a0e0 };
 
   /* THE DIAGNOSTICS IN THIS FILE WERE UNREACHABLE ON THE ONLY SURFACE THAT MATTERS. Roughly
      twenty branches here log under window.__DQ_DEBUG__, and inside the real app there is no URL
@@ -3691,10 +3700,10 @@
   }
   function a1aDestroySea(){ if(seaState&&seaState.img){ try{ seaState.img.destroy(); }catch(e){} } seaState=null; }
 
-  function ensureTerrain(scene){
+  function ensureTerrain(scene){ var OWT=owTileOf(scene);
     var cam=scene.cameras.main;
-    var winW=Math.ceil(cam.worldView.width/OW_TILE)+2*MARGIN, winH=Math.ceil(cam.worldView.height/OW_TILE)+2*MARGIN;
-    if (terrainState && terrainState.scene===scene && terrainState.winW===winW && terrainState.winH===winH && terrainState.image && terrainState.image.scene) return;
+    var winW=Math.ceil(cam.worldView.width/OWT)+2*MARGIN, winH=Math.ceil(cam.worldView.height/OWT)+2*MARGIN;
+    if (terrainState && terrainState.scene===scene && terrainState.winW===winW && terrainState.winH===winH && terrainState.owt===OWT && terrainState.image && terrainState.image.scene) return;
     if (terrainState && terrainState.image){ try{ terrainState.image.destroy(); }catch(e){} }
     if (terrainState && terrainState.cimg){ try{ terrainState.cimg.destroy(); }catch(e){} }
     if (terrainState) a1aDropPlateWaterBacking(terrainState,scene);
@@ -3702,8 +3711,9 @@
     if (scene.textures.exists(key)) scene.textures.remove(key);
     var ct=scene.textures.createCanvas(key, winW*N, winH*N);
     try{ ct.setFilter(NEAREST); }catch(e){}
-    var img=scene.add.image(0,0,key).setOrigin(0,0).setDepth(1).setScale(SC*OW_SCALE);
+    var img=scene.add.image(0,0,key).setOrigin(0,0).setDepth(1).setScale(SC*OWT/TILE);
     try{ img.texture.setFilter(NEAREST); }catch(e){}
+    if(ISLE_TINT[scene.currentMapId]) img.setTint(ISLE_TINT[scene.currentMapId]);
     // canopy: same window, depth 9.5 -> BELOW the hero (10). ~~"depth 11 -> ABOVE the hero (10),
     // so the treeline overdraws the player"~~ retired 2026-08-15 on the owner's report that she
     // vanishes inside the forest; the sprite-mode table above carries the reasoning. Kept in step
@@ -3712,15 +3722,15 @@
     if (scene.textures.exists(ckey)) scene.textures.remove(ckey);
     var cct=scene.textures.createCanvas(ckey, winW*N, winH*N);
     try{ cct.setFilter(NEAREST); }catch(e){}
-    var cimg=scene.add.image(0,0,ckey).setOrigin(0,0).setDepth(9.5).setScale(SC*OW_SCALE);
+    var cimg=scene.add.image(0,0,ckey).setOrigin(0,0).setDepth(9.5).setScale(SC*OWT/TILE);
     try{ cimg.texture.setFilter(NEAREST); }catch(e){}
-    terrainState={ scene:scene, winW:winW, winH:winH, ct:ct, image:img, cct:cct, cimg:cimg,lastWaterKey:'',lastWin:'' };
+    terrainState={ scene:scene, winW:winW, winH:winH, ct:ct, image:img, cct:cct, cimg:cimg,lastWaterKey:'',lastWin:'',owt:OWT };
   }
-  function updateTerrain(scene,force){
+  function updateTerrain(scene,force){ var OWT=owTileOf(scene);
     if (!terrainState || terrainState.scene!==scene) return;
     var map=scene.mapData; if(!map||!map.length) return;
     var cam=scene.cameras.main, wv=cam.worldView, W=map[0].length, H=map.length, winW=terrainState.winW, winH=terrainState.winH;
-    var X0=windowStart(wv.x,winW,W,OW_TILE), Y0=windowStart(wv.y,winH,H,OW_TILE);
+    var X0=windowStart(wv.x,winW,W,OWT), Y0=windowStart(wv.y,winH,H,OWT);
     // re-show BEFORE the window-cache early-return: a single transient non-'ow' tick hides the
     // canopy, and if the hero is standing still the window key never changes, so a re-show placed
     // after this line would not run again until the window snapped to a new 12-cell boundary.
@@ -3749,8 +3759,8 @@
     // the edge the canvas is drawn exactly as before. window.__A1_VIEW_INSIDE__=false disables.
     if(!fullPlateWindow&&window.__A1_VIEW_INSIDE__!==false&&a1aPlateOwns(scene)&&a1aSpriteMode()){
       var _pb=a1aPlateBounds(),_g=3;
-      if(_pb&&wv.x/OW_TILE-_g>=_pb[0]&&wv.y/OW_TILE-_g>=_pb[1]
-         &&(wv.x+wv.width)/OW_TILE+_g<=_pb[2]+1&&(wv.y+wv.height)/OW_TILE+_g<=_pb[3]+1) fullPlateWindow=true;
+      if(_pb&&wv.x/OWT-_g>=_pb[0]&&wv.y/OWT-_g>=_pb[1]
+         &&(wv.x+wv.width)/OWT+_g<=_pb[2]+1&&(wv.y+wv.height)/OWT+_g<=_pb[3]+1) fullPlateWindow=true;
       else key+='_edge';
     }
     // ACTS 2-5: the same shortcut when the camera view (plus the 3-cell guard) lies wholly on cells
@@ -3758,7 +3768,7 @@
     // can be seen there, and outside Act 1 it used to be re-splatted and re-uploaded on every step.
     var actsHv=window.__QOK_ACTS__;
     if(!fullPlateWindow&&actsHv&&a1aPlateOwns(scene)&&a1aSpriteMode()
-       &&actsHv.viewCovered(wv.x/OW_TILE-3,wv.y/OW_TILE-3,(wv.x+wv.width)/OW_TILE+3,(wv.y+wv.height)/OW_TILE+3)){
+       &&actsHv.viewCovered(wv.x/OWT-3,wv.y/OWT-3,(wv.x+wv.width)/OWT+3,(wv.y+wv.height)/OWT+3)){
       fullPlateWindow=true; key+='_acts';
     }
     var legacyPlateClip=fullPlateWindow?null:a1aLegacyPlateClip(scene,X0,Y0,winW,winH);
@@ -3779,7 +3789,7 @@
     if (fullPlateWindow){
       var rs=costTime('rects',function(){ return a1aRects(X0,Y0,winW,winH); })||[];
       A1A.lastRects=rs; A1A.lastFull=!!rs.full;
-      terrainState.image.setPosition(X0*OW_TILE, Y0*OW_TILE).setVisible(false);
+      terrainState.image.setPosition(X0*OWT, Y0*OWT).setVisible(false);
       A1A.drew=a1aSpriteMode()?costTime('place',function(){ return a1aPlaceSprites(scene,rs); }):false;
       if (terrainState.cimg && terrainState.cimg.visible) terrainState.cimg.setVisible(false);
       return;
@@ -3796,18 +3806,18 @@
       // which is precisely the case where it used to carry nothing but the baked art.
       var full=A1A.lastFull;
       if(!full) terrainState.ct.refresh();
-      terrainState.image.setPosition(X0*OW_TILE, Y0*OW_TILE).setVisible(!full);
+      terrainState.image.setPosition(X0*OWT, Y0*OWT).setVisible(!full);
       A1A.drew=a1aPlaceSprites(scene, A1A.lastRects||[]);
       if (terrainState.cimg && terrainState.cimg.visible) terrainState.cimg.setVisible(false);
       return;
     }
     terrainState.ct.refresh();
-    terrainState.image.setPosition(X0*OW_TILE, Y0*OW_TILE).setVisible(true);
+    terrainState.image.setPosition(X0*OWT, Y0*OWT).setVisible(true);
     if (terrainState.cimg){
       var drew=a1aCanopy(terrainState.cct.context, X0, Y0, winW, winH);
       if (drew || A1A.drew) terrainState.cct.refresh();   // outside Act 1 there is nothing to upload
       A1A.drew=drew;
-      terrainState.cimg.setPosition(X0*OW_TILE, Y0*OW_TILE).setVisible(drew);
+      terrainState.cimg.setPosition(X0*OWT, Y0*OWT).setVisible(drew);
     }
   }
   function a1aHideCanopy(){ if(terrainState&&terrainState.cimg){ try{ terrainState.cimg.setVisible(false); }catch(e){} }
@@ -3817,16 +3827,17 @@
   function ensureOverlay(scene){
     if (overlayState && overlayState.scene===scene && overlayState.container && overlayState.container.scene) return;
     if (overlayState && overlayState.container){ try{ overlayState.container.destroy(); }catch(e){} }
-    var c=scene.add.container(0,0); c.setDepth(5).setScale(OW_SCALE);
+    var c=scene.add.container(0,0); c.setDepth(5);
     overlayState={ scene:scene, container:c, lastKey:'' };
   }
-  function rebuildOverlay(scene,force){
+  function rebuildOverlay(scene,force){ var OWT=owTileOf(scene);
     if (!overlayState || overlayState.scene!==scene) return;
+    overlayState.container.setScale(owScaleOf(scene));
     var map=scene.mapData; if(!map||!map.length) return;
     var cam=scene.cameras.main, wv=cam.worldView, W=map[0].length, H=map.length, M=MARGIN;
-    var winW=Math.ceil(wv.width/OW_TILE)+2*M, winH=Math.ceil(wv.height/OW_TILE)+2*M;
-    var x0=windowStart(wv.x,winW,W,OW_TILE), x1=Math.min(W-1,x0+winW-1);
-    var y0=windowStart(wv.y,winH,H,OW_TILE), y1=Math.min(H-1,y0+winH-1);
+    var winW=Math.ceil(wv.width/OWT)+2*M, winH=Math.ceil(wv.height/OWT)+2*M;
+    var x0=windowStart(wv.x,winW,W,OWT), x1=Math.min(W-1,x0+winW-1);
+    var y0=windowStart(wv.y,winH,H,OWT), y1=Math.min(H-1,y0+winH-1);
     var key=x0+'_'+x1+'_'+y0+'_'+y1; if(!force && key===overlayState.lastKey) return; overlayState.lastKey=key;
     var c=overlayState.container; c.removeAll(true);
     var objs=[];
@@ -3994,13 +4005,13 @@
     if(!img){ img=scene.add.image(0,0,texture).setDepth(depth); owImgs[key]=img; }
     return img;
   }
-  function owSpecialObjects(scene){
+  function owSpecialObjects(scene){ var OWT=owTileOf(scene);
     var map=scene.mapData, tg=scene.tileGrid; if(!map||!tg) return;
     if(window.__DQ_DEBUG__){ var d=window.__OW_DBG__=(window.__OW_DBG__||{calls:0,land:0,tex:0,imgs:0}); d.calls++; }
     if (owMap!==scene.currentMapId){ destroyOwProps(); owMap=scene.currentMapId; preloadOwProps(scene); } // preload all prop textures on map entry via Phaser loader
     var cam=scene.cameras.main, W=map[0].length, H=map.length;
-    var X0=Math.max(0,Math.floor(cam.scrollX/OW_TILE)-3), X1=Math.min(W-1,Math.ceil((cam.scrollX+cam.width)/OW_TILE)+3);
-    var Y0=Math.max(0,Math.floor(cam.scrollY/OW_TILE)-3), Y1=Math.min(H-1,Math.ceil((cam.scrollY+cam.height)/OW_TILE)+3);
+    var X0=Math.max(0,Math.floor(cam.scrollX/OWT)-3), X1=Math.min(W-1,Math.ceil((cam.scrollX+cam.width)/OWT)+3);
+    var Y0=Math.max(0,Math.floor(cam.scrollY/OWT)-3), Y1=Math.min(H-1,Math.ceil((cam.scrollY+cam.height)/OWT)+3);
     var seen={};
     for (var ty=Y0;ty<=Y1;ty++){ var mrow=map[ty]; if(!mrow)continue; for (var tx=X0;tx<=X1;tx++){ var t=mrow[tx], name=OW_PROP[t]; if(!name)continue;
       if(window.__OW_DBG__)window.__OW_DBG__.land++;
@@ -4011,7 +4022,7 @@
       if(window.__OW_DBG__)window.__OW_DBG__.tex++;
       var key=tx+'_'+ty, img=owPropImage(scene,key,tk,6);
       if(img.texture.key!==tk) img.setTexture(tk);
-      var sc=OW_PROP_SCALE[name]||1.5; img.setOrigin(0.5,1).setPosition(owCellCenter(tx), (ty+1)*OW_TILE).setDisplaySize(TILE*sc,TILE*sc); // anchor compresses; approved sprite size stays fixed
+      var sc=OW_PROP_SCALE[name]||1.5; img.setOrigin(0.5,1).setPosition((tx+0.5)*OWT, (ty+1)*OWT).setDisplaySize(TILE*sc,TILE*sc); // anchor compresses; approved sprite size stays fixed
       if(!img.visible)img.setVisible(true); seen[key]=1; } }
     a1aLandmarks(scene,map,X0,X1,Y0,Y1,seen);
     // ---- CULL OFF-SCREEN, AND ACTUALLY DESTROY THE FAR ONES ----------------------------------
@@ -4031,7 +4042,7 @@
     // later is an add.image, not a load. Destroying inside the same pass that hides keeps this O(n)
     // rather than adding a second sweep.
     var OW_KEEP_R = 48;                                   // tiles from the camera centre; ~4x the window half-width
-    var ccx = (cam.scrollX + cam.width / 2) / OW_TILE, ccy = (cam.scrollY + cam.height / 2) / OW_TILE;
+    var ccx = (cam.scrollX + cam.width / 2) / OWT, ccy = (cam.scrollY + cam.height / 2) / OWT;
     var vis = 0;
     for (var k2 in owImgs){
       var im2 = owImgs[k2]; if(!im2) { delete owImgs[k2]; continue; }

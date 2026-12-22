@@ -231,7 +231,8 @@
   // ---------------------------------------------------------------- hooks for dq-tiles.js
   // Every position argument is canonical solver px (48 per cell); packs are 32 per cell.
   function cellAct(tx, ty) { return (CELL && tx >= 0 && ty >= 0 && tx < GW && ty < GH) ? CELL[ty * GW + tx] : 0; }
-  function artCell(tx, ty) { var a = cellAct(tx, ty); return a > 1 && READY[a] === 1; }
+  // A portal isle's cells (0..39) are not the overworld's north-west corner: no act's art owns anything there (STORY, 22 Dec 2026).
+  function artCell(tx, ty) { var a = cellAct(tx, ty); if (!(a > 1 && READY[a] === 1)) return false; var s = scene(); return !(s && /Isles$|Peaks$|TempleIsle$|Realm$/.test(s.currentMapId || '')); }
   function hold(x, y) {
     if (!M) {                                                    // index still on its way: hold outside Act 1's rectangle
       var hx = Math.floor(x / 48), hy = Math.floor(y / 48);
