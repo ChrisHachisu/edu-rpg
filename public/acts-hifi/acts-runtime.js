@@ -729,6 +729,11 @@
         return prog.apply(this, arguments);
       };
     }
+    // KID6: the speaker's name over a box, for a person the bundle has words but no name for (the Shadow Watcher; his row is in W_FIX).
+    if (typeof s.getNpcDisplayName === 'function') {
+      var named = s.getNpcDisplayName;
+      s.getNpcDisplayName = function (id) { return named.apply(this, arguments) || text('npc.' + id + '.name') || undefined; };
+    }
     // Directions the bundle's text gives by the OLD map ("the Shadow Cave lies just north" of a town it
     // is now west of): a message that is exactly the bundle's text for a key the index re-words
     // (`strings` rows `geo.<bundle key>`, EN / kana / kanji), in the player's language, is shown as
