@@ -50,7 +50,14 @@ async function one(isle, d) {
   const cmp = await S.ev(() => { const s = window.__PHASER_GAME__.scene.getScene('WorldMapScene'), I = window.__QOK_ISLES__, md = s.mapData; let bad = 0, free = 0, blocked = 0, left = {};
     for (let y = 0; y < md.length; y++) for (let x = 0; x < md[0].length; x++) { const t = md[y][x]; if (t === 1 || t === 6 || t === 7 || t === 9) { left[t] = (left[t] || 0) + 1; continue; } const f = I.free(x, y); if (f) free++; else blocked++; if ((t === 0) !== f || (t !== 0 && t !== 4)) bad++; }
     return { bad, free, blocked, left }; });
-  S.rec(`${isle}: every cell off the road is open or blocked as the traced mask says at her soles; road, village, dungeon and portal tiles are kept`, cmp.bad === 0 && cmp.free > 50 && cmp.blocked > 50 && cmp.left[6] === 1 && cmp.left[7] === 1 && cmp.left[9] === 1 && cmp.left[1] > 60, cmp);
+  S.rec(`${isle}: every cell off the road is open or blocked as the traced mask says at her soles; road, village, dungeon and portal tiles are kept`, cmp.bad === 0 && cmp.free > 50 && cmp.blocked > 50 && cmp.left[6] === 1 && cmp.left[7] === 1 && cmp.left[9] === 1 && cmp.left[1] >= (d.road ? d.road.length - 3 : 61), cmp);
+  if (d.arrive) {   // MARKS: the doors are where the painting has them, and nothing is left on the bundle's cells
+    const mk = await S.ev(() => { const s = window.__PHASER_GAME__.scene.getScene('WorldMapScene'), md = s.mapData, m = window.__QOK_ISLES__.marks(s.currentMapId); if (!m) return null; const t = c => md[c[1]][c[0]];
+      return { at: { portal: t(m.portal), village: t(m.village), dungeon: t(m.dungeon) }, old: { portal: t(m.bundle.portal), village: t(m.bundle.village), dungeon: t(m.bundle.dungeon) }, arrive: { village: t(m.arrive.village), dungeon: t(m.arrive.dungeon) }, st: window.__QOK_ISLES__.status().stats }; });
+    const moved = k => String(d[k]) !== String(d.bundle[k]);
+    S.rec(`${isle}: portal, village gate and dungeon mouth are tiles on the PAINTED cells (${d.portal} / ${d.village} / ${d.dungeon}), none is left on the bundle's, and she came in on the painted arrival cell`,
+      !!mk && mk.at.portal === 9 && mk.at.village === 6 && mk.at.dungeon === 7 && ['portal', 'village', 'dungeon'].every(k => !moved(k) || ![6, 7, 9].includes(mk.old[k])) && mk.arrive.village <= 1 && mk.arrive.dungeon <= 1 && mk.st.arrivals >= 1 && a.p.x === d.arrive.portal[0] && a.p.y === d.arrive.portal[1], { mk, at: a.p });
+  }
   // a blocked cell beside open ground really stops her (the bundle's own stepping)
   const edge = await S.ev(() => { const s = window.__PHASER_GAME__.scene.getScene('WorldMapScene'), md = s.mapData, P = window.__P; const pass = P.passFn('portal-overworld', {});
     const from = [s.heroTileX, s.heroTileY], seen = new Set([from.join()]), q = [from];
@@ -135,7 +142,7 @@ async function one(isle, d) {
     if (p.map === dng) { const out = await S.ev(() => window.__P.walk((x, y) => false, 'dungeon', { maxSteps: 1 })).catch(() => null); }
     await page.waitForTimeout(3500); await S.inject(); await L.noEncounters(page); await S.dismissAll(); p = await L.pos(page); await S.shot(`${isle}-back-from-dungeon`);
     const shown = await S.ev(() => !!(window.__QOK_ISLES__ && window.__QOK_ISLES__.shown()));
-    S.rec(`${isle}: walking out of ${dng} puts her back on the isle by the mouth, painting shown`, p.map === isle && Math.abs(p.x - d.dungeon[0]) <= 1 && Math.abs(p.y - d.dungeon[1]) <= 2 && shown, { at: [p.map, p.x, p.y], shown });
+    S.rec(`${isle}: walking out of ${dng} puts her back on the isle by the mouth, painting shown`, p.map === isle && (d.arrive ? p.x === d.arrive.dungeon[0] && p.y === d.arrive.dungeon[1] : Math.abs(p.x - d.dungeon[0]) <= 1 && Math.abs(p.y - d.dungeon[1]) <= 2) && shown, { at: [p.map, p.x, p.y], shown });
   }
   // ---- 7. back down the road and through the portal
   if ((await L.pos(page)).map === isle) {
@@ -152,7 +159,7 @@ async function one(isle, d) {
   // ---- 9. the off switch: the same isle is the procedural one
   const b = await arrive(isle, lm, { 'qok-isle-art': '0' }); await page.waitForTimeout(1500); const w0 = await world(); await S.shot(`${isle}-switch-off`);
   const over0 = Object.entries(w0.kids).filter(([k]) => /^Container\|\|5$/.test(k)).map(e => e[1]);
-  S.rec(`${isle}: with qok-isle-art=0 the isle is the procedural one (no plate, pines drawn, trees in the grid)`, b.p.map === isle && !Object.keys(w0.kids).some(k => /acts_isle_/.test(k)) && over0.some(o => o.kids > 50) && w0.tiles.some(r => r.includes(3)) && !(w0.isle && w0.isle.shown), { at: b.p, overlay: over0, isle: w0.isle });
+  S.rec(`${isle}: with qok-isle-art=0 the isle is the procedural one (no plate, pines drawn, trees in the grid, she arrives on the bundle's own cell)`, b.p.map === isle && (!d.bundle || (b.p.x === d.bundle.portal[0] && Math.abs(b.p.y - d.bundle.portal[1]) <= 1)) && !Object.keys(w0.kids).some(k => /acts_isle_/.test(k)) && over0.some(o => o.kids > 50) && w0.tiles.some(r => r.includes(3)) && !(w0.isle && w0.isle.shown), { at: b.p, overlay: over0, isle: w0.isle });
 }
 
 (async () => {

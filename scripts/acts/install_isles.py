@@ -63,40 +63,139 @@ def qa(im, walk, path):
 
 def sharpen(im): return im.filter(ImageFilter.UnsharpMask(radius=0.9, percent=130, threshold=2))   # the owner's locked setting (build 75)
 
-def isle(isle_id, src, fix, out):
+BUNDLE = {'portal': [20, 38], 'village': [10, 20], 'dungeon': [25, 10]}   # the generator's cells (Mp in the bundle): every isle the same
+VILLAGE_OF = {v: k for k, v in ISLE_OF.items()}
+DUNGEON_OF = {'frostfallPeaks': 'frostfallCavern', 'stormreachIsles': 'stormreachSpire', 'sunkenTempleIsle': 'sunkenTempleDungeon', 'twilightRealm': 'twilightDungeon'}
+
+def load_marks(name, path):
+    p = path or os.path.join(PKG, 'marks', name + '.json')
+    return json.load(open(p)) if os.path.exists(p) else None
+
+def shifted(im, dx, dy):
+    """The painting moved by whole pixels so that its road runs down the middle of the game's cells; the edge is mirrored sea."""
+    a = np.asarray(im); h, w = a.shape[:2]
+    return Image.fromarray(np.pad(a, ((max(dy, 0), max(-dy, 0)), (max(dx, 0), max(-dx, 0)), (0, 0)), mode='reflect')[max(-dy, 0):max(-dy, 0) + h, max(-dx, 0):max(-dx, 0) + w])
+
+def soles(walk, n):
+    """A cell is open when at least half of the strip under her feet is ground: the runtime's own rule (acts-runtime.js isleLoad)."""
+    u = walk.shape[0] // n; k = u / 48.0; out = np.zeros((n, n), bool)
+    for y in range(n):
+        for x in range(n):
+            y0, y1, x0, x1 = int(y * u + 48 * k), int(y * u + 56 * k), int(x * u + 16 * k), int(x * u + 36 * k)
+            if y0 >= walk.shape[0]: continue
+            out[y, x] = walk[y0:y1, x0:x1].mean() >= 0.5
+    return out
+
+def road_cells(work, cells, M, n):
+    """THE ROAD, FOUND FROM THE PAINT. Road colour = the paint under her feet at the marks' road seeds; every cell gets the
+    share of road colour under her feet; the road is the cheapest walk portal -> village -> dungeon over open cells, a cell
+    off the paving costing eight cells of paving. Returns the cells in walking order and the share of them that are paved."""
+    import heapq
+    a = np.stack([ndi.gaussian_filter(np.asarray(work.convert('RGB')).astype(np.float32)[..., i], 1.0) for i in range(3)], -1); u = a.shape[0] // n
+    foot = lambda c: a[int(c[1] * u + u * 0.80):int(c[1] * u + u * 1.15), int(c[0] * u + u * 0.3):int(c[0] * u + u * 0.7)].reshape(-1, 3)
+    seeds = np.concatenate([foot(c) for c in M['roadSeeds']]); tree = cKDTree(seeds[::3])
+    d, _ = tree.query(a.reshape(-1, 3), k=1, workers=-1); roadpx = (d < 14).reshape(a.shape[:2])
+    roadpx = ndi.binary_opening(roadpx, iterations=2)
+    share = np.zeros((n, n))
+    for y in range(n):
+        for x in range(n): share[y, x] = roadpx[int(y * u + u * 0.80):int(y * u + u * 1.15), int(x * u + u * 0.25):int(x * u + u * 0.75)].mean() if y < n - 1 else 0
+    def path(a0, b0):
+        dist = {tuple(a0): 0.0}; prev = {}; pq = [(0.0, tuple(a0))]
+        while pq:
+            dd, c = heapq.heappop(pq)
+            if c == tuple(b0): break
+            if dd > dist[c]: continue
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                q = (c[0] + dx, c[1] + dy)
+                if not (0 <= q[0] < n and 0 <= q[1] < n) or not cells[q[1], q[0]]: continue
+                nd = dd + 1 + 8 * (1 - min(1.0, share[q[1], q[0]] / 0.6))
+                if nd < dist.get(q, 1e18): dist[q] = nd; prev[q] = c; heapq.heappush(pq, (nd, q))
+        if tuple(b0) not in dist: return None
+        out = [tuple(b0)]
+        while out[-1] != tuple(a0): out.append(prev[out[-1]])
+        return out[::-1]
+    A = M['arrive']; p1 = path(A['portal'], A['village']); p2 = path(A['village'], A['dungeon'])
+    if not p1 or not p2: return None, 0.0, roadpx
+    road = []; [road.append(list(c)) for c in p1 + p2 if list(c) not in road]
+    paved = float(np.mean([share[y, x] >= 0.3 for x, y in road]))
+    return road, paved, roadpx
+
+def isle(isle_id, src, fix, out, marks=None):
     g = json.load(open(os.path.join(PKG, 'guides', isle_id + '-guide.json'))); n = g['cells']; W = n * 48
-    im = Image.open(src).convert('RGB')
+    im = Image.open(src).convert('RGB'); M = load_marks(isle_id, marks)
     if im.size[0] != im.size[1]: sys.exit('painting must be square, got %s' % (im.size,))
-    work = im.resize((960, 960), Image.LANCZOS)                                        # classify at 24 px per cell
-    guide = np.asarray(Image.open(os.path.join(PKG, 'guides', isle_id + '-guide.png')).convert('RGB').resize((960, 960), Image.NEAREST)).astype(int)
-    def near(col, tol=40): return (np.abs(guide - np.array(col)).sum(-1) < tol)
-    road = np.zeros((n, n), bool)
-    for x, y in g['roadCells']: road[y, x] = True
-    roadpx = np.kron(road, np.ones((24, 24), bool))
-    walk_seed = ndi.binary_erosion(near((226, 232, 222)), iterations=10) | ndi.binary_erosion(roadpx, iterations=4)
-    solid_seed = ndi.binary_erosion(near((40, 96, 170)) | near((88, 88, 96)) | near((36, 104, 56)), iterations=10)
-    walk = classify(work, walk_seed, solid_seed, Image.open(fix) if fix else None)
-    land = np.asarray(Image.open(os.path.join(PKG, 'guides', isle_id + '-land.png')).resize((960, 960), Image.NEAREST)) > 127
-    built = ndi.binary_dilation(near((214, 60, 52)) | near((140, 60, 190)), iterations=2) & ~ndi.binary_dilation(roadpx, iterations=2)
-    walk &= ~built                                                                      # the village and the entrance are buildings: only their road cell is ground
-    walk &= ndi.binary_dilation(land, iterations=36)                                   # the open sea is never ground (1.5 cells of slack for the painted coast)
-    lab, _ = ndi.label(walk); px = lambda c: (int(c[1] * 24 + 12), int(c[0] * 24 + 12))
-    ids = {k: lab[px(g[k])] for k in ('portal', 'village', 'dungeon')}
-    road_ok = float(walk[ndi.binary_erosion(roadpx, iterations=5)].mean())
-    if road_ok < 0.97 or len(set(ids.values())) != 1 or 0 in ids.values():
-        qa(work, walk, os.path.join(out, isle_id + '-walk-qa-FAILED.jpg'))
-        sys.exit('FAIL %s: road walkable %.3f (need 0.97), components %s. The painting put something on the road or broke it: repaint, or pass --fix.' % (isle_id, road_ok, ids))
-    walk = lab == ids['portal']                                                         # one connected ground: no stranded pockets
     d = os.path.join(out, 'acts-hifi/isles'); os.makedirs(d, exist_ok=True)
+    if M:                                                                              # THE PAINTING'S OWN POSITIONS (marks/<isle>.json, by eye)
+        full = im.resize((W, W), Image.LANCZOS); sx, sy = M.get('shiftPx', [0, 0])
+        if sx or sy: full = shifted(full, sx, sy)
+        work = full.resize((960, 960), Image.LANCZOS); im = full
+        def rects(key):
+            m = np.zeros((960, 960), bool)
+            for x0, y0, x1, y1 in M.get(key, []): m[y0 * 24 + 3:(y1 + 1) * 24 - 3, x0 * 24 + 3:(x1 + 1) * 24 - 3] = True
+            return m
+        walk_seed = rects('openRects')
+        for x, y in M.get('roadSeeds', []): walk_seed[int(y * 24 + 19):int(y * 24 + 28), x * 24 + 7:x * 24 + 17] = True
+        walk = classify(work, walk_seed, rects('solidRects'), Image.open(fix) if fix else None)
+        for x, y in M.get('open', []) + list(M['arrive'].values()): walk[y * 24 + 20:y * 24 + 30, x * 24 + 5:x * 24 + 19] = True      # her feet's strip in that cell, and a little round it
+        for x, y in M.get('block', []): walk[y * 24 + 20:y * 24 + 30, x * 24 + 5:x * 24 + 19] = False
+        for x0, y0, x1, y1 in M.get('blockRects', []): walk[y0 * 24:(y1 + 1) * 24 + 8, x0 * 24:(x1 + 1) * 24] = False   # a plateau top that reads as ground
+        A = M['arrive']; c0 = soles(walk, n); lab, _ = ndi.label(c0)
+        ids = {k: int(lab[A[k][1], A[k][0]]) for k in ('portal', 'village', 'dungeon')}
+        road, paved, roadpx = road_cells(work, c0, M, n) if len(set(ids.values())) == 1 and 0 not in ids.values() else (None, 0.0, None)
+        if not road or paved < 0.8:
+            qa(work, walk, os.path.join(out, isle_id + '-walk-qa-FAILED.jpg'))
+            sys.exit('FAIL %s: arrival cells in ground pieces %s, road %s, paved share %.2f (need 0.80). Fix the marks (open/block/roadSeeds) or pass --fix.' % (isle_id, ids, 'found' if road else 'NOT found', paved))
+        keep = np.kron(lab == ids['portal'], np.ones((24, 24), bool))                  # ground that no open cell reaches is not ground
+        pl, _ = ndi.label(walk); walk &= np.isin(pl, np.unique(pl[keep & walk]))
+        marks_out = {'portal': M['portal'], 'village': M['village'], 'dungeon': M['dungeon'], 'arrive': A, 'bundle': BUNDLE, 'road': road,
+                     'villageMap': VILLAGE_OF[isle_id], 'dungeonMap': DUNGEON_OF[isle_id], 'shiftPx': [sx, sy], 'marks': 2}
+        note = 'marks: portal %s village %s dungeon %s, road %d cells from the paint (%.0f%% paved)' % (M['portal'], M['village'], M['dungeon'], len(road), 100 * paved)
+        qa_marks(work, walk, road, M, os.path.join(d, isle_id + '-walk-qa.jpg'))
+    else:                                                                              # no marks: the painting is trusted to sit on the layout guide
+        work = im.resize((960, 960), Image.LANCZOS)                                    # classify at 24 px per cell
+        guide = np.asarray(Image.open(os.path.join(PKG, 'guides', isle_id + '-guide.png')).convert('RGB').resize((960, 960), Image.NEAREST)).astype(int)
+        def near(col, tol=40): return (np.abs(guide - np.array(col)).sum(-1) < tol)
+        road = np.zeros((n, n), bool)
+        for x, y in g['roadCells']: road[y, x] = True
+        roadpx = np.kron(road, np.ones((24, 24), bool))
+        walk_seed = ndi.binary_erosion(near((226, 232, 222)), iterations=10) | ndi.binary_erosion(roadpx, iterations=4)
+        solid_seed = ndi.binary_erosion(near((40, 96, 170)) | near((88, 88, 96)) | near((36, 104, 56)), iterations=10)
+        walk = classify(work, walk_seed, solid_seed, Image.open(fix) if fix else None)
+        land = np.asarray(Image.open(os.path.join(PKG, 'guides', isle_id + '-land.png')).resize((960, 960), Image.NEAREST)) > 127
+        built = ndi.binary_dilation(near((214, 60, 52)) | near((140, 60, 190)), iterations=2) & ~ndi.binary_dilation(roadpx, iterations=2)
+        walk &= ~built                                                                  # the village and the entrance are buildings: only their road cell is ground
+        walk &= ndi.binary_dilation(land, iterations=36)                               # the open sea is never ground (1.5 cells of slack for the painted coast)
+        lab, _ = ndi.label(walk); px = lambda c: (int(c[1] * 24 + 12), int(c[0] * 24 + 12))
+        ids = {k: lab[px(g[k])] for k in ('portal', 'village', 'dungeon')}
+        road_ok = float(walk[ndi.binary_erosion(roadpx, iterations=5)].mean())
+        if road_ok < 0.97 or len(set(ids.values())) != 1 or 0 in ids.values():
+            qa(work, walk, os.path.join(out, isle_id + '-walk-qa-FAILED.jpg'))
+            sys.exit('FAIL %s: road walkable %.3f (need 0.97), components %s. The painting put something on the road or broke it: repaint, or pass --fix.' % (isle_id, road_ok, ids))
+        walk = lab == ids['portal']                                                     # one connected ground: no stranded pockets
+        marks_out = {'portal': g['portal'], 'village': g['village'], 'dungeon': g['dungeon']}
+        note = 'no marks file: the bundle\'s cells, road %.3f walkable' % road_ok
+        qa(work, walk, os.path.join(d, isle_id + '-walk-qa.jpg'))
     plate = sharpen(im.resize((W, W), Image.LANCZOS)); plate.save(os.path.join(d, isle_id + '-plate.webp'), quality=90, method=6)
     Image.fromarray(walk).resize((W, W), Image.NEAREST).convert('1').save(os.path.join(d, isle_id + '-walk.png'), optimize=True)
     im.resize((160, 160), Image.LANCZOS).save(os.path.join(d, isle_id + '-mini.png'))
-    qa(work, walk, os.path.join(d, isle_id + '-walk-qa.jpg'))
     idx = os.path.join(d, 'isles.json'); J = json.load(open(idx)) if os.path.exists(idx) else {'schema': 'qok-isles-v1', 'cellPx': 48, 'isles': {}}
-    J['isles'][isle_id] = {'plate': isle_id + '-plate.webp', 'walk': isle_id + '-walk.png', 'mini': isle_id + '-mini.png', 'cells': n,
-                           'portal': g['portal'], 'village': g['village'], 'dungeon': g['dungeon'], 'walkShare': round(float(walk.mean()), 4)}
-    json.dump(J, open(idx, 'w'), indent=1)
-    print('OK isle %s: road %.3f walkable, ground %.1f%% of the map, one component' % (isle_id, road_ok, 100 * walk.mean()))
+    e = {'plate': isle_id + '-plate.webp', 'walk': isle_id + '-walk.png', 'mini': isle_id + '-mini.png', 'cells': n, 'walkShare': round(float(walk.mean()), 4)}
+    e.update(marks_out); J['isles'][isle_id] = e
+    import re
+    open(idx, 'w').write(re.sub(r'\[\s+(-?\d+),\s+(-?\d+)\s+\]', r'[\1, \2]', json.dumps(J, indent=1)) + '\n')
+    print('OK isle %s: %s, ground %.1f%% of the map' % (isle_id, note, 100 * walk.mean()))
+
+def qa_marks(work, walk, road, M, path):
+    """Review sheet at 2x: blocked ground red, the cell grid, the road cells (yellow dots at her feet), the three places and arrivals."""
+    from PIL import ImageDraw
+    a = np.asarray(work.convert('RGB')).astype(np.float32); a[~walk] = a[~walk] * 0.55 + np.array([255, 40, 40]) * 0.45
+    im = Image.fromarray(a.astype(np.uint8)).resize((1920, 1920), Image.NEAREST); dr = ImageDraw.Draw(im)
+    for i in range(41): dr.line((i * 48, 0, i * 48, 1920), fill=(0, 0, 0)); dr.line((0, i * 48, 1920, i * 48), fill=(0, 0, 0))
+    for x, y in road: dr.ellipse((x * 48 + 18, y * 48 + 44, x * 48 + 30, y * 48 + 56), fill=(255, 230, 0), outline=(0, 0, 0))
+    for k, col in (('portal', (0, 200, 255)), ('village', (255, 120, 0)), ('dungeon', (200, 0, 255))):
+        x, y = M[k]; dr.rectangle((x * 48 + 2, y * 48 + 2, x * 48 + 46, y * 48 + 46), outline=col, width=4)
+        x, y = M['arrive'][k]; dr.ellipse((x * 48 + 12, y * 48 + 36, x * 48 + 36, y * 48 + 60), outline=col, width=4)
+    im.save(path, quality=82)
 
 def rdp(P, eps):
     if len(P) < 3: return P
@@ -134,20 +233,36 @@ def polygons(mask, scale, eps=1.5):
     outer = max(loops, key=lambda r: abs(area(r))); rings = [outer] + [r for r in loops if r is not outer and abs(area(r)) >= 12]
     return [[[{'x': round(float(x) * scale, 1), 'y': round(float(y) * scale, 1)} for x, y in simp(r)] for r in rings]]
 
-def village(vil, src, fix, out):
+def village(vil, src, fix, out, marks=None):
     g = json.load(open(os.path.join(PKG, 'guides', vil + '-guide.json'))); n, art, wpc = g['cells'], g['artPxPerCell'], g['worldPxPerCell']
     A, Wd = n * art, n * wpc; im = Image.open(src).convert('RGB').resize((A, A), Image.LANCZOS)   # 1254 -> 1200: a slight downscale, no upscaling
+    M = load_marks(vil, marks) or {}; g.update({k: M[k] for k in ('startCell', 'savePoint', 'shopSpot', 'healer', 'villager', 'shopkeeper', 'exitCell') if k in M})
+    crystal = M.get('saveCrystal'); base = None
+    if crystal:                                                                                  # a save crystal the painting did not paint: the game's own prop, set into the picture
+        sp = Image.open(os.path.join(ROOT, crystal['sprite'])).convert('RGBA'); sp = sp.crop(sp.getbbox())
+        hh = int(round(crystal['heightCells'] * art)); ww = int(round(sp.size[0] * hh / sp.size[1])); sp = sp.resize((ww, hh), Image.LANCZOS)
+        bx, by = crystal['baseCell']; im = im.convert('RGBA'); im.alpha_composite(sp, (int(round(bx * art - ww / 2)), int(round(by * art - hh)))); im = im.convert('RGB')
+        base = (bx, by, ww / art / 2 * 0.8)
     work = im.resize((Wd, Wd), Image.LANCZOS)                                                    # classify at world px (16 per cell)
     guide = np.asarray(Image.open(os.path.join(PKG, 'guides', vil + '-guide.png')).convert('RGB').resize((Wd, Wd), Image.NEAREST)).astype(int)
     lane = np.abs(guide - 214).sum(-1) < 30
     walk = classify(work, ndi.binary_erosion(lane, iterations=6), ndi.binary_erosion(~lane, iterations=8), Image.open(fix) if fix else None)
     walk[:3] = False; walk[:, :3] = False; walk[:, -3:] = False                                    # one way out: the bottom edge only
+    if base:                                                                                      # the crystal's stone base is solid: she saves standing in front of it
+        yy, xx = np.mgrid[0:Wd, 0:Wd]; walk[((xx - base[0] * wpc) / (base[2] * wpc)) ** 2 + ((yy - (base[1] - 0.45) * wpc) / (0.55 * wpc)) ** 2 <= 1] = False
     c = lambda p: (int(p[1] * wpc), int(p[0] * wpc)); lab, _ = ndi.label(walk)
     need = {k: lab[c(g[k])] for k in ('startCell', 'savePoint', 'shopSpot')}
     if len(set(need.values())) != 1 or 0 in need.values():
         os.makedirs(out, exist_ok=True); qa(work, walk, os.path.join(out, vil + '-walk-qa-FAILED.jpg'))
         sys.exit('FAIL %s: gate, save spot and shop spot are not on one piece of paving: %s' % (vil, need))
-    walk = lab == need['startCell']; polys = polygons(walk, 1.0)
+    walk = lab == need['startCell']
+    for _ in range(8):                                                                            # two corners of the ground touching at a point make a ring that repeats a vertex (the town refuses it): fill the notch
+        a, b, c2, d2 = walk[:-1, :-1], walk[:-1, 1:], walk[1:, :-1], walk[1:, 1:]; p1 = a & d2 & ~b & ~c2; p2 = b & c2 & ~a & ~d2
+        if not (p1.any() or p2.any()): break
+        ys, xs = np.nonzero(p1); walk[ys, xs + 1] = True; ys, xs = np.nonzero(p2); walk[ys, xs] = True
+    polys = polygons(walk, 1.0)
+    for P in polys:
+        for ring in P: assert len({(q['x'], q['y']) for q in ring}) == len(ring), 'a ring repeats a vertex'
     d = os.path.join(out, 'act1-hifi/town'); os.makedirs(d, exist_ok=True)
     im.save(os.path.join(d, vil + '-screen.png'), optimize=True); qa(work, walk, os.path.join(d, vil + '-walk-qa.jpg'))
     ref = json.load(open(os.path.join(ROOT, 'public/act1-hifi/town/frostwatch-walkable.json')))
@@ -174,5 +289,16 @@ def village(vil, src, fix, out):
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('kind', choices=('isle', 'village')); ap.add_argument('id'); ap.add_argument('painting')
-    ap.add_argument('--fix'); ap.add_argument('--out', default=os.path.join(ROOT, 'public')); a = ap.parse_args()
-    (isle if a.kind == 'isle' else village)(a.id, a.painting, a.fix, a.out)
+    ap.add_argument('--fix'); ap.add_argument('--out', default=os.path.join(ROOT, 'public')); ap.add_argument('--marks', help='default: design/codex-jobs/isles/marks/<id>.json when it exists')
+    ap.add_argument('--grid', action='store_true', help='only write <out>/<id>-grid.jpg: the painting (shifted by the marks) under a numbered cell grid, for filling in the marks by eye')
+    a = ap.parse_args()
+    if a.grid:
+        from PIL import ImageDraw
+        M = load_marks(a.id, a.marks) or {}; im = Image.open(a.painting).convert('RGB').resize((1920, 1920), Image.LANCZOS)
+        if a.kind == 'isle' and M.get('shiftPx'): im = shifted(im, *M['shiftPx'])
+        dr = ImageDraw.Draw(im)
+        for i in range(40):
+            dr.line((i * 48, 0, i * 48, 1920), fill=(255, 0, 0)); dr.line((0, i * 48, 1920, i * 48), fill=(255, 0, 0))
+            for j in range(40): dr.text((i * 48 + 3, j * 48 + 2), '%d,%d' % (i, j), fill=(255, 255, 0))
+        os.makedirs(a.out, exist_ok=True); im.save(os.path.join(a.out, a.id + '-grid.jpg'), quality=85); print('grid:', os.path.join(a.out, a.id + '-grid.jpg')); sys.exit(0)
+    (isle if a.kind == 'isle' else village)(a.id, a.painting, a.fix, a.out, a.marks)

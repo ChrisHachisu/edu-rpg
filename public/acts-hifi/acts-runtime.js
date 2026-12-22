@@ -671,6 +671,7 @@
         setVirtual(null);
         want = [this.heroTileX, this.heroTileY];
       }
+      try { isleArrival(this, mapId, lastMap); } catch (e) { isleStats.errors++; }   // a painted isle's own arrival cell (ISLE2)
       lastMap = mapId;
       var r = loadMap.apply(this, arguments);
       // The frozen engine nudges an arrival off any cell its OWN terrain calls blocked, and it
@@ -2064,6 +2065,13 @@
   //              feet 24 to 31 px under the cell's centre) and written into mapData: 0 where at least half of that strip
   //              is ground, 4 (blocked) where it is not. Road (1), village (6), dungeon (7) and portal (9) stay as they
   //              are, so every transition and the road are the bundle's own.
+  //   MARKS      (ISLE2, 22 Dec 2026) a painter does not keep to the layout guide. An entry that carries `arrive` gives the
+  //              PAINTED cells of the portal, the village gate and the dungeon mouth, the cells she arrives on from each,
+  //              and the road found from the paint. Then nothing of the bundle's layout is kept: its tiles 1, 6, 7 and 9
+  //              are overwritten by the mask and written again at the painted cells (the bundle's checkTransition reads
+  //              the tile under her next step, so the doors follow), and an arrival from the overworld, the village or
+  //              the dungeon is moved from the bundle's cell to the painted one in loadMap (isleArrival). All in memory:
+  //              the bundle is not edited, a save stores only her cell, and qok-isle-art=0 gives the bundle's isle back.
   //   MAPS       window.__QOK_ISLES__.mini(mapId): the isle's map picture for ui-overhaul's corner and full map.
   //   GPU        a restored WebGL context drops the plate and fetches it again (as dq-tiles' a1aArmGpuWatch does).
   // The plate and the mask must BOTH have arrived before anything changes: a painting without its mask, or the other
@@ -2123,9 +2131,36 @@
   function isleApply(s, e) {                                       // the mask into the engine's grid: once per mapData array
     var md = s.mapData, n = e.n; if (e.md === md || !md || md.length !== n || !md[0] || md[0].length !== n) return false;
     var blocked = 0;
-    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) { var t = md[y][x]; if (ISLE_KEEP[t]) continue; var f = e.cells[y * n + x]; md[y][x] = f ? 0 : 4; if (!f) blocked++; }
+    var d = e.d, mk = !!d.arrive;                                  // marks: the painting's own cells, nothing of the bundle's layout kept
+    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) { var t = md[y][x]; if (!mk && ISLE_KEEP[t]) continue; var f = e.cells[y * n + x]; md[y][x] = f ? 0 : 4; if (!f) blocked++; }
+    if (mk) {
+      (d.road || []).forEach(function (c) { if (md[c[1]] && md[c[1]][c[0]] !== undefined) md[c[1]][c[0]] = 1; });
+      md[d.village[1]][d.village[0]] = 6; md[d.dungeon[1]][d.dungeon[0]] = 7; md[d.portal[1]][d.portal[0]] = 9;
+    }
     e.md = md; isleStats.applied++; isleStats.cellsBlocked = blocked;
+    var a = e.arrived; e.arrived = null;
+    if (a && a.id === e.id && s.hero && (s.heroTileX !== a.at[0] || s.heroTileY !== a.at[1]) && Math.abs(s.heroTileX - a.was[0]) + Math.abs(s.heroTileY - a.was[1]) <= 2) islePut(s, a.at[0], a.at[1], 'renudged');
     isleRescue(s, e); return true;
+  }
+  function islePut(s, x, y, why) {
+    try { s.heroTileX = x; s.heroTileY = y; if (s.hero) s.hero.setPosition(x * 48 + 24, y * 48 + 24);
+      if (typeof s.updatePosition === 'function') s.updatePosition(); if (typeof s.updateCamera === 'function') s.updateCamera();
+      isleStats[why] = (isleStats[why] || 0) + 1; } catch (x2) { isleStats.errors++; }
+  }
+  // ARRIVALS (marks). loadMap is the one door every way onto an isle goes through, her cell already set: the bundle's
+  // performTransition (portal, dungeon mouth) and the hi-fi village's exit. From the overworld, the isle's village or its
+  // dungeon, standing on the bundle's arrival cell, she is put on the painted one. A Continue (no map before) is left alone.
+  function isleArrival(s, mapId, from) {
+    if (ISLE_OFF || !ISLES || !from || from === mapId) return;
+    var d = ISLES[mapId]; if (!d || !d.arrive || !d.bundle) return;
+    var k = from === 'overworld' ? 'portal' : from === d.villageMap ? 'village' : from === d.dungeonMap ? 'dungeon' : null; if (!k) return;
+    var b = d.bundle[k], hx = s.heroTileX, hy = s.heroTileY;
+    if (hx !== b[0] || (hy !== b[1] && !(k === 'village' && hy === b[1] + 1))) return;      // the hi-fi village leaves by the cell under the bundle's village tile
+    var to = d.arrive[k], e = isleEntry(mapId);
+    s.heroTileX = to[0]; s.heroTileY = to[1];
+    var p = pstate(); if (p && p.position) { p.position.x = to[0]; p.position.y = to[1]; }
+    if (e) e.arrived = { id: mapId, at: [to[0], to[1]], was: [to[0], to[1]], from: k };
+    isleStats.arrivals = (isleStats.arrivals || 0) + 1; isleStats.arrival = [k, hx, hy, to[0], to[1]];
   }
   // A save made on the procedural isle can stand where the painting has sea or rock (every neighbour blocked: she could
   // never move again). She is put on the nearest open cell, measured in cells, the road first among equals.
@@ -2148,8 +2183,10 @@
     if (ISLE_OFF) return;
     if (isleIdx === 0) { isleEntry('?'); return; }
     if (!ISLES) return;
-    var near = null;
-    for (var id in ISLES) { var L = DOOR[id]; if (L && Math.abs(L.at[0] - s.heroTileX) <= 12 && Math.abs(L.at[1] - s.heroTileY) <= 12) { near = isleEntry(id); break; } }
+    var near = null, cur = s.currentMapId;
+    for (var id in ISLES) { var L = DOOR[id], d = ISLES[id];
+      if (cur === 'overworld' ? (L && Math.abs(L.at[0] - s.heroTileX) <= 12 && Math.abs(L.at[1] - s.heroTileY) <= 12)
+        : (cur && (cur === d.villageMap || (cur === d.dungeonMap && (s.currentFloor || 1) === 1)))) { near = isleEntry(id); break; } }   // in its village, or on the dungeon's first floor: the way back out
     if (islePre && islePre !== near && islePre !== isleCur) { islePre.im = null; if (islePre.plateState === 2) islePre.plateState = 0; }
     islePre = near; if (near) isleLoad(near);
   }
@@ -2162,7 +2199,7 @@
   function isleTick(s) {
     if (!s || !s.sys || !s.sys.isActive() || !s.mapData) return;      // a battle or a menu over the isle: keep what is there
     var e = isleEntry(s.currentMapId);
-    if (isleCur && isleCur !== e) { isleDrop(isleCur, true); isleCur = null; }   // she left: nothing held off the isle
+    if (isleCur && isleCur !== e) { try { islePreload(s); } catch (x) {} isleDrop(isleCur, isleCur !== islePre); isleCur = null; }   // she left: nothing held off the isle (but the picture, while she is in its village or by the dungeon's door)
     if (!e) return;
     isleCur = e; isleLoad(e);
     if (e.maskState !== 2 || e.plateState !== 2) return;
@@ -2187,6 +2224,7 @@
     off: ISLE_OFF,
     mini: function (mapId) { var e = isleCur; return e && e.id === mapId && e.mini && isleShown() ? e.mini : null; },
     shown: isleShown,
+    marks: function (id) { var d = ISLES && ISLES[id]; return d && d.arrive ? JSON.parse(JSON.stringify({ portal: d.portal, village: d.village, dungeon: d.dungeon, arrive: d.arrive, bundle: d.bundle, road: d.road || [] })) : null; },
     free: function (x, y) { var e = isleCur; return !!(e && e.cells && x >= 0 && y >= 0 && x < e.n && y < e.n && e.cells[y * e.n + x]); },
     status: function () { var e = isleCur; return { off: ISLE_OFF, index: isleIdx, listed: ISLES ? Object.keys(ISLES) : [], isle: e && e.id, mask: e && e.maskState, plate: e && e.plateState, shown: isleShown(), sea: e && e.sea, depth: e && e.img && e.img.depth, stats: JSON.parse(JSON.stringify(isleStats)) }; }
   };
@@ -2253,13 +2291,13 @@
       var list = wanted(s);
       underpaint(s, list); stream(s, list); landmarks(s); overrides(s);
       if (g && !g.__actsPrerender) { g.__actsPrerender = true; g.events.on('prerender', animateCrest); g.events.on('prerender', animateGates); }
-      try { islePreload(s); } catch (e) {}
     } else {
       if (wasOn) { park(); hideGates(); }
       nameHosted(s);
       if (s.sys && s.sys.isActive() && s.currentMapId && s.currentMapId !== 'overworld') markMigrated();
     }
     wasOn = on;
+    try { if (s.sys && s.sys.isActive() && s.currentMapId) islePreload(s); } catch (e) {}
     try { isleTick(s); } catch (e) { isleStats.errors++; }
     if (g && !g.__actsIsleFrame) { g.__actsIsleFrame = true; g.events.on('prestep', isleFrame); }
   }
