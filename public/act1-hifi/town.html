@@ -473,6 +473,21 @@ const endPad = e => {
 };
 pad.addEventListener('pointerup', endPad);
 pad.addEventListener('pointercancel', endPad);
+// A finger still on the pad when she walks out of a town: this page is unloaded under the touch, and Chromium then
+// sends the NEXT town touchstart events with no pointerdown at all, so its pad and Talk button were dead until a
+// reload (22 Dec 2026). A pointerdown always comes before its touchstart; when none came, the touch itself is used.
+let pointerDownAt = -1e9;
+addEventListener('pointerdown', () => { pointerDownAt = performance.now(); }, true);
+addEventListener('touchstart', e => {
+  if (performance.now() - pointerDownAt < 500) return;
+  const t = e.changedTouches[0]; if (!t) return;
+  if (talking) { e.preventDefault(); talking = null; dialogueEl.dataset.open = 'false'; return; }
+  if (promptEl.contains(t.target)) { e.preventDefault(); interact(); return; }
+  if (pad.contains(t.target) && !movementBlocked()) { e.preventDefault(); padId = 'touch' + t.identifier; movePad(t); }
+}, { capture: true, passive: false });
+const touchOfPad = e => [...e.changedTouches].find(t => 'touch' + t.identifier === padId);
+addEventListener('touchmove', e => { const t = touchOfPad(e); if (t) { e.preventDefault(); movePad(t); } }, { capture: true, passive: false });
+for (const type of ['touchend', 'touchcancel']) addEventListener(type, e => { if (touchOfPad(e)) endPad({ pointerId: padId }); }, true);
 function movePad(e) {
   if (movementBlocked()) { resetTownInput(); return; }
   const r = pad.getBoundingClientRect();
