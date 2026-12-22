@@ -86,7 +86,7 @@
       // what a sensible child does here (kid.js opts.hide): the light within 2 cells of her, or on the next 4 cells of her way, or the
       // demon within 3 cells scares her; she then goes to the nearest dark corner on her screen, round the light if she can.
       hide(goal) { const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], open = (x, y) => '.=gtzqh'.indexOf(c.terrain(x, y)) >= 0, dark = (x, y) => open(x, y) && !ever[x + ',' + y];
-        return { goal,
+        return { goal, solid: (c.plan.assets || []).filter(q => q.kind !== 'guard').map(q => [q.x, q.y]),
           look(vis, me, pts, i) { const lit = (vis && vis.lit) || {}, d = dark(me[0], me[1]), r = d ? 1 : 2; let scare = false;
             for (let dx = -r; dx <= r && !scare; dx++) for (let dy = -r; dy <= r; dy++) if (lit[(me[0] + dx) + ',' + (me[1] + dy)] && open(me[0] + dx, me[1] + dy)) { scare = true; break; }
             for (let k = i; k < Math.min(pts.length, i + 4) && !scare; k++) if (lit[Math.floor(pts[k][0] / T) + ',' + Math.floor(pts[k][1] / T)]) scare = true;
@@ -95,7 +95,9 @@
           path(vis, me, cam) { const lit = (vis && vis.lit) || {}, gp = (vis && vis.gp) || [];
             const bfs = avoid => { const prev = new Map([[me.join(), null]]), q = [me]; for (let h = 0; h < q.length; h++) { const u = q[h]; if (dark(u[0], u[1]) && inCam(cam, u[0], u[1])) { const o = []; let v = u; while (v) { o.push(v); v = prev.get(v.join()); } return o.reverse(); }
               for (const e of D4) { const n = [u[0] + e[0], u[1] + e[1]], k = n.join(); if (prev.has(k) || !open(n[0], n[1]) || !inCam(cam, n[0], n[1]) || (avoid && lit[k]) || gp.some(p => Math.max(Math.abs(p[0] - n[0]), Math.abs(p[1] - n[1])) <= 1)) continue; prev.set(k, u); q.push(n); } } return null; };
-            const p = bfs(true) || bfs(false); if (p) return p;
+            const far = n => gp.length ? Math.min(...gp.map(p => Math.hypot(p[0] - n[0], p[1] - n[1]))) : 99, d0 = far(me);
+            let p = bfs(true); if (p) return p;
+            p = bfs(false); if (p && p.every(n => far(n) >= d0 - 1)) return p;   // through the light, but never toward the demon
             // no dark corner on the screen: away from the demon along the corridor
             let best = me, bd = -1; for (const e of D4) { const n = [me[0] + e[0], me[1] + e[1]]; if (!open(n[0], n[1])) continue; const g = gp[0], dd = g ? Math.hypot(g[0] - n[0], g[1] - n[1]) : lit[n.join()] ? 0 : 1; if (dd > bd) { bd = dd; best = n; } }
             return [me, best]; } }; },

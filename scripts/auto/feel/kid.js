@@ -106,7 +106,7 @@
           const me = [Math.floor(s[0] / T), Math.floor(s[1] / T)], vis = perceived(this.rt), look = opts.hide.look(vis, me, pts, this.i);
           if (!h.on && look.scare) { h.on = true; h.still = 0; h.cell = null; this.stops++; this.rtUsed.push(Math.round(this.rt)); }
           if (h.on) {
-            if (look.dark && !look.scare) { h.still += dt; if (h.still > 400) { h.on = false; this.anchor = null; this.rt = reaction(); const np = replan(me, opts.hide.goal, []); if (np) { pts = np.map(c => [c[0] * T + 24, c[1] * T + 24]); this.i = Math.min(1, pts.length - 1); } } }
+            if (look.dark && !look.scare) { h.still += dt; if (h.still > 400) { h.on = false; this.anchor = null; this.rt = reaction(); const np = replan(me, opts.hide.goal, opts.hide.solid); if (np) { pts = np.map(c => [c[0] * T + 24, c[1] * T + 24]); this.i = Math.min(1, pts.length - 1); } } }
             else h.still = 0;
             if (h.on) { this.waited += dt; const k = me.join();
               if (k !== h.cell) { h.cell = k; h.path = look.dark ? [me] : opts.hide.path(vis, me, camView()) || [me]; }

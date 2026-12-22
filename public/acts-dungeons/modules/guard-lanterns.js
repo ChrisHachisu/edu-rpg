@@ -295,7 +295,7 @@
   // head while she stands in it, and it catches her only when that is full; out of the light it calms down again. The field
   // of view itself is the same for everyone. Touching the guard is still caught at once. By school grade; no grade or
   // localStorage 'qok-kid-timing' = '0': no moment, as before.
-  var NOTICE = { young: 1000, mid: 700, high: 400 };
+  var NOTICE = { young: 1000, mid: 850, high: 700 };                         // 22 Dec, rendered child runs: mid was 700, high 400: an about-turn throws the light 6 tiles at once, and even a grade-6 child was caught in 8 of 12 floors
   function noticeMs() { var KT = window.__QOK_KIDTIME__, t = null; try { t = KT && KT.tier ? KT.tier() : null; } catch (e) {} return (t && NOTICE[t]) || 0; }
   function mix(a, b, u) { var r = 0, i; for (i = 0; i < 24; i += 8) { var p = (a >> i) & 255, q = (b >> i) & 255; r |= Math.round(p + (q - p) * u) << i; } return r; }
   function alertTex(sc, K) {
