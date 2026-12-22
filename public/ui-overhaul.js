@@ -2816,9 +2816,29 @@ window.__QOK_D4_UI__ = true;
   }
   window.__QOK_BATTLE_STAGE__ = { box: MON_BOX, band: BT_BAND, small: MON_SMALL, fly: MON_FLY, rect: btRect, zoomReset: function () { _btZoomK = {}; }, refit: function () { btAfterPaint(true); }, bgKey: function () { return _curBg; }, victory: function () { return _btVic ? { exp: _btVic.exp, gold: _btVic.gold, level: _btVic.level, boss: _btVic.boss, beat: _btVic.beat } : null; } };
 
+  // The bundle's item menu lists the first FOUR consumables in the order she got them. With a Smoke Bomb
+  // and an Escape Crystal in front, Hi-Potion and Elixir never showed in a fight; and an Escape Crystal does
+  // nothing in a fight but was used up and cost the turn. The menu lists what works in a fight, weakest first.
+  var BT_ITEMS = ['herb', 'potion', 'hiPotion', 'elixir', 'smokeBomb'];
+  function btItemMenu(bs) {
+    if (bs.__qokItemMenu || !bs.showItemMenu) return;
+    bs.__qokItemMenu = true;
+    var orig = bs.showItemMenu;
+    bs.showItemMenu = function () {
+      orig.apply(this, arguments);
+      var self = this, p = player();
+      if (!p || !p.getItemCount) return;
+      this.itemMenuItems.forEach(function (o) { o.destroy(); });
+      this.itemMenuItems = BT_ITEMS.filter(function (id) { return p.getItemCount(id) > 0; }).concat('__cancel__').map(function (id) {
+        return self.add.text(0, 0, '').setVisible(false).setData('itemId', id).setData('isMenu', true);
+      });
+    };
+  }
+
   function renderBattle() {
     var bs = getScene('BattleScene'), p = player(), st = pstate();
     if (!bs || !p || !st) return;
+    btItemMenu(bs);
     var phase = bs.phase, loc = locale();
     var isQuiz = (phase === 'playerQuiz' || phase === 'enemyQuiz') && bs.quizQuestion;
 
