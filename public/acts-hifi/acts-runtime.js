@@ -810,7 +810,10 @@
   var CLEAR_BOSS = { coastalReef: 'coralTitan', scorchedRuins: 'ashenGuardian', emberMines: 'magmaBeetleKing' };
   var QASK = { crystalCaveGate: 'npc.sage.postQuest' };                             // a bundle line that fits
   var SIDE = { demonBarracksQuest: 1, kikisResolve: 1 };                             // OPTIONAL (c1): never steer the compass
-  var QAFTER = { portalRelics: { quests: ['volcanicGate'], flag: 'compass.visited.lastBastion' } };   // OPTIONAL (c1): replaces the table's prerequisites
+  var QAFTER = { portalRelics: { quests: ['volcanicGate'], flag: 'compass.visited.lastBastion' },   // OPTIONAL (c1): replaces the table's prerequisites
+    // KID6 (22 Dec 2026): the two main quests of Act 4 never stood in the log. The table puts The Magma Path after the Forgemaster's errand,
+    // which lies behind the Magma Tunnels, and The Volcanic Forge after Luna's optional errand back in Act 3.
+    magmaPath: { quests: ['desertGate'], flag: 'compass.visited.embersRest' }, volcanicGate: { quests: ['magmaPath'], flag: 'compass.visited.cinderwatch', or: 'lunasProphecy' } };
   var ONCE_DROPS = ['galeShield', 'frostbrand', 'magmaBlade', 'flameCloak'];
   var ACT1_TOWNS = { greenhollow: 1, millbrook: 1, portSapphire: 1 };
   var QDEF = {}, TALK = null, calmTicks = 0;
@@ -880,6 +883,7 @@
     if (p.activeQuests.indexOf(d.id) >= 0 || p.completedQuests.indexOf(d.id) >= 0) return false;
     var aft = QAFTER[d.id], pre = aft ? aft.quests : (d.prerequisites || []), ok = !aft || !!p.storyFlags[aft.flag];
     for (var i = 0; i < pre.length; i++) if (p.completedQuests.indexOf(pre[i]) < 0 && !p.storyFlags[pre[i]]) ok = false;
+    if (aft && aft.or && p.completedQuests.indexOf(aft.or) >= 0) ok = true;
     return ok || d.objectives.some(function (o) { return o.type === 'defeat' && bossDown(o.targetId); });
   }
   function qFinish(s, p, d, show) {
