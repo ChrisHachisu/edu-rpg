@@ -1990,7 +1990,7 @@ window.__QOK_D4_UI__ = true;
       '<div class="panel" style="padding:9px 13px;"><div style="font-weight:800;color:var(--ink-soft);font-size:12px;margin-bottom:6px;">' + esc(Z('settings.difficulty')) + '</div><div class="gwheel-wrap"><div class="gwheel-band"></div><div class="gwheel" id="qok-gwheel">' + chips + '</div></div></div>' +
       '<div class="panel" style="padding:9px 13px;display:flex;justify-content:space-between;align-items:center;gap:10px;"><span style="font-weight:800;color:var(--ink-soft);font-size:13px;">' + esc(Z('settings.language')) + '</span>' + langCtrl + '</div>' +
       kanjiRow +
-      '<button class="btn btn-gold span2" data-act="introStart" style="margin-top:8px;font-size:17px;">' + use('arrow', 'ic') + esc(Z('create.startGame')) + '</button>' +
+      '<button class="btn btn-gold span2" data-act="introStart" style="margin-top:8px;font-size:17px;position:sticky;bottom:10px;z-index:3;flex:none;box-shadow:0 0 0 12px #13151c;">' + use('arrow', 'ic') + esc(Z('create.startGame')) + '</button>' +
     '</div></div>';
 
     /* heroName excluded from sig so typing doesn't rebuild the input (keeps focus), and `di` is
