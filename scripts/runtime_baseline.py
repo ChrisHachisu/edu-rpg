@@ -474,7 +474,7 @@ ACT1_TOWN_FILES = {
     # Selected male town protagonist, using the existing approved sheet.
     "act1-hifi/hero-g3/hero-act1-male-walk-8x3-64-g3.png": (125699, "02162ba11fec942c3524fd0c528f66be8ee86e7bb574c196dbeb93b99f37b90b"),
     "act1-hifi/town.html": (
-        74546, "c8415621a536b4d04a3da55a69bfbf4acb2dd166e9555c4ba5b7c087974798e2"),
+        76542, "78a5372d86a64c32eaa46521b19c69b6671de7542279bd6c4f821bb52c5b8c85"),
     "act1-hifi/town/portSapphire-town.json": (
         13579, "530cc5f02f4d6b84b3170e9c3e76e4456351ab18c7b011ce241de23a391dfcac"),
     "act1-hifi/town/portSapphire-walkable.json": (
