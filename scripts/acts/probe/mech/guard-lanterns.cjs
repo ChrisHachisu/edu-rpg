@@ -3,7 +3,7 @@
 // eyes, cut by walls, turning with it; the drawn polygon is the trigger), played like a player: in by the overworld mouth; through
 // every guard hall in the dark (the probe's planner reads the lantern light a few beats ahead
 // through the module's own patrol, and she waits behind the pillars as a careful player does), the
-// stairs, War General Malachar, the way out. Also: walking into the light on floor 2 (the rule, a
+// stairs, War General Gorath, the way out. Also: walking into the light on floor 2 (the rule, a
 // battle, and that guard is gone for good), and Save -> Continue right after it.
 //   NODE_PATH=/opt/node-tools/node_modules PROBE_URL=http://127.0.0.1:5260/ PROBE_OUT=<dir> \
 //     flock /home/user/work/e2/heavy.lock.$((RANDOM%2)) node scripts/acts/probe/mech/guard-lanterns.cjs

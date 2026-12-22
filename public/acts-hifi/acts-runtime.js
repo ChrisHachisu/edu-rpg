@@ -1217,6 +1217,21 @@
     'dungeon.desertTomb.glyphs.sym.falcon': { en: 'Bird', ja: 'とり', kj: '鳥' },
     // ---- T3 (ship 2026, track TEXT; docs: ship2026/text/STORY-SCRIPT.md, MECHANIC-HINTS.md, REPORT.md) ----
     // STORY. The elder: the Crystal was broken into 5 shards (she cannot be carrying it whole), and the shards are the goal.
+    // STORY (owner 2026-12-22): the hero's grandmother once sealed the Demon King: said at the start, and the Demon King says the same at the end.
+    'intro.elder1': {
+      en: 'Welcome, young hero! I am the Elder of this village. Long ago, your grandmother sealed the Demon King away.',
+      ja: 'よく きた、わかき ゆうしゃよ！わしは この むらの ちょうろうじゃ。むかし おまえの おばあさんが まおうを ふういんしたのじゃ。',
+      kj: 'よく 来た、若き 勇者よ！わしは この 村の 長老じゃ。昔 お前の おばあさんが 魔王を 封印したのじゃ。' },
+    'intro.elder2': {
+      en: 'Now Demon King Malachar is awake, and he stole the world\'s knowledge! Books are blank. Nobody can remember their lessons.',
+      ja: 'その まおうマラカールが めを さまし、せかいの ちしきを ぬすみおった！ほんは まっしろ、みんな なにも おぼえておらん。',
+      kj: 'その 魔王マラカールが 目を 覚まし、世界の 知識を 盗みおった！本は 真っ白、みんな 何も 覚えておらん。' },
+    'dungeon.demonCastle.boss.dialog3': {
+      en: '"Your grandmother sealed me away once. It will not happen again!"',
+      ja: '「おまえの おばあちゃんには いちど ふういんされた…だが にどめは ないぞ！」',
+      kj: '「お前の おばあちゃんには 一度 封印された…だが 二度目は ないぞ！」' },
+    // Two bosses were called Malachar. The Demon Barracks' War General is Gorath (W_TERMS renames him in every other line); ids stay.
+    'monster.warGeneralMalachar': { en: 'War General Gorath', ja: 'まぐんしょうゴラス', kj: '魔軍将ゴラス' },
     'intro.elder3': {
       en: 'But a spark of the Crystal of Math Knowledge still shines in YOU. It lets you still learn! Answer questions to win back lost knowledge and grow stronger!',
       ja: 'じゃが おまえの なかには さんすうのクリスタルの ひかりが のこっておる！もんだいに こたえて ちしきを とりもどし つよくなるのじゃ！',
@@ -1368,10 +1383,10 @@
   };
   // [from, to] in the order they run. en: English; ja: kana (and kana left in kanji mode); kj: kanji only.
   var W_TERMS = {
-    en: [[/Darkfang Grotto/g, 'Misty Grotto'], [/Flame Cloak/g, 'Magma Cloak'], [/Ironkeep Fortress/g, 'Ironkeep'],
+    en: [[/War General Malachar/g, 'War General Gorath'], [/Darkfang Grotto/g, 'Misty Grotto'], [/Flame Cloak/g, 'Magma Cloak'], [/Ironkeep Fortress/g, 'Ironkeep'],
       [/Crystal of Wisdom/g, 'Crystal of Math Knowledge'], [/crabs in the basement/g, 'crabs in the cellar'], [/across 4 lands/g, 'across four lands'],
       [/ defends!/g, ' guards!']],                                   // T2: the menu command is Guard (ui-overhaul.js, keypad design); Defend is the Enter key of the enemy's quiz
-    ja: [[/くらやみのどうくつ/g, 'きりのどうくつ'], [/かいがんのさんごしょう/g, 'さんごのいわば'], [/さんごしょう/g, 'さんごのいわば'],
+    ja: [[/まぐんしょうマラカール/g, 'まぐんしょうゴラス'], [/くらやみのどうくつ/g, 'きりのどうくつ'], [/かいがんのさんごしょう/g, 'さんごのいわば'], [/さんごしょう/g, 'さんごのいわば'],
       [/アイアンキープようさい/g, 'アイアンキープ'], [/トリップワイヤ(?!ー)/g, 'トリップワイヤー'], [/ほのおのマント/g, 'マグマのマント'],
       [/かじし(?=[のにをがはも])/g, 'かじのおやかた'], [/ちえのクリスタル/g, 'さんすうのクリスタル'], [/こだい しんでん/g, 'こだいしんでん'],
       [/えいちのかんむり/g, 'ちえのかんむり'], [/まものが てごわい/g, 'モンスターが てごわい'],
@@ -1385,7 +1400,7 @@
       [/(みなみにし|にし|ひがし|きた|みなみ)にある/g, '$1に ある'],
       [/みなみにし/g, 'なんせい'], [/みなみひがし/g, 'なんとう'],
       [/きょむのほうしょくしゃ/g, 'きょむのほしょくしゃ'], [/てつこうせき/g, 'てっこうせき'], [/(^|[^お])ガエルのたて/g, '$1カエルのたて']],             // T3: 捕食者 reads ほしょくしゃ, 鉄鉱石 てっこうせき (the kana table had ほうしょくしゃ, てつこうせき); a frog alone is カエル (ガエル only after おお)      // 南西, 南東: the readings the Acts 2-5 rows already use
-    kj: [[/暗闇の洞窟/g, '霧の洞窟'], [/海岸の珊瑚礁/g, '珊瑚の岩場'], [/珊瑚礁/g, '珊瑚の岩場'], [/アイアンキープ要塞/g, 'アイアンキープ'],
+    kj: [[/魔軍将マラカール/g, '魔軍将ゴラス'], [/暗闇の洞窟/g, '霧の洞窟'], [/海岸の珊瑚礁/g, '珊瑚の岩場'], [/珊瑚礁/g, '珊瑚の岩場'], [/アイアンキープ要塞/g, 'アイアンキープ'],
       [/炎のマント/g, 'マグマのマント'], [/鍛冶師/g, '鍛冶の親方'], [/知恵のクリスタル/g, '算数のクリスタル'], [/古代 神殿/g, '古代神殿'],
       [/叡智の冠/g, '知恵の冠'], [/魔物が 手ごわい/g, 'モンスターが 手ごわい'], [/皮の鎧/g, '革の鎧'], [/皮で 作った鎧/g, '革で 作った鎧'], [/皮の帽子/g, '革の帽子'],
       [/大王烏賊/g, 'クラーケン'], [/海月/g, 'クラゲ'], [/飛竜/g, 'ワイバーン'], [/洞窟蜘蛛/g, '洞窟ぐも'], [/嵐の猛禽/g, 'ストームラプター'],

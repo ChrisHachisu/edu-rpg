@@ -96,8 +96,8 @@ STRINGS.update({
         'jaKanji': '暁のイージスは 南の 天空の祠に あるわ。でも 封印を 解くには エクスカリバーが いるの。'},
     'geo.npc.veteran': {
         'en': 'Your grandmother used Excalibur and the Aegis of Dawn to seal Malachar. Find them before facing him! Excalibur is in a sanctum far to the southwest.',
-        'ja': 'むかし ばあさんが エクスカリバーと あけぼののイージスで まおうを ふういんしたぞ。なんせいの せいいきに エクスカリバーが ねむっている。',
-        'jaKanji': '昔 ばあさんが エクスカリバーと 暁のイージスで 魔王を 封印したぞ。南西の 聖域に エクスカリバーが 眠っている。'},
+        'ja': 'むかし おまえの おばあさんが エクスカリバーと あけぼののイージスで まおうを ふういんしたぞ。なんせいの せいいきに エクスカリバーが ねむっている。',
+        'jaKanji': '昔 お前の おばあさんが エクスカリバーと 暁のイージスで 魔王を 封印したぞ。南西の 聖域に エクスカリバーが 眠っている。'},
 })
 
 # Quest repair text (autoloop 2026-11-23, track Q): asking lines for second quests and kanji reminder rows.
