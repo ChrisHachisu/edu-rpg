@@ -322,6 +322,8 @@ def village(vil, src, fix, out, marks=None):
                      {'id': 'shopkeeper', 'dialogueKey': 'npc.shopkeeper', 'nameKey': 'npc.shopkeeper.name', 'sheet': sheet('shopkeeper'), 'cell': g['shopkeeper'], 'mapsTs': g['bundle']['shopkeeper']}],
             'doors': [{'id': 'healer', 'cell': g['healer']}, {'id': 'shop', 'cell': g['shopSpot']}]}
     for n in town['npcs']: n['name'] = NAME_OF[n['id']]
+    if M.get('counterBand'):                                                                      # the shop counter's front (cells): drawn again over the keeper's legs, so she stands behind it (town.html COUNTER BANDS)
+        x0, y0, x1, y1 = M['counterBand']; town['occluders'] = [{'id': 'shop-counter', 'baseY': round(g['shopkeeper'][1] + 0.05, 2), 'polygon': [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]}]
     json.dump(town, open(os.path.join(d, vil + '-town.json'), 'w'), indent=1)
     tj = os.path.join(out, 'acts-hifi/towns.json'); src_tj = tj if os.path.exists(tj) else os.path.join(ROOT, 'public/acts-hifi/towns.json')
     T = json.load(open(src_tj)); T['towns'] = sorted(set(T['towns']) | {vil}); os.makedirs(os.path.dirname(tj), exist_ok=True); json.dump(T, open(tj, 'w'), indent=1, ensure_ascii=False)

@@ -47,7 +47,8 @@ road one cell wide). The game now takes the places from the painting; nothing is
    Open cells she cannot walk to a cell at a time are closed by the script (Frostfall had ten).
 4. Village: `python3 scripts/acts/install_isles.py village <village> <painting.png>`.
    When the painter left the guide's lanes give `openRects` / `solidRects` (colour samples), `blockRects` and `blockPolys` in cells
-   (fractions allowed; `marks/twilightVillage.json`). If the square has no save crystal,
+   (fractions allowed; `marks/twilightVillage.json`). `counterBand` [x0,top,x1,bottom] is the shop counter's front: the
+   keeper stands behind it (put `shopkeeper` 0.4 cells below its top edge). If the square has no save crystal,
    `marks/<village>.json` sets the game's own crystal into the picture (see `marks/frostfallVillage.json`); the same file
    may override `startCell`, `savePoint`, `shopSpot`, `healer`, `villager`, `shopkeeper` when the houses moved.
 5. Manifests: on the Mac `python3 scripts/build_acts_hifi_manifest.py` (needs cv2; in the cloud add the village id to

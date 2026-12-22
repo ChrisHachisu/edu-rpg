@@ -69,7 +69,7 @@
    "sheet": "town/npc/hauntedVillage-shopkeeper-4x3-64.png",
    "cell": [
     31.2,
-    29.6
+    29.95
    ],
    "mapsTs": [
     12,
@@ -91,6 +91,30 @@
    "cell": [
     31.2,
     31.4
+   ]
+  }
+ ],
+ "occluders": [
+  {
+   "id": "shop-counter",
+   "baseY": 30.0,
+   "polygon": [
+    [
+     30.0,
+     29.55
+    ],
+    [
+     32.4,
+     29.55
+    ],
+    [
+     32.4,
+     30.6
+    ],
+    [
+     30.0,
+     30.6
+    ]
    ]
   }
  ]

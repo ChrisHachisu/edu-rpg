@@ -1,5 +1,5 @@
 {
- "_comment": "frostfallVillage: installed by scripts/acts/install_isles.py from village-frostfallVillage.png. People borrow frostwatch sheets until the village has its own.",
+ "_comment": "frostfallVillage: installed by scripts/acts/install_isles.py from village-frostfallVillage-try1.png. People borrow frostwatch sheets until the village has its own.",
  "id": "frostfallVillage",
  "nameKey": "map.frostfallVillage",
  "screen": "town/frostfallVillage-screen.png",
@@ -28,7 +28,7 @@
  },
  "shopId": "frostfallVillage",
  "shopCounter": [
-  31.25,
+  32.35,
   33.5
  ],
  "npcs": [
@@ -68,8 +68,8 @@
    "nameKey": "npc.shopkeeper.name",
    "sheet": "town/npc/frostwatch-shopkeeper-4x3-64.png",
    "cell": [
-    31.25,
-    31.5
+    32.35,
+    32.1
    ],
    "mapsTs": [
     12,
@@ -89,8 +89,32 @@
   {
    "id": "shop",
    "cell": [
-    31.25,
+    32.35,
     33.5
+   ]
+  }
+ ],
+ "occluders": [
+  {
+   "id": "shop-counter",
+   "baseY": 32.15,
+   "polygon": [
+    [
+     31.2,
+     31.55
+    ],
+    [
+     33.1,
+     31.55
+    ],
+    [
+     33.1,
+     32.8
+    ],
+    [
+     31.2,
+     32.8
+    ]
    ]
   }
  ]
