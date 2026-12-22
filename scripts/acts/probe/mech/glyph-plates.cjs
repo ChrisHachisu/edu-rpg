@@ -1,7 +1,7 @@
 'use strict';
 // Desert Tomb, glyph plates, played like a player (a grade 1 save, so the optional order strip is
 // there): from the overworld mouth; on every floor she reads the tablet, then steps the plates in
-// its order; on floor 1 she first steps a wrong plate (the line, the Tomb Guardian, back at the
+// its order; on floor 1 she first steps a wrong plate (the line, the Mummy that guards the tomb, back at the
 // room door, plates dark); Save -> Continue in the middle of floor 3's room; the vault on floor 4;
 // the stairs, the boss, the way out.
 //   NODE_PATH=/opt/node-tools/node_modules PROBE_URL=http://127.0.0.1:5202/ PROBE_OUT=<dir> \
@@ -65,7 +65,7 @@ const key = c => c.join(',');
         const sc = await R.ev(() => { const g = window.__PHASER_GAME__, w = g.scene.getScene('WorldMapScene'); return { active: g.scene.getScenes(true).map(x => x.scene.key), wPaused: g.scene.isPaused('WorldMapScene'), wActive: g.scene.isActive('WorldMapScene'), battle: g.scene.isActive('BattleScene'), msg: !!w.showingMessage, moving: !!w.isMoving, status: w.sys.settings.status }; });
         await page.waitForTimeout(1500); const sb = await R.ev(() => window.__sb), sc2 = await R.ev(() => ({ battle: window.__PHASER_GAME__.scene.isActive('BattleScene'), moving: !!window.__PHASER_GAME__.scene.getScene('WorldMapScene').isMoving }));
         R.rec('f1: after the guardian the field is live again (scene running, message read, exactly one battle was started)', sc.wActive && !sc.wPaused && !sc.battle && !sc.msg && sb.length === 1 && !sc2.battle && !sc2.moving, { sc, sc2, sb });
-        R.rec('f1: a wrong plate: the line, one Tomb Guardian battle, the plates dark again and she is back at the room door', st1.n === 1 && /Wrong plate/.test(m1) && fr.entered && fr.won && /back at the door/.test(m2) && st2.n === 0 && Math.floor(s2.sx / 48) === st2.entry[0] && Math.floor(s2.sy / 48) === st2.entry[1], { g, m1, fr, m2, st2, at: [s2.sx, s2.sy] }); }
+        R.rec('f1: a wrong plate: the line, one battle, with the Mummy the line names, the plates dark again and she is back at the room door', st1.n === 1 && /Wrong plate.*Mummy/.test(m1) && fr.monster === "mummy" && fr.entered && fr.won && /back at the door/.test(m2) && st2.n === 0 && Math.floor(s2.sx / 48) === st2.entry[0] && Math.floor(s2.sy / 48) === st2.entry[1], { g, m1, fr, m2, st2, at: [s2.sx, s2.sy] }); }
       if (f === 3) { await R.ev(() => { window.__GAME_STATE__.player.state.quizDifficulty = '3'; }); await page.waitForTimeout(300); const o3 = await strip();
         R.rec('f3: with the quiz set to grade 3 there is no order strip', o3 === null, o3); await R.ev(() => { window.__GAME_STATE__.player.state.quizDifficulty = '1'; }); }
       if (!(await solve(P, main, f, { saveAt: f === 3 ? 2 : 0 }))) break;

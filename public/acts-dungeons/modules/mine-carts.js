@@ -9,7 +9,12 @@
    ART paints the rails and trestles into the floor picture (track through cell centres); this
    module draws the carts, buffer stops, levers and the switch blade at each junction.
    Persistent (ctx.flags): cart<id>.at.<stop>, sw.<junction> (true = second branch),
-   riding.<id> (set for the length of a ride: a save made mid-ride resumes at the destination). */
+   riding.<id> (set for the length of a ride: a save made mid-ride resumes at the destination).
+
+   No soft-lock on coming back (MECH 22 Dec 2026): the plans prove that nothing she does ON a floor strands her, but
+   she can leave a floor without its stairs (a lost battle, the crystal) and walk in again while the only cart stands
+   where she left it, across the chasm. So on arrival the module asks whether every way off the floor can be reached
+   from where she stands with the carts as they are; if not, the fewest carts roll back to a stop from which it can. */
 (function boot(){
   'use strict';
   var K=window.__QOK_D2KIT_A__; if(!K){ setTimeout(boot,40); return; }
@@ -229,10 +234,53 @@
     try{ ctx.scene.cameras.main.shake(90,0.004); }catch(e){}
   }
 
+  // ---- coming back to a floor ------------------------------------------------------------------
+  function walkRegions(ctx){                                 // cells she can walk between: label per "x,y"
+    var R={}, H=ctx.plan.height||ctx.plan.rows.length, W=ctx.plan.width||ctx.plan.rows[0].length, n=0, x, y;
+    function ok(x,y){ var c=ctx.terrain(x,y); return c==='.'||c==='='; }
+    for(y=0;y<H;y++) for(x=0;x<W;x++){ if(!ok(x,y)||R[x+','+y]) continue; n++; var q=[[x,y]]; R[x+','+y]=n;
+      while(q.length){ var c=q.pop(); for(var d=0;d<4;d++){ var ax=c[0]+D4[d][0], ay=c[1]+D4[d][1], k=ax+','+ay; if(R[k]||!ok(ax,ay)) continue; R[k]=n; q.push([ax,ay]); } } }
+    return R; }
+  function regionAt(R,x,y){ if(R[x+','+y]) return R[x+','+y]; for(var d=0;d<4;d++){ var r=R[(x+D4[d][0])+','+(y+D4[d][1])]; if(r) return r; } return 0; }
+  function ways(ctx,R){ var out=[], a=ctx.plan.assets||[]; for(var i=0;i<a.length;i++) if(/^(stairsUp|stairsDown|stairsNext|stairsPrev|mouth|boss)$/.test(a[i].kind) && !a[i].extra){ var r=regionAt(R,a[i].x,a[i].y); if(r&&out.indexOf(r)<0) out.push(r); } return out; }
+  // Can she reach every region in `want` from region r0, carts at `at` (stop per cart), switches `sw` ({junction: second?})?
+  function allReachable(ctx,N,R,want,r0,at,sw){
+    var names=[], j, i, seen={}, got={}, q; for(j in N.junc) names.push(j);
+    function sim(s){ return {terrain:ctx.terrain,flagKey:function(n){ return n; },flags:function(){ var f={}; for(var k in s) f['sw.'+k]=s[k]; return f; }}; }
+    function key(s){ return s.r+'|'+s.at.join()+'|'+names.map(function(n){ return s.sw[n]?1:0; }).join(''); }
+    q=[{r:r0,at:at.slice(),sw:sw}]; seen[key(q[0])]=1;
+    function push(s){ var k=key(s); if(!seen[k]){ seen[k]=1; q.push(s); } }
+    while(q.length){ var s=q.shift(); got[s.r]=1;
+      for(i=0;i<names.length;i++){ var L=N.junc[names[i]].lever; if(regionAt(R,L.x,L.y)!==s.r) continue;
+        var w={}; for(j in s.sw) w[j]=s.sw[j]; w[names[i]]=!w[names[i]]; push({r:s.r,at:s.at,sw:w}); }
+      for(i=0;i<s.at.length;i++){ var S=N.stops[s.at[i]]; if(!S||regionAt(R,S.x,S.y)!==s.r) continue;
+        var p=ridePath(sim(s.sw),N,s.at[i]); if(!p||!N.stops[p.end]) continue;
+        var a2=s.at.slice(); a2[i]=p.end; push({r:regionAt(R,N.stops[p.end].x,N.stops[p.end].y),at:a2,sw:s.sw}); } }
+    for(i=0;i<want.length;i++) if(!got[want[i]]) return false;
+    return true; }
+  function unstrand(ctx){                                    // -> true when carts had to be brought back
+    var st=ctx.state, N=st.N, so=K.soles(ctx); if(!so) return false;
+    var R=walkRegions(ctx), r0=regionAt(R,so.tx,so.ty), want=ways(ctx,R), at=[], sw={}, j, i, k; if(!r0||!want.length) return false;
+    for(i=0;i<st.carts.length;i++) at.push(st.carts[i].at); for(j in N.junc) sw[j]=K.get(ctx,'sw.'+j);
+    if(allReachable(ctx,N,R,want,r0,at,sw)) return false;
+    // every way the carts could stand on their own lines, fewest moved first, a cart's first stop before its others
+    var tries=[[]], stops=[]; for(k in N.stops) stops.push(k);
+    for(i=0;i<at.length;i++){ var own=stops.filter(function(p){ return sameLine(ctx,N,at[i],p); }), next=[]; for(j=0;j<tries.length;j++) for(k=0;k<own.length;k++) next.push(tries[j].concat([own[k]])); tries=next; }
+    function cost(t){ var n=0; for(var q=0;q<t.length;q++) n+=t[q]===at[q]?0:(t[q]===st.carts[q].start?10:11); return n; }
+    tries.sort(function(p,q){ return cost(p)-cost(q); });
+    for(i=0;i<tries.length;i++) if(allReachable(ctx,N,R,want,r0,tries[i],sw)){
+      for(j=0;j<at.length;j++) if(tries[i][j]!==at[j]){ st.carts[j].at=tries[i][j]; setCartStop(ctx,N,st.carts[j],tries[i][j]); parkCart(ctx,st.carts[j]); }
+      return true; }
+    return false; }
+  function sameLine(ctx,N,a,b){                             // are stops a and b on one connected line of rails?
+    var q=[[N.stops[a].x,N.stops[a].y]], seen={}, t=N.stops[b].x+','+N.stops[b].y; seen[q[0].join()]=1;
+    while(q.length){ var c=q.pop(); if(c.join()===t) return true; for(var d=0;d<4;d++){ var x=c[0]+D4[d][0], y=c[1]+D4[d][1], k=x+','+y; if(!seen[k]&&rail(ctx,x,y)){ seen[k]=1; q.push([x,y]); } } }
+    return false; }
+
   K.ready(function(K,D){ D.register('mine-carts',{
     load:function(ctx){
       var sc=ctx.scene, st=ctx.state, N=build(ctx), i;
-      st.N=N; st.solid=[]; st.sort=[]; st.carts=[]; st.blades={}; st.leverImg={}; st.arrowImg={}; st.glint={}; st.looks=LOOKS; st.ride=null; st.ride_cart=null; st.fix=null;
+      st.N=N; st.solid=[]; st.sort=[]; st.carts=[]; st.blades={}; st.leverImg={}; st.arrowImg={}; st.glint={}; st.looks=LOOKS; st.ride=null; st.ride_cart=null; st.fix=null; st.checked=false;
       for(i=0;i<N.buffers.length;i++){ var b=N.buffers[i], o=K.img(ctx,texBuffer(sc),b.x*TILE+TILE/2,b.y*TILE+TILE/2-4,9.4);
         o.__by=b.y*TILE+TILE-6; mineLook(sc,o,'buffer'); st.sort.push(o); st.solid.push({x:b.x,y:b.y}); }
       for(var jn in N.junc){ var J=N.junc[jn], L=J.lever;
@@ -247,6 +295,8 @@
     tick:function(ctx,dt){
       var st=ctx.state, h=ctx.hero(); if(!h||!st.N) return;
       if(st.fix && !ctx.scene.__a1dEntryWaiting){ var s0=stepOff(ctx,st.fix); st.fix=null; K.placeSoles(ctx,s0.x,s0.y,s0.dir); }
+      if(!st.checked && !st.fix && !st.ride && !ctx.scene.__a1dEntryWaiting && !ctx.scene.__a2dLanding && K.onField(ctx) && !ctx.busy()){ st.checked=true;
+        try{ if(unstrand(ctx)){ st.unstranded=true; K.sfx('door_open'); ctx.say(K.S('mine.back')); } }catch(e){ if(window.__DQ_DEBUG__) console.log('mine unstrand '+e); } }
       var r=st.ride;
       if(r && K.onField(ctx)){
         var left=st.N.speed*Math.min(dt,100)/1000;
@@ -288,6 +338,6 @@
       return null;
     },
     // for tests and probes
-    _debug:{ build:build, ridePath:ridePath, branchOf:branchOf, startRide:startRide }
+    _debug:{ build:build, ridePath:ridePath, branchOf:branchOf, startRide:startRide, walkRegions:walkRegions, ways:ways, allReachable:allReachable, regionAt:regionAt }
   }); });
 })();

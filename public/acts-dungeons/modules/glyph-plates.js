@@ -6,7 +6,7 @@
    ever steps to a plate that shares an edge):
      the next plate of the order   -> it lights (gold) and stays lit and safe;
      a plate that is already lit   -> nothing;
-     any other plate               -> "Wrong plate!", a Tomb Guardian battle, then she is back
+     any other plate               -> "Wrong plate!", a battle with the tomb's guardian (a Mummy, named so in the line), then she is back
                                       at the room door and the plates are dark again;
      the last plate of the order   -> the far door grinds open and stays open (flag), every
                                       plate is safe from then on.
@@ -328,7 +328,7 @@
       return K.pill(px,py,T,K.S('verb.read'),function(){
         var R=T.V.R, names=[]; for(var i=0;i<R.order.length;i++) names.push(K.S('glyph.'+R.order[i]));
         K.set(ctx,roomKey(R)+'.read',true); st.lastRead=R.room;
-        ctx.say(K.S('tomb.tablet')+'\n'+names.join(' → ')+'\n'+K.S('tomb.tabletHint')); });
+        ctx.say(K.S('tomb.tablet')+'\n'+names.join(' → ')+(K.loc()==='en'?'.':'。')+'\n'+K.S('tomb.tabletHint')); });
     },
     _debug:{ build:build, plateAt:plateAt, progress:progress, SEAM:SEAM }
   }); });

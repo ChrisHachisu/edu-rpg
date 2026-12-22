@@ -1167,19 +1167,19 @@
     'monster.knight': { en: 'Rogue Knight', ja: 'はぐれきし', kj: 'はぐれ騎士' },
     // The enemy's quiz: Enter reads Defend, so the prompt says defend too (it said "dodge").
     'quiz.answerToDefend': { en: 'A fragment of lost knowledge appears! Answer to defend!' },
-    // W29 / W30: the Desert Tomb rule today is glyph-plates.js (the tablet shows the order; a wrong plate wakes a
-    // Tomb Guardian). Same words as kit-a.js tomb.*. W_OLD_TRIAL keeps the bundle's own text while its old corridor runs.
+    // W29 / W30: the Desert Tomb rule today is glyph-plates.js (the tablet shows the order; a wrong plate wakes the
+    // Mummy that guards the tomb). Same words as kit-a.js tomb.*. W_OLD_TRIAL keeps the bundle's own text while its old corridor runs.
     'dungeon.desertTomb.plaque': { en: 'The stone tablet knows the way... step on the plates in the same order.', ja: 'せきばんが みちを しっている…おなじ じゅんばんで いたを ふめ。', kj: '石板が 道を 知っている…同じ 順番で 板を 踏め。' },
     'dungeon.desertTomb.glyphs.signRule': {
-      en: 'Trial of the Glyphs. Step on the plates in the order on the stone tablet. A wrong plate wakes a Tomb Guardian.',
-      ja: 'もようの しれん。せきばんと おなじ じゅんばんで ゆかの いたを ふめ。まちがえると はかの ばんにんが あらわれる。',
-      kj: '模様の 試練。石板と 同じ 順番で 床の 板を 踏め。間違えると 墓の 番人が 現れる。' },
+      en: 'Trial of the Glyphs. Step on the plates in the order on the stone tablet. A wrong plate wakes the Mummy guarding this tomb.',
+      ja: 'もようの しれん。せきばんと おなじ じゅんばんで ゆかの いたを ふめ。まちがえると はかを まもる ミイラが めを さます。',
+      kj: '模様の 試練。石板と 同じ 順番で 床の 板を 踏め。間違えると 墓を 守る ミイラが 目を 覚ます。' },
     'dungeon.desertTomb.glyphs.intro': {
       en: 'Glyph plates cover the floor ahead. Read the stone tablet first: it shows the order to step in.',
       ja: 'ゆかに もようの いたが ならんでいる。さきに せきばんを よもう。ふむ じゅんばんが かいてある。',
       kj: '床に 模様の 板が 並んでいる。先に 石板を 読もう。踏む 順番が 書いてある。' },
     'dungeon.desertTomb.glyphs.success': { en: 'Every glyph is lit. The far door grinds open!', ja: 'すべての もようが ひかった。おくの とびらが ひらいた！', kj: 'すべての 模様が 光った。奥の 扉が 開いた！' },
-    'dungeon.desertTomb.glyphs.wrong': { en: 'Wrong plate! A Tomb Guardian rises from the sand!', ja: 'ちがう いただ！すなの なかから はかの ばんにんが あらわれた！', kj: '違う 板だ！砂の 中から 墓の 番人が 現れた！' },
+    'dungeon.desertTomb.glyphs.wrong': { en: 'Wrong plate! The Mummy guarding this tomb wakes up!', ja: 'ちがう いただ！はかを まもる ミイラが めを さました！', kj: '違う 板だ！墓を 守る ミイラが 目を 覚ました！' },
     'dungeon.desertTomb.glyphs.sym.eye': { en: 'Eye', ja: 'め', kj: '目' },
     'dungeon.desertTomb.glyphs.sym.falcon': { en: 'Bird', ja: 'とり', kj: '鳥' }
   };

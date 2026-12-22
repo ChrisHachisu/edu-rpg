@@ -7601,7 +7601,7 @@
         var flb=a1dFloorFor(scene), bossFloor=(flb&&flb.totalFloors)||1;
         if(bossFloor>1 && typeof scene.confirmWarpOption==='function'){
           scene.warpFloors=[bossFloor]; scene.warpOverlayIndex=0;
-          scene.confirmWarpOption(); a1d2WarpLanding(scene);
+          scene.confirmWarpOption(); a2dWarpLanding(scene);
         }
         return;
       }
@@ -7671,31 +7671,40 @@
       }
       if(action==='warp'){                                          // floor-1 hub -> a specific activated floor/boss
         scene.warpFloors=payload.floors; scene.warpOverlayIndex=payload.index;
-        if(typeof scene.confirmWarpOption==='function'){ scene.confirmWarpOption(); a1d2WarpLanding(scene); }
+        if(typeof scene.confirmWarpOption==='function'){ scene.confirmWarpOption(); a2dWarpLanding(scene); }
         return;
       }
     }catch(e){ if(window.__DQ_DEBUG__) console.log('a1 crystal choose '+e); }
   }
-  /* A1D2 CRYSTAL WARP LANDING (A1FIX 22 Dec). confirmWarpOption() drops her one row SOUTH of the target floor's
-     crystal. On the new Act 1 floors that row is rock under Crystal Cave B5F's and Misty Grotto B5F's crystals: the
-     rescue guard then wedged her between the crystal and the rock lip (dungeon_authored Misty f5: "stuck" on the
-     first step after the warp back). After the bundle's own fade-out listener (same pattern as the entrance landing
-     above) she is put on the first plain floor cell beside the crystal (S, W, E, N, then the corners), facing it.
-     Act 1 maps on the acts-dungeons floors only. */
-  function a1d2WarpLanding(scene){
-    var id=scene.currentMapId; if(!A1D_ACT1[id] || !a2dIs(id) || !scene.cameras || !scene.cameras.main) return;
+  /* A2D CRYSTAL WARP LANDING (A1FIX 22 Dec for Act 1; MECH 22 Dec for every authored dungeon). confirmWarpOption()
+     drops her one row SOUTH of the target floor's crystal. On several floors that row is rock (Misty/Crystal B5F,
+     Frozen Lake f5, Iron Mine f3, Shadow Cave f5, Twilight f6): the rescue guard then wedged her between the crystal and
+     the rock lip. After the bundle's own fade-out listener (same pattern as the entrance landing above) she is put on
+     the first plain floor cell beside the crystal (S, W, E, N, then the corners), facing it. A cell with open floor
+     below it wins, because her soles hang below the cell centre; where every one has rock below, her soles (not her
+     middle) go on the cell's centre. A floor without a crystal uses its own arrival spot. The spot is handed to
+     a2dArrive, the same way a staircase landing is, so it also survives the wait for the floor's mask. */
+  function a2dWarpSpot(scene,fl){
+    var sv=(fl.assets||[]).filter(function(a){ return a.kind==='save'; })[0], land=fl.land||{};
+    if(!sv) return land.fromPrev||land.mouth||null;
+    var rows=fl.terrain||fl.rows, busy={}; (fl.assets||[]).concat(fl.mech||[]).forEach(function(a){ if(a.x!==undefined) busy[a.x+','+a.y]=1; });
+    function floor(x,y){ var r=rows[y]; return !!r && r.charAt(x)==='.' && !busy[x+','+y]; }
+    var R=[[0,1,3],[-1,0,2],[1,0,1],[0,-1,0],[-1,1,2],[1,1,1],[-1,-1,2],[1,-1,1]], pass, i;   // dx,dy,heroDir to face the crystal (0 down 1 left 2 right 3 up)
+    for(pass=0;pass<2;pass++) for(i=0;i<R.length;i++){ var x=sv.x+R[i][0], y=sv.y+R[i][1];
+      if(!floor(x,y) || (pass===0 && !floor(x,y+1))) continue;
+      return pass===0 ? {x:x,y:y,dir:R[i][2]} : {x:x,y:y,dir:R[i][2],px:x*TILE+TILE/2,py:y*TILE+TILE/2-a1mFootDy(scene)}; }
+    return land.fromPrev||null;
+  }
+  function a2dWarpLanding(scene){
+    var id=scene.currentMapId; if(!a2dIs(id) || !scene.cameras || !scene.cameras.main) return;
     scene.cameras.main.once('camerafadeoutcomplete', function(){
       try{
-        var fl=a1dFloorFor(scene); if(!fl) return;
-        var sv=(fl.assets||[]).filter(function(a){ return a.kind==='save'; })[0]; if(!sv) return;
-        var rows=fl.terrain||fl.rows, busy={}; (fl.assets||[]).concat(fl.mech||[]).forEach(function(a){ busy[a.x+','+a.y]=1; });
-        var R=[[0,1,3],[-1,0,2],[1,0,1],[0,-1,0],[-1,1,3],[1,1,3],[-1,-1,0],[1,-1,0]];   // dx,dy,heroDir to face the crystal
-        for(var i=0;i<R.length;i++){ var x=sv.x+R[i][0], y=sv.y+R[i][1], r=rows[y];
-          if(!r || r.charAt(x)!=='.' || busy[x+','+y]) continue;
-          if(x===scene.heroTileX && y===scene.heroTileY && i===0) return;   // the bundle's spot is plain floor: leave it
-          scene.heroTileX=x; scene.heroTileY=y; scene.heroDir=R[i][2];
-          scene.updatePosition(); scene.createHero(); scene.updateCamera(); return; }
-      }catch(e){ if(window.__DQ_DEBUG__) console.log('a1d2 warp landing '+e); }
+        if(scene.currentMapId!==id) return;
+        var fl=a1dFloorFor(scene), s=fl&&a2dWarpSpot(scene,fl); if(!s) return;
+        scene.heroTileX=s.x; scene.heroTileY=s.y; scene.heroDir=s.dir||0;
+        scene.updatePosition(); scene.createHero(); scene.updateCamera();
+        scene.__a2dLanding={key:id+'-f'+(scene.currentFloor||1),spot:s};
+      }catch(e){ if(window.__DQ_DEBUG__) console.log('a2d warp landing '+e); }
     });
   }
   /* SAVE SLOTS (owner-locked 2026-11-04): crystals no longer save. The 'save' action keeps its

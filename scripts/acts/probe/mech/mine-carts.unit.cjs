@@ -34,4 +34,19 @@ for (let f = 1; f <= 4; f++) {
   const mid = !!w.ctx.state.ride; w.reload(); w.frame(null, 16); const [sx, sy] = w.soles(), c2 = w.ctx.state.carts[w.ctx.state.carts.length - 1];
   F.check(`f${f}: a save made mid-ride resumes beside the cart at its destination`, mid && Math.abs(Math.floor(sx / 48) - c2.x) + Math.abs(Math.floor(sy / 48) - c2.y) === 1 && w.free(sx, sy), { cart: [c2.at, c2.x, c2.y], soles: [sx, sy] });
 }
+// Coming back to a floor she left without its stairs (a lost battle, the crystal): from both arrivals, for EVERY place the
+// carts can stand and every switch setting, every way off the floor can be reached once the module has had its look.
+for (let f = 1; f <= 4; f++) {
+  const w0 = F.world('ironMine', f, 'mine-carts'), D = w0.mod._debug || w0.ctx.mod._debug, P = w0.plan, names = Object.keys(w0.ctx.state.N.stops), J = Object.keys(w0.ctx.state.N.junc), nc = w0.ctx.state.carts.length;
+  const lines = P.mechanic.network.carts.map(c => { const adj = {}; for (const [a, b] of P.mechanic.network.track) { (adj[a] = adj[a] || []).push(b); (adj[b] = adj[b] || []).push(a); } const seen = new Set([c.start]), q = [c.start]; while (q.length) for (const n of adj[q.pop()] || []) if (!seen.has(n)) { seen.add(n); q.push(n); } return names.filter(n => seen.has(n)); });
+  let cfg = [[]]; for (const l of lines) cfg = cfg.flatMap(c => l.map(s => [...c, s]));
+  const ways = P.assets.filter(a => /^(stairsPrev|stairsNext|mouth)$/.test(a.kind) && !a.extra); let n = 0, stranded = 0, left = [];
+  for (const a of ways) for (const c of cfg) for (let m = 0; m < 1 << J.length; m++) { const w = F.world('ironMine', f, 'mine-carts');
+    c.forEach((s, i) => { w.flags[w.ctx.flagKey(`cart${w.ctx.state.carts[i].id}.at.${s}`)] = true; }); J.forEach((j, i) => { if (m >> i & 1) w.flags[w.ctx.flagKey('sw.' + j)] = true; });
+    const near = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([dx, dy]) => [a.x + dx, a.y + dy]).find(([x, y]) => P.rows[y] && P.rows[y][x] === '.' && w.free((x + .5) * 48, (y + .5) * 48)); if (!near) continue;
+    w.reload(); w.setSoles((near[0] + .5) * 48, (near[1] + .5) * 48); const S = () => w.ctx.state, R = D.walkRegions(w.ctx), want = D.ways(w.ctx, R), r0 = D.regionAt(R, near[0], near[1]);
+    const sw = () => Object.fromEntries(J.map(j => [j, !!w.flags[w.ctx.flagKey('sw.' + j)]])), all = () => D.allReachable(w.ctx, S().N, R, want, r0, S().carts.map(q => q.at), sw());
+    n++; const was = all(); for (let i = 0; i < 40; i++) w.frame(null, 16); if (!was) stranded++; if (!all() || was === !!S().unstranded) left.push([a.kind, c, m, was, !!S().unstranded]); }
+  F.check(`f${f}: walking in again never strands her (${n} arrivals tried, ${stranded} would have been stranded without the carts rolling back)`, n > 0 && left.length === 0, left.slice(0, 4));
+}
 F.done('mine-carts.unit');

@@ -8,6 +8,9 @@
    wire<id>.cut). Walking through a live wire trips it (Chris 2026-12-10: damage, not a fight): a
    hit (WIRE_HIT of max HP, never the last point), a short hurt reaction (HURT_MS: she flashes red
    and cannot move), and the wire is spent (flag wire<id>.spent). No ambush battle.
+   The end pegs are posts (MECH 22 Dec 2026): while the wire is live her soles cannot pass through one (POST_ALONG along
+   the wire, POST_SIDE across), so a child who walks up to a peg is stopped beside it, inside the button's zone, instead
+   of running over the wire before she can let go of the stick (the zone was 21 px deep: 0.1 s at walking speed).
    SPIKES (mechanic.spikePatches[]: 2x2 cells). A patch is a shade off the floor with rows of
    small holes. Stepping on it: a small hit (never the last hit point) and she is thrown back two
    tiles the way she came; from then on the spikes stay up and visible (flag spike<i>.sprung) and
@@ -15,7 +18,7 @@
 (function boot(){
   'use strict';
   var K=window.__QOK_D2KIT_A__; if(!K){ setTimeout(boot,40); return; }
-  var TILE=K.TILE, CUT_REACH=2*TILE, PEG_IN=5, END_ALONG=28, END_SIDE=28, WIRE_HIT=0.12, HURT_MS=450, GLINT_EVERY=3200, GLINT_MS=520, BAND=7, THROW=2*TILE, THROW_MS=260, SPIKE_HIT=0.06;
+  var TILE=K.TILE, CUT_REACH=2*TILE, PEG_IN=5, END_ALONG=28, END_SIDE=28, WIRE_HIT=0.12, HURT_MS=450, GLINT_EVERY=3200, GLINT_MS=520, BAND=7, THROW=2*TILE, THROW_MS=260, SPIKE_HIT=0.06, POST_ALONG=22, POST_SIDE=11;
   // Painted pictures (review2, Chris 2026-12-07): the wire-end peg and the sprung spikes, shipped at 2x in r2-art/ and
   // shown at the drawn size. The drawn pictures below stand in until a PNG has loaded (and for the hidden patch, which
   // stays drawn). localStorage 'qok-r2-sprites' = '0': the drawn pictures only.
@@ -152,6 +155,11 @@
       return K.pill(px,py,{x:c[0],y:c[1]},K.S('verb.cut'),function(){
         if(!G.live) return; G.live=false; K.set(ctx,'wire'+G.id+'.cut',true); K.sfx('confirm'); ctx.say(K.S('bandit.cut')); });
     },
-    _debug:{ wireGeom:wireGeom, patchRect:patchRect, pegZone:pegZone, pegAt:pegAt, CUT_REACH:CUT_REACH, END_ALONG:END_ALONG, END_SIDE:END_SIDE, BAND:BAND, WIRE_HIT:WIRE_HIT, HURT_MS:HURT_MS }
+    free:function(ctx,px,py){                                // a live wire's end peg is a post: she stops beside it
+      var st=ctx.state, i, j; if(!st.wires||st.push) return;
+      for(i=0;i<st.wires.length;i++){ var G=st.wires[i]; if(!G.live || Math.abs(wireOff(G,px,py))>POST_SIDE) continue;
+        for(j=0;j<2;j++) if(Math.abs((G.vert?py:px)-pegAt(G,j))<=POST_ALONG) return false; }
+    },
+    _debug:{ wireGeom:wireGeom, patchRect:patchRect, pegZone:pegZone, pegAt:pegAt, CUT_REACH:CUT_REACH, END_ALONG:END_ALONG, END_SIDE:END_SIDE, BAND:BAND, POST_ALONG:POST_ALONG, POST_SIDE:POST_SIDE, WIRE_HIT:WIRE_HIT, HURT_MS:HURT_MS }
   }); });
 })();
