@@ -1288,7 +1288,7 @@
     'dungeon.oasisDepths.victory': {
       en: 'The water is clear again. Something shines in the pool... You found a piece of the star map!',
       ja: 'オアシスの みずが きれいに なった。みずの なかで なにかが ひかっている…ほしの ちずの かけらを みつけた！',
-      kj: 'オアシスの 水が きれいに なった。水の 中で 何かが 光っている…星の 地図の 欠片を 見つけた！' },
+      kj: 'オアシスの 水が きれいに なった。水の 中で 何かが 光っている…星の 地図の かけらを 見つけた！' },
     'quest.owlsLesson.desc': {
       en: "The Mosswarden in Whispering Woods Cave took Professor Sage's book. Defeat it and bring the book back!",
       ja: 'ささやきのもりの どうくつの コケのばんにんが セージせんせいの ほんを もっていった。たおして ほんを とりもどそう！',
