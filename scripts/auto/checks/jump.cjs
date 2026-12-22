@@ -32,7 +32,7 @@ else if (OF > 1) { const n = Math.ceil(ALL.length / OF); pts = ALL.slice((GROUP 
 
 // walkable ground, from the same data the game draws (dungeon rows, overworld reach)
 const reach = (() => { const R = MAN.reach, g = R.rows.map(r => { const a = []; for (const p of r.split(',')) { const [v, n] = p.split(':'); for (let i = 0; i < +n; i++) a.push(+v); } return a; }); return (x, y) => !!(g[y] && g[y][x] === 1); })();
-function floorRows(id, n) { const k = `${id}-f${n}`; const f = A1F[k] || DMAN.floors[k]; return f ? f.rows : null; }
+function floorRows(id, n) { const k = `${id}-f${n}`; const f = DMAN.floors[k] || A1F[k]; return f ? f.rows : null; }
 function walkableCell(pos) {
   if (pos.mapId === 'overworld') return reach(pos.x, pos.y) ? true : null;      // Act 1 has its own walk bake: null = not judged from data
   const rows = floorRows(pos.mapId, pos.floor); if (!rows) return null;
@@ -139,7 +139,7 @@ async function jumpOne(page, o, p, first) {
     const wk = walkableCell(pt.pos); if (wk !== null) rec(`${name}: cell is walkable (reach)`, wk);
   } else {
     rec(`${name}: ${pt.pos.mapId} floor ${pt.pos.floor} cell ${pt.pos.x},${pt.pos.y}`, s.floor === (pt.pos.floor || 1) && s.x === pt.pos.x && s.y === pt.pos.y, { at: [s.map, s.floor, s.x, s.y] });
-    const wk = walkableCell(pt.pos); if (wk !== null && !ENGINE[pt.pos.mapId]) rec(`${name}: cell is walkable (floor rows)`, wk);
+    const wk = walkableCell(pt.pos); if (wk !== null && (DMAN.dungeons[pt.pos.mapId] || !ENGINE[pt.pos.mapId])) rec(`${name}: cell is walkable (floor rows)`, wk);
     const tile = await page.evaluate(() => { const w = window.__PHASER_GAME__.scene.getScene('WorldMapScene'); const r = w.mapData && w.mapData[w.heroTileY]; return r ? r[w.heroTileX] : null; });
     if (pt.kind === 'floor' || pt.kind === 'boss') rec(`${name}: the engine's own map is open ground there`, tile !== null && ![1, 4, 5, 7, 14, 18, 23, 28].includes(tile), { tile });     // dq-tiles.js A1D_BLOCK (canMove's dungeon branch)
   }

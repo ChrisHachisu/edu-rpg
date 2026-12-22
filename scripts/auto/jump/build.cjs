@@ -22,7 +22,9 @@ const W = WORLD.build(), T = W.tables;
 const J = f => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'));
 
 // ---------------------------------------------------------------- the median run
-const runs = fs.readdirSync(HONEST).filter(d => new RegExp(`^${PROFILE}-r\\d+$`).test(d)).map(d => {
+// --cells: the floors changed, the heroes did not: only the floor and boss-door points of the existing file are written again (no honest runs needed)
+const CELLS = process.argv.includes('--cells');
+const runs = CELLS ? [{ d: 'none', ev: [], done: true, exp: 0 }] : fs.readdirSync(HONEST).filter(d => new RegExp(`^${PROFILE}-r\\d+$`).test(d)).map(d => {
   const ev = fs.readFileSync(path.join(HONEST, d, 'events.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
   let ck = null; try { ck = JSON.parse(fs.readFileSync(path.join(HONEST, d, 'ckpt.json'), 'utf8')); } catch (e) {}
   const last = ev.length ? ev[ev.length - 1].after || {} : {};
@@ -43,6 +45,7 @@ const TOWERS = { stormNest: 1, stormreachSpire: 1, demonCastle: 1 };      // flo
 // (calibrate.cjs -> engine-cells.json), not from the authored floors it does not use.
 const ENGINE = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'engine-cells.json'), 'utf8')).dungeons; } catch (e) { return {}; } })();
 function floorsOf(id) {
+  const d2 = DMAN.dungeons[id]; if (d2 && d2.enabled !== false && d2.authoredFloors && d2.authoredFloors.length) return d2.authoredFloors.map(n => ({ n, f: DMAN.floors[`${id}-f${n}`] }));   // since the Act 1 rebuild (22 Dec 2026) Act 1's floors, Crystal Cave included, are here too; the two sources below are the old floors
   if (ENGINE[id]) return Object.keys(ENGINE[id].floors).map(Number).sort((a, b) => a - b).map(n => ({ n, engine: ENGINE[id].floors[n] }));
   if (A1IDS.includes(id)) return Object.keys(A1F).filter(k => A1F[k].dungeonId === id).sort((a, b) => A1F[a].floor - A1F[b].floor).map(k => ({ n: A1F[k].floor, f: A1F[k] }));
   const d = DMAN.dungeons[id]; return d ? d.authoredFloors.map(n => ({ n, f: DMAN.floors[`${id}-f${n}`] })) : [];
@@ -79,6 +82,23 @@ function bossCell(f) {
   const sides = ([x, y]) => [[0, 1], [0, -1], [1, 0], [-1, 0]].filter(([dx, dy]) => walk(f, x + dx, y + dy)).length;
   c.sort((p, r) => sides(r) - sides(p) || (r[1] - p[1]) || Math.abs(p[0] - b.x) - Math.abs(r[0] - b.x));
   return c[0] || nearestWalk(f, b.x, b.y + 3) || nearestWalk(f, b.x, b.y + 2);
+}
+
+if (CELLS) {
+  const old = JSON.parse(fs.readFileSync(OUT, 'utf8')); let n = 0, bad = 0;
+  for (const a of old.acts) for (const pl of a.places) { if (pl.kind !== 'dungeon') continue; const fl = floorsOf(pl.id), was = {}, half = Math.ceil(fl.length / 2);
+    pl.points.forEach(p => { was[p.id] = p; }); const ent = pl.points.find(p => p.kind === 'entrance'), boss = pl.points.find(p => p.kind === 'boss'), pts = [ent], last = fl[fl.length - 1];
+    if (!ent || !fl.length) { console.log('no entrance point or no floors: ' + pl.id); bad++; continue; }
+    const rB = boss ? boss.r : ent.r, tower = !!TOWERS[pl.id];
+    for (const { n: k, f, engine } of fl) pts.push({ id: `${pl.id}:f${k}`, kind: 'floor', floor: k, tower: tower || undefined, single: fl.length === 1 || undefined, r: k <= half ? ent.r : rB, c: engine ? engine.land : landing(f), n: k });
+    if (boss) pts.push({ id: pl.id + ':boss', kind: 'boss', r: rB, c: last.engine ? last.engine.boss : bossCell(last.f), n: last.n });
+    for (const p of pts) { if (p === ent) continue; const o = was[p.id]; if (!p.c) { console.log('no cell for ' + p.id); bad++; continue; }
+      p.pos = { mapId: pl.id, x: p.c[0], y: p.c[1], floor: p.n }; delete p.c; delete p.n;
+      if (!o || JSON.stringify(o.pos) !== JSON.stringify(p.pos) || o.r !== p.r) { console.log(`${p.id}: ${o ? `${o.pos.x},${o.pos.y} floor ${o.pos.floor} r${o.r}` : 'new'} -> ${p.pos.x},${p.pos.y} floor ${p.pos.floor} r${p.r}`); n++; } }
+    for (const k in was) if (!pts.some(p => p.id === k)) { console.log(k + ': gone'); n++; }
+    pl.points = pts; }
+  if (!bad) { old.cells = new Date().toISOString(); fs.writeFileSync(OUT, JSON.stringify(old)); }
+  console.log(`${n} points changed, ${bad} problems${bad ? ': nothing written' : ''}`); process.exit(bad ? 1 : 0);
 }
 
 // ---------------------------------------------------------------- doors

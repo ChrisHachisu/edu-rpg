@@ -356,8 +356,10 @@
       // earlier (under 45-65 % of its HP instead of 30 %) and the charge comes every third turn instead of every fourth, so the fight
       // is dangerous for longer without a bigger single hit (worst hit 71-78 % of the typical hero's max HP, limit 85 %; 27c 68-78 %).
       // Tuning runs (seed 771204, effort child, three heroes, 102 tries a grade): /mnt/project-files/edu-rpg/autoloop/p1/REPORT-P1A.md.
+      // 22 Dec 2026, grade 1 only: rage 1.65 -> 1.7, rageAt 0.6 -> 0.7. The 27d row sat at the top edge of the owner's 40-60 % band
+      // (64 % of 402 tries on today's tree, 58 % of 402 on the tree of 3 Dec, one draw at 69 %); the row is now tuned to about 50 %.
       demonKing:          { hp: 1500, regen: 0.01, poison: 0.02, rage: 1.5, charge: 1.6, rageAt: 0.6, chargeEvery: 3, grade: {
-        'k': { hp: 780, rage: 1.65, charge: 1.5, rageAt: 0.62 }, '1': { hp: 900, rage: 1.65, charge: 1.5 }, '2': { hp: 1100, rage: 1.75, charge: 1.6, rageAt: 0.65 },
+        'k': { hp: 780, rage: 1.65, charge: 1.5, rageAt: 0.62 }, '1': { hp: 900, rage: 1.7, charge: 1.5, rageAt: 0.7 }, '2': { hp: 1100, rage: 1.75, charge: 1.6, rageAt: 0.65 },
         '3': { hp: 1200, rageAt: 0.45 }, '4': { hp: 1300, rage: 1.55, rageAt: 0.65 },
         '5': { hp: 1100, rage: 1.3, charge: 1.45 }, '6': { hp: 1250, rage: 1.3, charge: 1.45 } } }
     },

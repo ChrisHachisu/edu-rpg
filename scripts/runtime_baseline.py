@@ -49,7 +49,7 @@ ACT1_OVERLAY_FILES = {
     # 2026-09-21: additive loss/retry guard. It restores the live player after
     # defeat without changing the frozen bundle and polls until its hooks exist.
     "battle-recovery.js": (
-        40327, "dc463964fd542ea8153d9023d66fe5ef29c5a15adcc285ac3fb05f6875670d41"),
+        40606, "25c5007edcf86dd3afdd30bb4ce4ca97cdcc92cf527837df6561e534d3a7036b"),
     # 2026-08-03, owner: "make the game controllable with the keypad ... use the joy stick type
     # keypad on the port sapphire screen". The 4-way d-pad held exactly ONE arrow key at a time
     # (setDir released the previous), so a diagonal was impossible and a corner boundary could
