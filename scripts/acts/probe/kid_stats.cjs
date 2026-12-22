@@ -15,5 +15,6 @@ if (process.env.KID_GRADE) {
     const n = rec(id); if (n === null) { console.log(`[kid] no record for ${id}: probe hero kept`); return s; }
     const r = J.records[n]; for (const k of ['level', 'exp', 'expToNext', 'maxHp', 'atk', 'def', 'spd', 'equipment']) s.player[k] = JSON.parse(JSON.stringify(r[k]));
     s.player.hp = r.maxHp; s.player.quizDifficulty = grade;
+    for (const it of r.inventory || []) if (!s.player.inventory.some(i => i.itemId === it.itemId)) s.player.inventory.push({ ...it });   // her bag, as _real.cjs: the probes' fights heal from it under half HP
     console.log(`[kid] ${id}: grade ${grade}, record ${n}: level ${r.level}, ${r.maxHp} HP, atk ${r.atk}, def ${r.def}`); return s; };
 }
