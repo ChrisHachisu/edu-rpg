@@ -1311,8 +1311,8 @@
       kj: 'ねえ、あんた 強い？地下室の カニが みんなの 食べ物を 荒らして 困ってるの！あたしじゃ ムリだった。5匹 倒してくれたら 認めてあげる！ご褒美も あるよ。どう？' },
     'npc.drake.questOffer': {
       en: "A storm wrecked my ship, and half my cargo sank in the Coastal Reef. It's crawling with sea monsters now! Bring my cargo back, friend, and I'll pay you handsomely.",
-      ja: 'あらしで ふねが やられて、にもつの はんぶんが さんごのいわばに しずんじまった。いまは モンスターだらけで ちかづけねえ。にもつを とりもどしてくれたら たっぷり れいを するぜ！',
-      kj: '嵐で 船が やられて、荷物の 半分が 珊瑚の岩場に 沈んじまった。今は モンスターだらけで 近づけねえ。荷物を 取り戻してくれたら たっぷり 礼を するぜ！' },
+      ja: 'あらしで ふねが やられて、にもつの はんぶんが さんごのいわばに しずんじまった。いまは モンスターだらけで ちかづけねえ。にもつを とりかえして くれたら たっぷり れいを するぜ！',
+      kj: '嵐で 船が やられて、荷物の 半分が 珊瑚の岩場に 沈んじまった。今は モンスターだらけで 近づけねえ。荷物を 取り返して くれたら たっぷり 礼を するぜ！' },
     'npc.hauntedGuard': {                                          // shadow-freeze.js: the shadows stand frozen while the crystals shine
       en: 'Dark creatures roam the forest at night. In the Shadow Cave, the shadows stop moving while the crystals shine. Slip past them then!',
       ja: 'よるになると くらい まものが もりを うろつく。かげのどうくつの かげは すいしょうが ひかる あいだ うごけない。その すきに とおりぬけるんだ！',
