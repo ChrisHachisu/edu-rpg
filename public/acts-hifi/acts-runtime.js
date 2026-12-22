@@ -1300,6 +1300,19 @@
       en: "I've got a problem, friend. The Iron Mine is full of beasts, too dangerous for my apprentices. Bring me 3 chunks of Iron Ore and I'll forge you a Steel Sword! In the mine, ride the carts. Pull a lever and the track leads somewhere new.",
       ja: 'こまったのじゃ。てつのこうざんは けものだらけで でしには きけんすぎる。てっこうせきを 3つ とってきてくれたら はがねのつるぎを きたえてやるぞ！こうざんでは トロッコに のるんじゃ。レバーを ひけば いきさきが かわるぞ。',
       kj: '困ったのじゃ。鉄の鉱山は 獣だらけで 弟子には 危険すぎる。鉄鉱石を 3つ 取ってきてくれたら 鋼の剣を 鍛えてやるぞ！鉱山では トロッコに 乗るんじゃ。レバーを 引けば 行き先が 変わるぞ。' },
+    // POLISH (22 Dec 2026): the three longest requests (74, 67 and 64 words) cut to the problem, the task and the reward.
+    'npc.sage.questOffer': {
+      en: "Oh dear! Monsters from the Whispering Woods Cave stole my most important book. I need it to break the Demon King's curse. Will you bring it back? I'll reward you well!",
+      ja: 'こまったのじゃ！ささやきのもりの どうくつの まものに だいじな ほんを ぬすまれてしもうた。まおうの のろいを とくのに いる ほんじゃ。とりもどしてくれんかのう？おれいは するぞい！',
+      kj: '困ったのじゃ！ささやきの森の 洞窟の 魔物に 大事な 本を 盗まれてしもうた。魔王の 呪いを 解くのに いる 本じゃ。取り戻してくれんかのう？お礼は するぞい！' },
+    'npc.kiki.questOffer': {
+      en: "Hey, are you tough? Crabs in the cellar are eating everyone's food, and I can't stop them! Beat 5 of them, and I'll admit you're the real deal. There's a reward, too. Deal?",
+      ja: 'ねえ、あんた つよい？ちかしつの カニが みんなの たべものを あらして こまってるの！あたしじゃ ムリだった。5ひき たおしてくれたら みとめてあげる！ごほうびも あるよ。どう？',
+      kj: 'ねえ、あんた 強い？地下室の カニが みんなの 食べ物を 荒らして 困ってるの！あたしじゃ ムリだった。5匹 倒してくれたら 認めてあげる！ご褒美も あるよ。どう？' },
+    'npc.drake.questOffer': {
+      en: "A storm wrecked my ship, and half my cargo sank in the Coastal Reef. It's crawling with sea monsters now! Bring my cargo back, friend, and I'll pay you handsomely.",
+      ja: 'あらしで ふねが やられて、にもつの はんぶんが さんごのいわばに しずんじまった。いまは モンスターだらけで ちかづけねえ。にもつを とりもどしてくれたら たっぷり れいを するぜ！',
+      kj: '嵐で 船が やられて、荷物の 半分が 珊瑚の岩場に 沈んじまった。今は モンスターだらけで 近づけねえ。荷物を 取り戻してくれたら たっぷり 礼を するぜ！' },
     'npc.hauntedGuard': {                                          // shadow-freeze.js: the shadows stand frozen while the crystals shine
       en: 'Dark creatures roam the forest at night. In the Shadow Cave, the shadows stop moving while the crystals shine. Slip past them then!',
       ja: 'よるになると くらい まものが もりを うろつく。かげのどうくつの かげは すいしょうが ひかる あいだ うごけない。その すきに とおりぬけるんだ！',
