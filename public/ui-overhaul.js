@@ -612,6 +612,7 @@ window.__QOK_D4_UI__ = true;
     if (proto && proto.handleSettingToggle && !proto.__qokFuri) {
       _menuToggle = proto.handleSettingToggle; proto.__qokFuri = true;
       proto.handleSettingToggle = function () {
+        if (privacyOn(this)) { privacyAt = null; lastSig = null; return; }   // Enter closes the policy; it must not step the row hidden behind it
         if (this.settingsList && this.settingsList[this.listIndex] === 'kanji' && !kanaLegacy()) { setFuri(!furiPref()); try { this.drawMenu(); } catch (e) {} return; }
         return _menuToggle.apply(this, arguments);
       };
@@ -681,6 +682,7 @@ window.__QOK_D4_UI__ = true;
     '<symbol id="qok-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 12h17M12 3c3.2 2.5 3.2 15.5 0 18M12 3c-3.2 2.5-3.2 15.5 0 18" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>' +
     '<symbol id="qok-gauge" viewBox="0 0 24 24"><path d="M3.5 17a8.5 8.5 0 0117 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 17l5-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17" r="1.8" fill="currentColor"/></symbol>' +
     '<symbol id="qok-dpad" viewBox="0 0 24 24"><path d="M9.5 3.5h5V9H20v5h-5.5v5.5h-5V14H4V9h5.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>' +
+    '<symbol id="qok-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.2 10.5V7.6a3.8 3.8 0 017.6 0v2.9M12 14.4v2.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>' +
     '<symbol id="qok-text" viewBox="0 0 24 24"><path d="M5 6.5h14M12 6.5V19M8.5 19h7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>' +
     '</svg>';
   function use(id, cls, col) { return '<svg class="' + (cls || 'ic') + '"' + (col ? ' style="color:' + col + '"' : '') + '><use href="#qok-' + id + '"/></svg>'; }
@@ -1387,7 +1389,47 @@ window.__QOK_D4_UI__ = true;
     return false;
   }
 
+  // ---- PRIVACY (App Store guideline 5.1.1(i): the policy must be easy to open inside the app) ----
+  // Settings > Privacy opens this short policy in the menu's own frame: text in the build, no links, no
+  // network. Every line states what the code does, so a change that stores or sends something new must
+  // change the words here, on the hosted page and in App Store Connect together. The view belongs to one
+  // opening of the menu (privacyAt), so it is never still open the next time the menu is.
+  var privacyAt = null;
+  function privacyOn(ms) {
+    try { return privacyAt !== null && !!ms && ms.currentTab === 'settings' && ms.sys.settings.startTime === privacyAt; } catch (e) { return false; }
+  }
+  function privacyLines() {
+    return [
+      [T3('Saved on this device only', 'この たんまつ だけに ほぞん します', 'この端末だけに保存します'),
+        T3('Your adventures, the hero’s name, settings and quiz results stay on this device. We can’t see them.',
+          'ぼうけんの きろく、ゆうしゃの なまえ、せってい、クイズの けっかは、この たんまつの なかに のこります。わたしたちが みることは できません。',
+          '冒険の記録、勇者の名前、設定、クイズの結果は、この端末の中に残ります。私たちが見ることはできません。')],
+      [T3('Nothing is sent to us', 'わたしたちに おくられる ものは ありません', '私たちに送られるものはありません'),
+        T3('The game works without the internet. It has no ads, purchases, accounts, chat or tracking.',
+          'ゲームは インターネットなしで あそべます。こうこく、かきん、アカウント、チャット、こうどうの ついせきは ありません。',
+          'ゲームはインターネットなしで遊べます。広告、課金、アカウント、チャット、行動の追跡はありません。')],
+      [T3('No camera, microphone or location', 'カメラ、マイク、いちじょうほうは つかいません', 'カメラ、マイク、位置情報は使いません'),
+        T3('The game never asks for them, or for your photos or contacts.',
+          'しゃしんや れんらくさきも つかいません。',
+          '写真や連絡先も使いません。')],
+      [T3('Deleting your data', 'データの けしかた', 'データの消し方'),
+        T3('To delete one adventure, choose it on the title screen and tap Delete. Deleting the app deletes everything on this device. If your device is backed up, your own backup may keep a copy.',
+          'ぼうけんを ひとつ けすには、タイトルがめんで えらんで「けす」を おします。アプリを さくじょすると、この たんまつの データは すべて きえます。たんまつの バックアップを とっている ばあいは、そこに のこることが あります。',
+          '冒険を一つ消すには、タイトル画面で選んで「消す」を押します。アプリを削除すると、この端末のデータはすべて消えます。端末のバックアップを取っている場合は、そこに残ることがあります。')]
+    ];
+  }
+  function privacyBody() {
+    var L = privacyLines(), h = '<div class="priv"><div class="body"><div class="zc pad stack g10">' +
+      '<div class="scene-h">' + esc(T3('Privacy', 'プライバシー', 'プライバシー')) + '</div>' +
+      '<div class="panel priv-lead">' + use('lock') + '<b>' + esc(T3('This game does not collect any information about you or your child.',
+        'この ゲームは、おこさまや ほごしゃの かたの じょうほうを、いっさい あつめません。',
+        'このゲームは、お子さまや保護者の方の情報を、一切集めません。')) + '</b></div>';
+    for (var i = 0; i < L.length; i++) h += '<div class="priv-sec"><h3>' + esc(L[i][0]) + '</h3><p>' + esc(L[i][1]) + '</p></div>';
+    return h + '</div></div><div class="zc pad priv-foot"><button class="btn btn-gold" data-act="privClose">' + esc(T3('Close', 'とじる', '閉じる')) + '</button></div></div>';
+  }
+
   function settingsBody(ms, st) {
+    if (privacyOn(ms)) return privacyBody();
     if (jumpView && testersOn()) return jumpBody();
     if (settingsQuitConfirm) return settingsQuitConfirmBody();
     var listArr = ms.settingsList;
@@ -1432,6 +1474,7 @@ window.__QOK_D4_UI__ = true;
       var info = d4s && key === 'difficulty';
       h += '<div class="setrow' + (sel ? ' sel' : '') + sp + dim + (info ? ' info"' : '" data-act="setting" data-i="' + i + '"') + '><span class="lab">' + use(icon) + esc(lab) + '</span>' + ctrl + '</div>';
     }
+    h += '<div class="setrow span2" data-act="privOpen"><span class="lab">' + use('lock') + esc(T3('Privacy', 'プライバシー', 'プライバシー')) + '</span><span class="val">›</span></div>';
     if (testersOn()) h += '<div class="setrow span2" data-act="jumpOpen"><span class="lab">' + use('arrow') + esc(T3('Testers: Jump to…', 'テスター：ジャンプ…', 'テスター：ジャンプ…')) + '</span><span class="val">›</span></div>';
     return h + '</div>' +
       '<div class="zc pad" style="padding-top:0;">' +
@@ -1544,7 +1587,7 @@ window.__QOK_D4_UI__ = true;
       '|' + st.hp + '/' + p.totalMaxHp + '|atk' + p.totalAtk + '|def' + p.totalDef + '|spd' + st.spd + '|g' + st.gold + '|lv' + st.level + '|xp' + st.exp +
       '|' + invSig + '|' + eqSig + '|up' + upgradeSig + '|' + locale() + '|t' + st.timerEnabled + '|s' + st.soundEnabled + '|v' + (draggingVolume ? 'drag' : st.masterVolume) + '|k' + st.kanjiMode + '|f' + furiPref() + '|d' + st.quizDifficulty +
       '|q' + qs.totalCorrect + '/' + qs.totalAsked + '|o' + ((window.localStorage && localStorage.getItem('eduControlOrientation')) || 'right') +
-      '|psn' + (st.poisonedUntil && st.poisonedUntil > Date.now() ? 1 : 0) + '|qc' + (settingsQuitConfirm ? 1 : 0) + '|jv' + jumpSig();
+      '|psn' + (st.poisonedUntil && st.poisonedUntil > Date.now() ? 1 : 0) + '|qc' + (settingsQuitConfirm ? 1 : 0) + '|pv' + (privacyOn(ms) ? 1 : 0) + '|jv' + jumpSig();
 
     activate('menu', false);
     paint(topbar(p, st) + body + tabbar(tab), sig);
@@ -3573,7 +3616,13 @@ window.__QOK_D4_UI__ = true;
     var ms = getScene('MenuScene');
     if (!ms) return;
     if (act !== 'tab' && act !== 'close' && act.indexOf('jump') === 0) { if (testersOn()) routeJump(act, i); return; }
-    if (act === 'tab' || act === 'close') jumpView = null;
+    if (act === 'tab' || act === 'close') { jumpView = null; privacyAt = null; }
+    if (act === 'privOpen') {
+      privacyAt = ms.sys.settings.startTime;
+      var pb = stage && stage.querySelector('.body'); if (pb) pb.scrollTop = 0;   // paint() carries the scroll across; the policy starts at its top
+      return;
+    }
+    if (act === 'privClose') { privacyAt = null; return; }
     if (act === 'tab') {
       ms.tabIndex = i; ms.currentTab = ms.tabs[i]; ms.listIndex = 0;
       ms.equipMode = 'equipped'; ms.equipSlotIndex = 0; ms.equipInventoryIndex = 0; ms.equipTypeFilter = 'weapon'; ms.equipScrollOffset = 0;

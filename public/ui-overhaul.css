@@ -1117,3 +1117,17 @@ ruby.qf rt{ font-size:.5em; font-weight:700; line-height:1; letter-spacing:0; op
 @keyframes qok-endin{ from{ opacity:0; } } @keyframes qok-endmore{ 50%{ transform:translateY(5px); } } @keyframes qok-endglow{ 50%{ transform:scale(1.12); opacity:.8; } }
 @keyframes qok-endpop{ from{ opacity:0; transform:scale(.2); } } @keyframes qok-endshard{ from{ opacity:1; transform:rotate(var(--a)) translateY(-300%); } 85%{ opacity:1; } to{ opacity:0; transform:rotate(calc(var(--a) + 160deg)) translateY(0); } }
 @media (prefers-reduced-motion:reduce){ #qok-ui .end *, #qok-ui .end-view{ animation:none!important; } #qok-ui .end-crystal i{ display:none; } }
+
+/* ---- Settings > Privacy (ui-overhaul.js privacyBody): the text scrolls, the Close button never does ---- */
+#qok-ui .priv{ flex:1; min-height:0; display:flex; flex-direction:column; }
+#qok-ui .priv .body{ padding-bottom:18px; }
+#qok-ui .priv .scene-h{ padding-top:6px; }
+#qok-ui .priv-lead{ display:flex; align-items:center; gap:12px; padding:14px 16px; font-size:15px; line-height:1.5; }
+#qok-ui .priv-lead svg{ width:26px; height:26px; flex:none; color:var(--gold); }
+#qok-ui .priv-sec{ padding:2px 6px; }
+#qok-ui .priv-sec h3{ margin:0 0 3px; font-size:14.5px; font-weight:700; line-height:1.5; color:var(--gold); }
+#qok-ui .priv-sec p{ margin:0; font-size:14px; font-weight:500; line-height:1.6; color:var(--ink); }
+#qok-ui.ja .priv-sec h3, #qok-ui.ja .priv-sec p, #qok-ui.ja .priv-lead b{ line-height:1.95; }   /* room for the readings */
+#qok-ui .priv b, #qok-ui .priv h3, #qok-ui .priv p{ min-width:0; overflow-wrap:anywhere; }
+#qok-ui .priv-foot{ flex:none; padding-top:10px; padding-bottom:10px; border-top:1px solid var(--gold-line); }
+#qok-ui .priv-foot .btn{ width:100%; }
