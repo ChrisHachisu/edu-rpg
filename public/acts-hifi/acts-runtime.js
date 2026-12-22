@@ -2115,6 +2115,7 @@
           var p = x.getImageData(0, 0, 32, 32).data, r = 0, g = 0, b = 0, k = 0;
           for (var i = 0; i < 32; i++) [[i, 0], [i, 31], [0, i], [31, i]].forEach(function (q) { var o = (q[1] * 32 + q[0]) * 4; r += p[o]; g += p[o + 1]; b += p[o + 2]; k++; });
           e.sea = (Math.round(r / k) << 16) | (Math.round(g / k) << 8) | Math.round(b / k);
+          if (/^#[0-9a-f]{6}$/.test(e.d.sea || '')) e.sea = parseInt(e.d.sea.slice(1), 16);   // a plate that fades out into one colour names it
         } catch (err) {}
         e.im = im; e.plateState = 2;
       }, function () { isleRetry(e, 'plateState'); });

@@ -1,0 +1,11 @@
+{
+ "_comment": "Filled in by eye from village-stormreachVillage-try2, in cells of the 40x40 grid. No save crystal is painted: the game's own save-point prop is set into the square above the save spot. The people stand at the painted doors and the stall.",
+ "saveCrystal": {"sprite": "public/props/dqprop-save-point-128.png", "baseCell": [20.0, 24.3], "heightCells": 3.4},
+ "healer": [9.6, 33.7],
+ "shopkeeper": [30.0, 32.4],
+ "shopSpot": [30.0, 34.2],
+ "villager": [29.0, 14.2],
+ "openRects": [[13, 14, 27, 24], [18.2, 9.8, 21.8, 40], [4, 13.5, 36, 14.6], [4.2, 23.4, 36.8, 24.5], [4.2, 33.8, 17, 35], [23, 33.8, 36, 35], [3, 15, 8, 15.4], [23, 12, 24.5, 12.8], [15.5, 12.6, 17.4, 13]],
+ "solidRects": [[2.8, 6, 12, 12], [16.5, 2, 23.5, 8.8], [26.5, 6, 37, 12], [3, 16.5, 11, 21.5], [29, 16.5, 37, 21.5], [3, 26, 14.5, 33], [23.5, 26, 37.5, 33], [2, 3, 16, 3.8], [24, 3, 37, 3.8], [0, 0, 40, 1.5], [0, 5, 1.6, 38], [38.4, 5, 40, 38], [4, 36, 16, 37.5], [24.5, 36, 36, 37.5]],
+ "blockRects": [[0, 0, 40, 4], [0, 0, 2, 40], [38, 0, 40, 40], [0, 35.6, 16.8, 40], [23.2, 35.6, 40, 40]]
+}

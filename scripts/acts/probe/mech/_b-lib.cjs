@@ -7,7 +7,7 @@
 //
 // Four of these dungeons are not on the main overworld: their mouth is on the bundle's own portal
 // isle (frostfallPeaks, stormreachIsles, sunkenTempleIsle, twilightRealm), so the save starts on
-// the isle where the dungeon puts her back out (25,10) and she walks into the isle's dungeon tile.
+// the isle where the dungeon puts her back out and she walks into the isle's dungeon tile.
 //
 //   NODE_PATH=/opt/node-tools/node_modules PROBE_URL=http://127.0.0.1:5260/ PROBE_OUT=<dir> \
 //     flock /home/user/work/e2/heavy.lock.$((RANDOM%2)) node scripts/acts/probe/mech/<mechanic-id>.cjs
@@ -26,7 +26,8 @@ const acts = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/acts-hifi/manife
 const INV = ['herb*5', 'flameCloak', 'windbreakerStone'].map(s => ({ itemId: s.split('*')[0], quantity: +(s.split('*')[1] || 1) }));
 const QUESTS = ['owlsLesson', 'drakeCargo', 'lunasMap', 'ancientRelic', 'flameCloak', 'lunasProphecy'];
 const ISLE = { frostfallCavern: 'frostfallPeaks', stormreachSpire: 'stormreachIsles', sunkenTempleDungeon: 'sunkenTempleIsle', twilightDungeon: 'twilightRealm' };
-const ISLE_BACK = [25, 10];
+const ISLES = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/acts-hifi/isles/isles.json'), 'utf8')).isles;
+const isleBack = id => (ISLES[id] && ISLES[id].arrive ? ISLES[id].arrive.dungeon : [25, 10]);   // a painted isle has its own mouth (install_isles.py marks)
 // every boss of the bundle's own table (its entrance locks ask for some of them: Volcanic Forge wants the Sand Golem down)
 const BUNDLE_BOSSES = ['ashenGuardian', 'banditLord', 'celestialGuardian', 'coralTitan', 'crystalHydra', 'dragon', 'flameTitan', 'frostMonarch', 'giantCrab', 'giantToad', 'iceWyrm',
   'lavaWyrm', 'magmaBeetleKing', 'mosswarden', 'nullDevourer', 'oreColossus', 'phantomStag', 'sandGolem', 'sandSerpentQueen', 'serpent', 'stormHarpy', 'stormSentinel', 'swordWraith', 'warGeneralMalachar'];
@@ -60,12 +61,12 @@ class Run {
     this.LMout = acts.landmarks.find(l => l.mapId === this.id && l.toFloor && !l.virtual) || LM || null;   // a through-dungeon lets her out on its far side
     const flags = { ...L.allFlags(), ...Object.fromEntries(BUNDLE_BOSSES.map(b => [`boss.${b}.defeated`, true])), ...this.seedFlags }; if (this.bossId) delete flags[`boss.${this.bossId}.defeated`];
     const o = await L.launch(); this.browser = o.browser; this.page = o.page; this.errors = o.errors;
-    const at = LM ? { mapId: 'overworld', x: LM.exit[0], y: LM.exit[1] } : { mapId: this.isle, x: ISLE_BACK[0], y: ISLE_BACK[1] };
+    const at = LM ? { mapId: 'overworld', x: LM.exit[0], y: LM.exit[1] } : { mapId: this.isle, x: isleBack(this.isle)[0], y: isleBack(this.isle)[1] };
     this.back = at;
     await L.bootSave(this.page, PT.seed() || L.save({ ...at, flags, inventory: INV.concat(this.inventory.map(itemId => ({ itemId, quantity: 1 }))), completedQuests: QUESTS }), { extra: SMOKE_EXTRA });   // PT_SAVE: the story playthrough's own record
     await this.pilot();
     if (LM) { const p = await L.pos(this.page); this.rec('seeded save loads on the overworld at the remapped exit', p.map === 'overworld' && p.x === LM.exit[0] && p.y === LM.exit[1], p); }
-    else { const s = await this.st(); this.rec(`seeded save loads on the portal isle ${this.isle}` + (PT.active() ? '' : ' where the dungeon lets her out'), s.map === this.isle && (PT.active() || (s.x === ISLE_BACK[0] && s.y === ISLE_BACK[1])), [s.map, s.x, s.y]); }
+    else { const s = await this.st(); this.rec(`seeded save loads on the portal isle ${this.isle}` + (PT.active() ? '' : ' where the dungeon lets her out'), s.map === this.isle && (PT.active() || (s.x === at.x && s.y === at.y)), [s.map, s.x, s.y]); }
     return this.enter();
   }
   // The rule of the place, said once on its first floor (kit-b.js hintOnce, 22 Dec 2026): read it and close it, as a player does.
@@ -201,7 +202,7 @@ class Run {
     await page.waitForTimeout(2500); await this.pilot();
     let ok, p;
     if (this.LM) { p = await L.pos(page); ok = p.map === 'overworld' && p.x === this.LMout.exit[0] && p.y === this.LMout.exit[1]; }
-    else { const s2 = await this.st(); p = [s2.map, s2.x, s2.y]; ok = s2.map === this.isle && s2.x === ISLE_BACK[0] && s2.y === ISLE_BACK[1]; }
+    else { const s2 = await this.st(); p = [s2.map, s2.x, s2.y]; ok = s2.map === this.isle && s2.x === this.back.x && s2.y === this.back.y; }
     this.rec(this.LM ? (this.LMout !== this.LM ? `leaving after the boss lets her out on the overworld at the far mouth's remapped exit (${this.LMout.name})` : 'leaving after the boss returns her to the remapped overworld exit') : `leaving after the boss returns her to the portal isle ${this.isle} at its dungeon exit`, ok, { how, p });
     await page.waitForTimeout(1200); await this.shot('exit');
     return ok;

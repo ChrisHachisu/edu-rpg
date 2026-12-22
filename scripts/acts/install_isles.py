@@ -76,6 +76,22 @@ def shifted(im, dx, dy):
     a = np.asarray(im); h, w = a.shape[:2]
     return Image.fromarray(np.pad(a, ((max(dy, 0), max(-dy, 0)), (max(dx, 0), max(-dx, 0)), (0, 0)), mode='reflect')[max(-dy, 0):max(-dy, 0) + h, max(-dx, 0):max(-dx, 0) + w])
 
+def patched(im, patches):
+    """Small repairs of a painting with its own paint: each [x0,y0,x1,y1,dx,dy] (px of the unshifted 1920 px plate) lays that
+    piece of the painting dx,dy further on, its rim feathered over 8 px."""
+    for x0, y0, x1, y1, dx, dy in patches:
+        m = np.zeros((y1 - y0, x1 - x0), np.float32); m[4:-4, 4:-4] = 255
+        im.paste(im.crop((x0, y0, x1, y1)), (x0 + dx, y0 + dy), Image.fromarray(ndi.gaussian_filter(m, 2).astype(np.uint8)))
+    return im
+
+def faded(im, px):
+    """The open cloud or sea runs out into ONE colour over the last px of the plate, the colour the runtime lays past the
+    edge (isles.json `sea`): no cut line where the painting ends, also where land runs off it. Returns the picture and #rrggbb."""
+    a = np.asarray(im).astype(np.float32); h, w = a.shape[:2]
+    rim = np.concatenate([a[:px].reshape(-1, 3), a[:, :px].reshape(-1, 3), a[:, -px:].reshape(-1, 3)]); col = np.round(np.median(rim, 0))
+    yy, xx = np.mgrid[0:h, 0:w]; d = np.clip(np.minimum(np.minimum(xx, w - 1 - xx), np.minimum(yy, h - 1 - yy)) / px, 0, 1); t = (d * d * (3 - 2 * d))[..., None]
+    return Image.fromarray(np.round(a * t + col * (1 - t)).astype(np.uint8)), '#%02x%02x%02x' % tuple(int(v) for v in col)
+
 def soles(walk, n):
     """A cell is open when at least half of the strip under her feet is ground: the runtime's own rule (acts-runtime.js isleLoad)."""
     u = walk.shape[0] // n; k = u / 48.0; out = np.zeros((n, n), bool)
@@ -116,6 +132,13 @@ def road_cells(work, cells, M, n):
         return out[::-1]
     A = M['arrive']; p1 = path(A['portal'], A['village']); p2 = path(A['village'], A['dungeon'])
     if not p1 or not p2: return None, 0.0, roadpx
+    if M.get('roadLine'):                                                               # the road's corner cells by eye (paving and grass too alike in colour for the search): straight runs, every cell must be open
+        L = M['roadLine']; p1 = [tuple(L[0])]; p2 = []
+        for a0, b0 in zip(L, L[1:]):
+            dx, dy = int(np.sign(b0[0] - a0[0])), int(np.sign(b0[1] - a0[1]))
+            while p1[-1] != tuple(b0): p1.append((p1[-1][0] + dx, p1[-1][1] + dy))
+        shut = [c for c in p1 if not cells[c[1], c[0]]]
+        if shut: print('roadLine cells that are not open ground:', shut); return None, 0.0, roadpx
     road = []; [road.append(list(c)) for c in p1 + p2 if list(c) not in road]
     paved = float(np.mean([share[y, x] >= 0.3 for x, y in road]))
     return road, paved, roadpx
@@ -127,7 +150,9 @@ def isle(isle_id, src, fix, out, marks=None):
     d = os.path.join(out, 'acts-hifi/isles'); os.makedirs(d, exist_ok=True)
     if M:                                                                              # THE PAINTING'S OWN POSITIONS (marks/<isle>.json, by eye)
         full = im.resize((W, W), Image.LANCZOS); sx, sy = M.get('shiftPx', [0, 0])
+        full = patched(full, M.get('patches', []))
         if sx or sy: full = shifted(full, sx, sy)
+        if M.get('fadePx'): full, sea = faded(full, M['fadePx'])
         work = full.resize((960, 960), Image.LANCZOS); im = full
         def rects(key):
             m = np.zeros((960, 960), bool)
@@ -136,9 +161,13 @@ def isle(isle_id, src, fix, out, marks=None):
         walk_seed = rects('openRects')
         for x, y in M.get('roadSeeds', []): walk_seed[int(y * 24 + 19):int(y * 24 + 28), x * 24 + 7:x * 24 + 17] = True
         walk = classify(work, walk_seed, rects('solidRects'), Image.open(fix) if fix else None)
+        for P in M.get('blockPolys', []):                                              # the foot of a painted object (tree, boulder, hut), traced by eye in px of the shifted 1920 px plate
+            from PIL import ImageDraw
+            m = Image.new('1', (960, 960)); ImageDraw.Draw(m).polygon([(x / 2, y / 2) for x, y in P], fill=1); walk &= ~np.asarray(m)
         for x, y in M.get('open', []) + list(M['arrive'].values()): walk[y * 24 + 20:y * 24 + 30, x * 24 + 5:x * 24 + 19] = True      # her feet's strip in that cell, and a little round it
         for x, y in M.get('block', []): walk[y * 24 + 20:y * 24 + 30, x * 24 + 5:x * 24 + 19] = False
         for x0, y0, x1, y1 in M.get('blockRects', []): walk[y0 * 24:(y1 + 1) * 24 + 8, x0 * 24:(x1 + 1) * 24] = False   # a plateau top that reads as ground
+        for x0, y0, x1, y1 in M.get('blockPx', []): walk[y0 // 2:(y1 + 1) // 2, x0 // 2:(x1 + 1) // 2] = False    # one painted object, in px of the shifted 1920 px plate: stone standing on ground of its own colour
         A = M['arrive']; c0 = soles(walk, n); lab, _ = ndi.label(c0)
         ids = {k: int(lab[A[k][1], A[k][0]]) for k in ('portal', 'village', 'dungeon')}
         road, paved, roadpx = road_cells(work, c0, M, n) if len(set(ids.values())) == 1 and 0 not in ids.values() else (None, 0.0, None)
@@ -149,6 +178,7 @@ def isle(isle_id, src, fix, out, marks=None):
         pl, _ = ndi.label(walk); walk &= np.isin(pl, np.unique(pl[keep & walk]))
         marks_out = {'portal': M['portal'], 'village': M['village'], 'dungeon': M['dungeon'], 'arrive': A, 'bundle': BUNDLE, 'road': road,
                      'villageMap': VILLAGE_OF[isle_id], 'dungeonMap': DUNGEON_OF[isle_id], 'shiftPx': [sx, sy], 'marks': 2}
+        if M.get('fadePx'): marks_out['sea'] = sea
         note = 'marks: portal %s village %s dungeon %s, road %d cells from the paint (%.0f%% paved)' % (M['portal'], M['village'], M['dungeon'], len(road), 100 * paved)
         qa_marks(work, walk, road, M, os.path.join(d, isle_id + '-walk-qa.jpg'))
     else:                                                                              # no marks: the painting is trusted to sit on the layout guide
@@ -246,7 +276,15 @@ def village(vil, src, fix, out, marks=None):
     work = im.resize((Wd, Wd), Image.LANCZOS)                                                    # classify at world px (16 per cell)
     guide = np.asarray(Image.open(os.path.join(PKG, 'guides', vil + '-guide.png')).convert('RGB').resize((Wd, Wd), Image.NEAREST)).astype(int)
     lane = np.abs(guide - 214).sum(-1) < 30
-    walk = classify(work, ndi.binary_erosion(lane, iterations=6), ndi.binary_erosion(~lane, iterations=8), Image.open(fix) if fix else None)
+    def rects(key):                                                                              # marks, in cells (fractions allowed): what is plainly ground and plainly not, when the painter left the guide's lanes
+        m = np.zeros((Wd, Wd), bool)
+        for x0, y0, x1, y1 in M.get(key, []): m[int(y0 * wpc):int(y1 * wpc), int(x0 * wpc):int(x1 * wpc)] = True
+        return m
+    seeds = (rects('openRects'), rects('solidRects')) if 'openRects' in M else (ndi.binary_erosion(lane, iterations=6), ndi.binary_erosion(~lane, iterations=8))
+    walk = classify(work, *seeds, Image.open(fix) if fix else None) & ~rects('blockRects')
+    for P in M.get('blockPolys', []):                                                            # the foot of a painted object, by eye, in cells
+        from PIL import ImageDraw
+        m = Image.new('1', (Wd, Wd)); ImageDraw.Draw(m).polygon([(x * wpc, y * wpc) for x, y in P], fill=1); walk &= ~np.asarray(m)
     walk[:3] = False; walk[:, :3] = False; walk[:, -3:] = False                                    # one way out: the bottom edge only
     if base:                                                                                      # the crystal's stone base is solid: she saves standing in front of it
         yy, xx = np.mgrid[0:Wd, 0:Wd]; walk[((xx - base[0] * wpc) / (base[2] * wpc)) ** 2 + ((yy - (base[1] - 0.45) * wpc) / (0.55 * wpc)) ** 2 <= 1] = False

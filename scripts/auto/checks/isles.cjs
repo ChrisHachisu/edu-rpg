@@ -6,7 +6,7 @@
 //   gate spot, villager, healer, shop, save -> out to the isle -> the road to the dungeon mouth -> in -> out again -> the
 //   portal -> the overworld. Then the off switch: the same isle with qok-isle-art=0 is the procedural one.
 // An isle that is not listed is not walked (isle-skip.cjs and the a5b story segment cover the unpainted ones).
-//   NODE_PATH=/opt/node-tools/node_modules PROBE_URL=http://127.0.0.1:5711/ PT_DIR=<dir> PT_SHOTS=<dir> node scripts/auto/checks/isles.cjs
+//   NODE_PATH=/opt/node-tools/node_modules PROBE_URL=http://127.0.0.1:5711/ PT_DIR=<dir> PT_SHOTS=<dir> node scripts/auto/checks/isles.cjs [isle ...]
 // Before the paintings exist: sh design/codex-jobs/isles/tools/standin_dist.sh <cloud dist> puts stand-ins into the dist.
 const fs = require('fs'), path = require('path'), http = require('http');
 const { Session, acts, L, SHOTS, ROOT } = require('../../acts/probe/playthrough/ptlib.cjs');
@@ -163,7 +163,7 @@ async function one(isle, d) {
 }
 
 (async () => {
-  const idx = await get(new URL('acts-hifi/isles/isles.json', L.URL_).href), J = idx ? JSON.parse(idx) : null, ids = J ? Object.keys(J.isles) : [];
+  const idx = await get(new URL('acts-hifi/isles/isles.json', L.URL_).href), J = idx ? JSON.parse(idx) : null, only = process.argv.slice(2), ids = J ? Object.keys(J.isles).filter(id => !only.length || only.includes(id)) : [];
   if (!ids.length) { console.log('isles: no painted isle is installed in this dist (acts-hifi/isles/isles.json): nothing to walk. 0 pass, 0 fail'); process.exit(0); }
   await S.open(L.save({ mapId: 'overworld', x: 140, y: 192, flags: L.allFlags() }));
   const errs = []; S.page.on('pageerror', e => errs.push(String(e.message).slice(0, 200)));
