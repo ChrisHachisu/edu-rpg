@@ -1357,7 +1357,7 @@
       [/(あか|あお|みどり|きいろ|むらさき|\{color\})すいしょうが/g, '$1の すいしょうが'], [/HPを(?=\d)/g, 'HPを '],
       [/(みなみにし|にし|ひがし|きた|みなみ)にある/g, '$1に ある'],
       [/みなみにし/g, 'なんせい'], [/みなみひがし/g, 'なんとう'],
-      [/きょむのほうしょくしゃ/g, 'きょむのほしょくしゃ'], [/てつこうせき/g, 'てっこうせき']],             // T3: 捕食者 reads ほしょくしゃ, 鉄鉱石 てっこうせき (the kana table had ほうしょくしゃ, てつこうせき)      // 南西, 南東: the readings the Acts 2-5 rows already use
+      [/きょむのほうしょくしゃ/g, 'きょむのほしょくしゃ'], [/てつこうせき/g, 'てっこうせき'], [/(^|[^お])ガエルのたて/g, '$1カエルのたて']],             // T3: 捕食者 reads ほしょくしゃ, 鉄鉱石 てっこうせき (the kana table had ほうしょくしゃ, てつこうせき); a frog alone is カエル (ガエル only after おお)      // 南西, 南東: the readings the Acts 2-5 rows already use
     kj: [[/暗闇の洞窟/g, '霧の洞窟'], [/海岸の珊瑚礁/g, '珊瑚の岩場'], [/珊瑚礁/g, '珊瑚の岩場'], [/アイアンキープ要塞/g, 'アイアンキープ'],
       [/炎のマント/g, 'マグマのマント'], [/鍛冶師/g, '鍛冶の親方'], [/知恵のクリスタル/g, '算数のクリスタル'], [/古代 神殿/g, '古代神殿'],
       [/叡智の冠/g, '知恵の冠'], [/魔物が 手ごわい/g, 'モンスターが 手ごわい'], [/皮の鎧/g, '革の鎧'], [/皮で 作った鎧/g, '革で 作った鎧'], [/皮の帽子/g, '革の帽子'],
@@ -1371,7 +1371,7 @@
       [/は力を溜めている/g, 'は 力を ためている'], [/は激怒した！攻撃力が上がった/g, 'は 激しく 怒った！攻撃力が 上がった'],
       [/聳え/g, 'そびえ'], [/煌め/g, 'きらめ'],        // one spelling per word: the tables already write そびえ立つ and きらめく elsewhere
       [/(南西|西|東|北|南)にある/g, '$1に ある'],
-      [/氷の君主/g, 'フロストモナーク']]                             // T3: the kanji name bar said 氷の君主, every kanji story line フロストモナーク
+      [/氷の君主/g, 'フロストモナーク'], [/(^|[^大])ガエルの盾/g, '$1カエルの盾']]                             // T3: the kanji name bar said 氷の君主, every kanji story line フロストモナーク
   };
   // T2. PHRASE SPACES (UJ-02). Each entry is a phrase as it should read; the same text WITHOUT its spaces is what a
   // table has, and is replaced wherever it stands (after the terms above). ja runs in kanji mode too.
