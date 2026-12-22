@@ -76,7 +76,8 @@
       "text": "Take a look at my wares, traveller."
     }
   ],
-  "savePoint": [
+  "saveCrystal": [34.9, 31.3],
+ "savePoint": [
     34.9,
     32.0
   ],
