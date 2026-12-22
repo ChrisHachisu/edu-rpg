@@ -45,16 +45,25 @@
     var vw=cam.width/(cam.zoom||1), vh=cam.height/(cam.zoom||1), x, y;
     if(R.w<=vw) x=R.x-(vw-R.w)/2; else x=Math.max(R.x,Math.min(R.x+R.w-vw,hx-vw/2));
     if(R.h<=vh) y=R.y-(vh-R.h)/2; else y=Math.max(R.y,Math.min(R.y+R.h-vh,hy-vh/2));
+    // POLISH (22 Dec 2026): in a room's lowest rows the room's edge would hold her under the joystick, and in its top rows
+    // under the map panel. There the view goes on past the edge (it is dark out there) so that she stays near the middle.
+    var up=Math.min(vh*0.5,Math.max(vh*0.42,300/(cam.zoom||1)));
+    y=Math.max(hy-vh*0.56,Math.min(hy-up,y));
     var off=(cam.width-vw)/2, offy=(cam.height-vh)/2;      // Phaser scroll is measured from the unzoomed viewport
     return {x:x-off,y:y-offy};
   }
+  // the dark outside a room: the cave darkness's own near-black (a greener one drew a visible rectangle), and a soft inner
+  // edge of FEATHER px, so neither the room's wall nor the light of a doorway ends in a ruled line
+  var DARK=0x05060a, ALPHA=0.97, FEATHER=36, BANDS=18;
   function shade(st,a,b,f){                                 // dark outside room a (and b while sliding from a to b)
     var g=st.dark, W=st.W*TILE, H=st.H*TILE, m=2000; g.clear();
-    function hole(R,alpha){ g.fillStyle(0x050a08,alpha);
-      g.fillRect(-m,-m,W+2*m,R.y+m); g.fillRect(-m,R.y+R.h,W+2*m,H-R.y-R.h+m); g.fillRect(-m,R.y,R.x+m,R.h); g.fillRect(R.x+R.w,R.y,W-R.x-R.w+m,R.h); }
-    if(!b){ hole(a,0.9); return; }
+    function hole(R,alpha){ g.fillStyle(DARK,alpha);
+      g.fillRect(-m,-m,W+2*m,R.y+m); g.fillRect(-m,R.y+R.h,W+2*m,H-R.y-R.h+m); g.fillRect(-m,R.y,R.x+m,R.h); g.fillRect(R.x+R.w,R.y,W-R.x-R.w+m,R.h);
+      var n=FEATHER/BANDS, i, k, d; for(i=0;i<BANDS;i++){ k=1-(i+0.5)/BANDS; d=i*n; g.fillStyle(DARK,alpha*k*k);   // rings, darkest at the edge
+        g.fillRect(R.x+d,R.y+d,R.w-2*d,n); g.fillRect(R.x+d,R.y+R.h-d-n,R.w-2*d,n); g.fillRect(R.x+d,R.y+d+n,n,R.h-2*d-2*n); g.fillRect(R.x+R.w-d-n,R.y+d+n,n,R.h-2*d-2*n); } }
+    if(!b){ hole(a,ALPHA); return; }
     var U={x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.max(a.x+a.w,b.x+b.w)-Math.min(a.x,b.x),h:Math.max(a.y+a.h,b.y+b.h)-Math.min(a.y,b.y)};
-    hole(U,0.9); g.fillStyle(0x050a08,0.9*f); g.fillRect(a.x,a.y,a.w,a.h);   // the room she left closes behind her
+    hole(U,ALPHA); g.fillStyle(DARK,ALPHA*f); g.fillRect(a.x,a.y,a.w,a.h);   // the room she left closes behind her
   }
   K.ready(function(K,D){ D.register('forest-rooms',{
     load:function(ctx){
@@ -84,6 +93,7 @@
     step:function(ctx){ if(ctx.state.slide) return false; },   // nothing jumps her mid-slide
     camera:function(ctx,tx,ty,cam){
       var st=ctx.state, h=ctx.hero(); if(!st.room||!h) return null;
+      var cb=cam._bounds; if(cam.useBounds&&cb&&cb.y>-400){ try{ cam.setBounds(cb.x,-400,cb.width,cb.height+cb.y+400); }catch(e){} }   // room above the top row (see frame)
       var to=frame(rect(st,st.room),cam,h.x,h.y);
       if(st.slide){ var f=Math.min(1,st.slide.t/SLIDE), e=f*f*(3-2*f), fr=frame(rect(st,st.slide.from),cam,h.x,h.y);
         return {x:fr.x+(to.x-fr.x)*e,y:fr.y+(to.y-fr.y)*e}; }

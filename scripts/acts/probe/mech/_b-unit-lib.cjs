@@ -63,6 +63,8 @@ function load(mechId) {
     for (const a of assets) tiles[a.y][a.x] = { chest: 4, boss: 7, save: 14, sign: 18, mouth: 6, stairsPrev: 6, stairsNext: 9 }[a.kind];
     scene.mapData = tiles; scene.currentMapId = plan.dungeonId; scene.currentFloor = plan.floor;
     const owned = [];
+    // the one-time rule lines (kit-b.js hintOnce, 22 Dec 2026) count as already told here; _b-unit's "hint" test clears them
+    for (const k of { 'lava-channels': ['forge'], 'drifting-blocks': ['blocks'] }[mechId] || []) state.storyFlags['d2.told.d2.hint.' + k] = true;
     const ctx = { scene, id: plan.dungeonId, floor: plan.floor, key: fid, plan: fl, mechanic: plan.mechanic, TILE: 48, mod, state: {}, _owned: owned,
       depth: { ground: 2, object: 3, hero: 10, over: 10.6 },
       flags: () => state.storyFlags, flagKey: n => 'd2.' + plan.dungeonId + '.f' + plan.floor + '.' + n,

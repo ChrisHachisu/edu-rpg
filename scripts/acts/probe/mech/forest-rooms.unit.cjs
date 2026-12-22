@@ -27,7 +27,9 @@ for (const ex of M.exits) { const [a, b] = ex.rooms, [gx, gy, gw, gh] = ex.gap, 
     const [sx, sy] = w.soles(), R = w.mod._debug.rect(st(), st().room), c = w.mod.camera(w.ctx, 0, 0, cam, 16);
     const inside = sx > R.x + 20 && sx < R.x + R.w - 20 && sy > R.y + 20 && sy < R.y + R.h - 20;
     // the view never leaves the room: scroll within the room's rectangle (or centred when the room is smaller)
-    const vw = cam.width, vh = cam.height; camOk = (R.w <= vw || (c.x >= R.x - 1 && c.x + vw <= R.x + R.w + 1)) && (R.h <= vh || (c.y >= R.y - 1 && c.y + vh <= R.y + R.h + 1));
+    const vw = cam.width, vh = cam.height; camOk = (R.w <= vw || (c.x >= R.x - 1 && c.x + vw <= R.x + R.w + 1)) && (R.h <= vh || (c.y >= R.y - 1 && c.y + vh <= R.y + R.h + 1)
+      // 22 Dec 2026: past the top or bottom edge only while that keeps her clear of the map panel and the joystick
+      || (c.y < R.y && w.ctx.hero().y - c.y < vh * 0.51) || (c.y + vh > R.y + R.h && Math.abs((w.ctx.hero().y - c.y) / vh - 0.56) < 0.02));
     const good = r0 === from.join() && st().room.join() === to.join() && slid && inside && camOk && forced > 5;
     log.push([from.join(), '>', to.join(), good ? 'ok' : JSON.stringify({ r0, room: st().room, slid, inside, camOk, forced })]); if (!good) ok = false; } }
 F.check(`all ${M.exits.length} gaps, both ways: the room changes once she is through, the camera slides, she is carried past the trees, the view ends inside the new room`, ok, log.filter(l => l[3] !== 'ok'));

@@ -55,10 +55,17 @@ class Run {
     const r = await L.walkCells(this.page, [[LM.at[0], LM.at[1]]], { maxMs: 25000 }); await this.page.waitForTimeout(1200); await this.pilot();
     const okS = await this.settle(); await L.noEncounters(this.page); return { ok: okS, from: p, walk: r.why, s: await this.st() };
   }
+  // The rule of the place, said once on its first floor (kit-b.js hintOnce, 22 Dec 2026): read it and close it, as a player does.
+  async readRule() { const RULE = { frozenLake: 'ice', stormNest: 'gust', volcanicForge: 'forge', voidRift: 'blocks' }[this.id]; if (!RULE) return;
+    const said = await this.page.waitForFunction(k => !!window.__GAME_STATE__.player.state.storyFlags['d2.told.d2.hint.' + k], RULE, { timeout: 8000 }).then(() => true).catch(() => false);
+    await this.page.waitForTimeout(400); await this.dismiss(); await this.page.waitForTimeout(300);
+    const open = await this.ev(() => !!window.__PHASER_GAME__.scene.getScene('WorldMapScene').showingMessage);
+    this.rec('its rule is said on the first floor, and a tap closes it', said && !open, { said, open }); }
   async enter() {
     const r = await L.walkCells(this.page, [[this.LM.at[0], this.LM.at[1]]], { maxMs: 25000 }); await this.page.waitForTimeout(1200); await this.pilot();
     const okS = await this.settle(); const s = await this.st();
     this.rec('walking into the overworld mouth enters floor 1 of the authored dungeon' + SMOKE_NOTE, s.map === this.id && s.floor === 1 && okS && (s.d2.mechanic !== null || !this.needModule), { r: r.why, s });
+    await this.readRule();
     await L.noEncounters(this.page);
     return s.map === this.id;
   }

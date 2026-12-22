@@ -32,7 +32,6 @@
   if(window.__QOK_A1TIDE__) return;
   var TILE=48, MARGIN=6, NUDGE=140;                       // MARGIN: px her soles keep from the drawn edge; NUDGE: px/s
   var DIRS=[[0,0],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
-  var FOAM=[150,196,206], WLT=[58,116,170], WATER=[30,72,128];   // dq-tiles.js palette P.foam / P.water_lt / P.water
   var KT = window.__QOK_KIDTIME__ || (window.__QOK_KIDTIME__ = {
     warnMs: 1500,
     calmMs: 1000,
@@ -106,63 +105,88 @@
     return false;
   }
 
-  // ---- drawing: the overworld's water (act1-water-r2 material, crest cross-fade on 2.4 s, foam
-  //      pulse on 3.3 s; see dq-tiles.js a1aSea / a1aWalkBehindTick), clipped to the flood ----------
-  var TEX={ img:null, req:false };
-  function waterImg(){ if(!TEX.req){ TEX.req=true; var im=new Image(); im.onload=function(){ TEX.img=im; }; im.src='act1-hifi/materials/act1-water-r2.png'; } return TEX.img; }
+  // ---- drawing (POLISH, 22 Dec 2026). The painted pools are the floor's own sand under deep blue, so the risen water is
+  //      drawn the same way: a deep, clear blue the sand shows through, with the pools' thin light lines drifting over it.
+  //      SEA MASK (a1-art/reef-f<N>-sea.png, baked by scripts/acts/a1mech/tide_sea_mask.py): rock is never drawn on.
+  //      SHORE: the baked field stops dead at the zone's box, which drew ruled edges. For the picture alone it is averaged
+  //      over the sand and its shore is bent by a slow noise; the walking test above still reads the baked field, and the
+  //      two stay within a few px of each other. Then a soft foam line and a band of damp sand.
+  //      Moving water is never white: the brightest line is LINE below. -------------------------------------------------
+  var DEEP=[13,44,64], SHOAL=[38,92,112], LINE=[70,128,160], FOAMC=[134,176,182], PAD=48, BLUR=12;   // PAD: world px; BLUR: canvas px (2 world px)
+  var SIN=new Float32Array(2048); for(var si=0;si<2048;si++) SIN[si]=Math.sin(si/2048*Math.PI*2);
+  function sn(a){ return SIN[(a*325.949|0)&2047]; }             // a>=0
+  var SEA={};                                               // floor -> {img, w, h, px} once loaded
+  function seaMask(key){ if(key.slice(-3)!=='#d2') return null; var n=key.slice(-4,-3), m=SEA[n];
+    if(!m){ m=SEA[n]={px:null}; var im=new Image();
+      im.onload=function(){ try{ var c=document.createElement('canvas'); c.width=im.width; c.height=im.height; var g=c.getContext('2d'); g.drawImage(im,0,0);
+        var d=g.getImageData(0,0,im.width,im.height).data, px=new Uint8Array(im.width*im.height); for(var i=0;i<px.length;i++) px[i]=d[i*4]; m.w=im.width; m.h=im.height; m.px=px;
+        if(S.key===key&&S.scene) buildViews(S.scene,key); }catch(e){} };
+      im.src='acts-dungeons/modules/a1-art/reef-f'+n+'-sea.png'; }
+    return m.px?m:null; }
   function dropViews(){ S.views.forEach(function(v){ try{ v.img.destroy(); }catch(e){} try{ if(v.scene.textures.exists(v.tk)) v.scene.textures.remove(v.tk); }catch(e){} }); S.views=[];
     try{ if(S.gfx) S.gfx.destroy(); }catch(e){} S.gfx=null; }
+  function boxBlur(a,w,h,r){                                  // one pass each way, running sums
+    var t=new Float32Array(w*h), o=new Float32Array(w*h), x, y, s, n=2*r+1;
+    for(y=0;y<h;y++){ s=0; for(x=-r;x<=r;x++) s+=a[y*w+Math.max(0,Math.min(w-1,x))];
+      for(x=0;x<w;x++){ t[y*w+x]=s/n; s+=a[y*w+Math.min(w-1,x+r+1)]-a[y*w+Math.max(0,x-r)]; } }
+    for(x=0;x<w;x++){ s=0; for(y=-r;y<=r;y++) s+=t[Math.max(0,Math.min(h-1,y))*w+x];
+      for(y=0;y<h;y++){ o[y*w+x]=s/n; s+=t[Math.min(h-1,y+r+1)*w+x]-t[Math.max(0,y-r)*w+x]; } }
+    return o; }
   function buildViews(scene,key){
-    dropViews(); var zs=zones(key)||[];
+    dropViews(); var zs=zones(key)||[], sea=seaMask(key);
     zs.forEach(function(z,i){
-      var cw=z.w*z.G/2|0, ch=z.h*z.G/2|0, tk='a1tide_'+key+'_'+i;
+      var X0=z.x0*z.G-PAD, Y0=z.y0*z.G-PAD, cw=(z.w*z.G+2*PAD)/2|0, ch=(z.h*z.G+2*PAD)/2|0, tk='a1tide_'+key+'_'+i, n=cw*ch;
       try{ if(scene.textures.exists(tk)) scene.textures.remove(tk); }catch(e){}
-      var tex=scene.textures.createCanvas(tk,cw,ch), img=scene.add.image(z.x0*z.G,z.y0*z.G,tk).setOrigin(0,0).setScale(2).setDepth(3.2);
-      var Fu=new Float32Array(cw*ch);                         // the field at canvas resolution (2 world px)
-      for(var y=0;y<ch;y++) for(var x=0;x<cw;x++) Fu[y*cw+x]=fieldAt(z,z.x0*z.G+x*2+1,z.y0*z.G+y*2+1);
-      var m=document.createElement('canvas'); m.width=cw; m.height=ch;
-      var e=document.createElement('canvas'); e.width=cw; e.height=ch;
-      S.views.push({scene:scene,z:z,tk:tk,tex:tex,img:img,cw:cw,ch:ch,Fu:Fu,m:m,mg:m.getContext('2d'),md:null,e:e,eg:e.getContext('2d'),ed:null});
+      var tex=scene.textures.createCanvas(tk,cw,ch), img=scene.add.image(X0,Y0,tk).setOrigin(0,0).setScale(2).setDepth(3.2);
+      var cap=z.hi+48, K=new Uint8Array(n), A=new Float32Array(n), B=new Float32Array(n), x, y, q, f, k;   // K: 0 rock, 1 sand, 2 pool
+      for(y=0;y<ch;y++) for(x=0;x<cw;x++){ q=y*cw+x; f=Math.min(cap,fieldAt(z,X0+x*2+1,Y0+y*2+1));
+        if(sea){ var mx=(X0>>1)+x, my=(Y0>>1)+y; k=mx<0||my<0||mx>=sea.w||my>=sea.h?0:sea.px[my*sea.w+mx]; k=k>200?2:(k>60?1:0); }
+        else k=f<cap-1?1:0;
+        K[q]=k; if(k===2) f=-8; B[q]=k?1:0; A[q]=k?f:0; }
+      A=boxBlur(boxBlur(A,cw,ch,BLUR>>1),cw,ch,BLUR>>1); var N0=boxBlur(boxBlur(B,cw,ch,BLUR>>1),cw,ch,BLUR>>1), soft=boxBlur(B,cw,ch,1);
+      var F0=new Float32Array(n), Fu=new Float32Array(n), C=new Float32Array(n), G=new Float32Array(n);
+      for(q=0;q<n;q++) F0[q]=N0[q]>0.004?A[q]/N0[q]:cap;
+      // the shore's slow bends: the field is read a few px to the side, by three waves of unlike length (no grid shows)
+      for(y=0;y<ch;y++) for(x=0;x<cw;x++){ q=y*cw+x; var wx=X0+x*2, wy=Y0+y*2;
+        var bx=x+3.2*Math.sin(wy*0.052+wx*0.013)+2.2*Math.sin(wy*0.117-wx*0.031+1.7)+1.1*Math.sin(wy*0.26+wx*0.09), by=y+3.2*Math.sin(wx*0.047-wy*0.011+0.6)+2.2*Math.sin(wx*0.109+wy*0.027+2.9)+1.1*Math.sin(wx*0.24-wy*0.08);
+        bx=Math.max(0,Math.min(cw-1.01,bx)); by=Math.max(0,Math.min(ch-1.01,by)); var jx=bx|0, jy=by|0, ux=bx-jx, uy=by-jy, j=jy*cw+jx;
+        Fu[q]=N0[j]>0.004&&N0[j+cw+1]>0.004&&N0[j+1]>0.004&&N0[j+cw]>0.004 ? (F0[j]*(1-ux)+F0[j+1]*ux)*(1-uy)+(F0[j+cw]*(1-ux)+F0[j+cw+1]*ux)*uy : F0[q];
+        C[q]=Math.max(0,Math.min(1,(soft[q]-0.35)/0.5)); }                                                 // cover: fades out on the rock's lip
+      for(y=0;y<ch;y++) for(x=0;x<cw;x++){ q=y*cw+x; var gx=(F0[y*cw+Math.min(cw-1,x+2)]-F0[y*cw+Math.max(0,x-2)])/8, gy=(F0[Math.min(ch-1,y+2)*cw+x]-F0[Math.max(0,y-2)*cw+x])/8;
+        G[q]=1/Math.max(1,Math.sqrt(gx*gx+gy*gy)); }                                                       // field units -> px from the shore
+      S.views.push({scene:scene,z:z,tk:tk,tex:tex,img:img,cw:cw,ch:ch,X0:X0,Y0:Y0,Fu:Fu,K:K,C:C,G:G,md:null});
     });
     S.gfx=scene.add.graphics().setDepth(10.2);
   }
   function drawView(v,now){
-    var z=v.z, L=level(z), cw=v.cw, ch=v.ch, Fu=v.Fu, t=now/1000;
-    if(!v.md){ v.md=v.mg.createImageData(cw,ch); v.ed=v.eg.createImageData(cw,ch); }
-    var md=v.md.data, ed=v.ed.data, fa=0.775+0.225*Math.sin(now*2*Math.PI/3300), X0=z.x0*z.G, Y0=z.y0*z.G;
-    for(var y=0;y<ch;y++){ var wy=Y0+y*2;
-      for(var x=0;x<cw;x++){ var i=y*cw+x, o=i*4, wx=X0+x*2;
-        var d=L-Fu[i]+2.2*Math.sin(wx*0.045+wy*0.03+t*1.8)+1.4*Math.sin(wx*0.085-wy*0.055-t*2.6);
-        if(d<-10){ md[o+3]=0; ed[o+3]=0; continue; }
-        if(d<0){                                            // damp sand just past the edge
-          md[o+3]=0; ed[o]=40; ed[o+1]=50; ed[o+2]=55; ed[o+3]=0.28*(1+d/10)*255; continue; }
-        md[o+3]=(0.62+0.3*Math.min(1,d/40))*255;            // deeper water reads darker and more solid
-        if(d<3){ ed[o]=FOAM[0]; ed[o+1]=FOAM[1]; ed[o+2]=FOAM[2]; ed[o+3]=0.9*fa*255; }
-        else if(d<22){ var k=1-(d-3)/19; ed[o]=WLT[0]; ed[o+1]=WLT[1]; ed[o+2]=WLT[2]; ed[o+3]=0.45*k*255; }
-        else ed[o+3]=0;
+    var wv=v.scene.cameras.main.worldView;                    // nothing to paint while the zone is off the screen
+    if(wv&&wv.width&&(v.X0>wv.x+wv.width+96||v.X0+v.cw*2<wv.x-96||v.Y0>wv.y+wv.height+96||v.Y0+v.ch*2<wv.y-96)) return;
+    var z=v.z, L=level(z), cw=v.cw, ch=v.ch, Fu=v.Fu, K=v.K, C=v.C, G=v.G, t=now/1000%6283.2, ctx=v.tex.getContext();
+    if(!v.md) v.md=ctx.createImageData(cw,ch);
+    var md=v.md.data, breathe=2.2*Math.sin(t*1.1), fa=0.8+0.2*Math.sin(t*1.9);
+    for(var y=0;y<ch;y++){ var wy=v.Y0+y*2+400;
+      for(var x=0;x<cw;x++){ var i=y*cw+x, o=i*4, c=C[i], pool=K[i]===2;
+        if(c<=0){ md[o+3]=0; continue; }
+        var wx=v.X0+x*2+400, d=(L-Fu[i])*G[i]+(pool?0:breathe+1.5*sn(wx*0.085+wy*0.055+t*2.2)), a, r, g, b;
+        if(!pool&&d<=0){                                      // damp sand past the edge, darkest at the water
+          if(d<-26){ md[o+3]=0; continue; }
+          k=1+d/26; md[o]=52; md[o+1]=54; md[o+2]=48; md[o+3]=0.42*k*c*255; continue; }
+        // the light lines: where two bent waves cross zero
+        var w1=sn(wx*0.066+1.9*sn(wy*0.047+t*0.5)+6.3+t*0.35), w2=sn(wy*0.098+2.2*sn(wx*0.041+t*0.4+2)+6.3), m1=Math.abs(w1+w2*0.8), k=m1<0.2?1-m1/0.2:0;
+        if(pool){ md[o]=LINE[0]; md[o+1]=LINE[1]; md[o+2]=LINE[2]; md[o+3]=0.34*k*c*255; continue; }
+        var dp=d<34?d/34:1; dp=dp*(2-dp);                     // shoal to deep over 34 px
+        r=SHOAL[0]+(DEEP[0]-SHOAL[0])*dp; g=SHOAL[1]+(DEEP[1]-SHOAL[1])*dp; b=SHOAL[2]+(DEEP[2]-SHOAL[2])*dp; a=0.6+0.26*dp;
+        k*=0.42*dp; r+=(LINE[0]-r)*k; g+=(LINE[1]-g)*k; b+=(LINE[2]-b)*k;
+        if(d<5){ k=(1-d/5)*fa*(0.55+0.3*sn(wx*0.13-wy*0.11+7)); r+=(FOAMC[0]-r)*k; g+=(FOAMC[1]-g)*k; b+=(FOAMC[2]-b)*k; }
+        md[o]=r; md[o+1]=g; md[o+2]=b; md[o+3]=a*c*255;
       } }
-    v.mg.putImageData(v.md,0,0); v.eg.putImageData(v.ed,0,0);
-    var g=v.tex.getContext(); g.save(); g.clearRect(0,0,cw,ch); g.globalCompositeOperation='source-over';
-    var im=waterImg();
-    if(im){                                                 // world-phase pattern, 2 texels per world px (96 per 48 px cell)
-      var cp=(now/2400*3)%3, ci=Math.floor(cp), cf=cp-ci;
-      for(var pass=0;pass<2;pass++){
-        var fr=(ci+pass)%3, pat=g.createPattern(im,'repeat');
-        var sh=fr*37;                                       // three crest frames: the sheet slid a little each
-        try{ pat.setTransform(new DOMMatrix([0.25,0,0,0.25,(-X0*2+sh)*0.25,(-Y0*2+sh*0.6)*0.25])); }catch(e){}
-        g.globalAlpha=pass?cf:1; g.fillStyle=pat; g.fillRect(0,0,cw,ch);
-      }
-      g.globalAlpha=1;
-    } else { g.fillStyle='rgb('+WATER.join(',')+')'; g.fillRect(0,0,cw,ch); }
-    g.globalCompositeOperation='destination-in'; g.drawImage(v.m,0,0);
-    g.globalCompositeOperation='source-over'; g.drawImage(v.e,0,0);
-    g.restore(); try{ v.tex.refresh(); }catch(e){}
+    ctx.putImageData(v.md,0,0); try{ v.tex.refresh(); }catch(e){}
   }
 
   // spray at her heels (and a "!" over her) while the sea pushes her back; a fades it out
   function spray(gfx,x,y,sy,dv,now,a,bang){
     var tt=now/1000, ax=Math.abs(dv[1]), ay=Math.abs(dv[0]);
-    for(var r=0;r<6;r++){ var k=((tt*3+r/6)%1); gfx.fillStyle(0xebfcff,0.7*(1-k)*a);
+    for(var r=0;r<6;r++){ var k=((tt*3+r/6)%1); gfx.fillStyle(0xa9cdd4,0.75*(1-k)*a);
       gfx.fillCircle(x-dv[0]*(14+k*10)+(r-3)*4*ax, sy-2-k*12+(r-3)*3*ay, 2.2); }
     if(bang){ gfx.fillStyle(0xffffff,a); gfx.lineStyle(2,0x2c3a45,a); gfx.fillCircle(x+18,y-44,11); gfx.strokeCircle(x+18,y-44,11);
       gfx.fillStyle(0x2c3a45,a); gfx.fillRect(x+16.5,y-51,3,9); gfx.fillRect(x+16.5,y-39.5,3,3); }

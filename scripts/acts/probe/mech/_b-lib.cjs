@@ -68,6 +68,12 @@ class Run {
     else { const s = await this.st(); this.rec(`seeded save loads on the portal isle ${this.isle}` + (PT.active() ? '' : ' where the dungeon lets her out'), s.map === this.isle && (PT.active() || (s.x === ISLE_BACK[0] && s.y === ISLE_BACK[1])), [s.map, s.x, s.y]); }
     return this.enter();
   }
+  // The rule of the place, said once on its first floor (kit-b.js hintOnce, 22 Dec 2026): read it and close it, as a player does.
+  async readRule() { const RULE = { frozenLake: 'ice', stormNest: 'gust', volcanicForge: 'forge', voidRift: 'blocks' }[this.id]; if (!RULE) return;
+    const said = await this.page.waitForFunction(k => !!window.__GAME_STATE__.player.state.storyFlags['d2.told.d2.hint.' + k], RULE, { timeout: 8000 }).then(() => true).catch(() => false);
+    await this.page.waitForTimeout(400); await this.dismiss(); await this.page.waitForTimeout(300);
+    const open = await this.ev(() => !!window.__PHASER_GAME__.scene.getScene('WorldMapScene').showingMessage);
+    this.rec('its rule is said on the first floor, and a tap closes it', said && !open, { said, open }); }
   async enter() {
     let r;
     if (this.LM) r = await L.walkCells(this.page, [[this.LM.at[0], this.LM.at[1]]], { maxMs: 25000 });
@@ -97,6 +103,7 @@ class Run {
     await this.page.waitForTimeout(1200); await this.pilot();
     const okS = await this.settle(); const s = await this.st();
     this.rec(`walking into the ${this.LM ? 'overworld' : 'portal isle'} mouth enters floor 1 of the authored dungeon${SMOKE_NOTE}`, s.map === this.id && s.floor === 1 && okS && s.d2.mechanic !== null, { r, s });
+    await this.readRule();
     await L.noEncounters(this.page);
     return s.map === this.id;
   }

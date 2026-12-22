@@ -31,7 +31,9 @@ const acts = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/acts-hifi/manife
       const q = st.list ? st.list.find(q2 => q2.id[0] === r[0] && q2.id[1] === r[1]) : null;
       const X = q ? q.x0 * T : r[0] * st.rw * T, Y = q ? q.y0 * T : r[1] * st.rh * T, Wd = q ? (q.x1 - q.x0 + 1) * T : st.rw * T, Hd = q ? (q.y1 - q.y0 + 1) * T : st.rh * T;
       return { room: r, rooms: st.rooms, slide: !!st.slide, v: [Math.round(v.x), Math.round(v.y), Math.round(v.width), Math.round(v.height)], rect: [X, Y, Wd, Hd],
-        inside: (v.width >= Wd || (v.x >= X - 2 && v.x + v.width <= X + Wd + 2)) && (v.height >= Hd || (v.y >= Y - 2 && v.y + v.height <= Y + Hd + 2)), zoom: w.cameras.main.zoom, floor: w.currentFloor || 1,
+        inside: (v.width >= Wd || (v.x >= X - 2 && v.x + v.width <= X + Wd + 2)) && (v.height >= Hd || (v.y >= Y - 2 && v.y + v.height <= Y + Hd + 2)
+          // 22 Dec 2026: past the top or bottom edge only as far as keeps her clear of the joystick and the map panel
+          || (v.y + v.height > Y + Hd + 2 && Math.abs((w.hero.y - v.y) / v.height - 0.56) < 0.03) || (v.y < Y - 2 && (w.hero.y - v.y) / v.height > 0.4 && (w.hero.y - v.y) / v.height < 0.53)), zoom: w.cameras.main.zoom, floor: w.currentFloor || 1,
         legacy: { fog: !!w.fogEnabled, hunter: !!w.mazeHunterEnabled, exitY: w.forestMazeCorrectExitY }, stairs: w.mapData.reduce((n, r2) => n + r2.filter(t => t === 9 || t === 12).length, 0) }; });
     let s = await R.st(), v = await view();
     R.rec(`one floor of ${P.width}x${P.height} with the forest-rooms module; no stairs, no fog, the bundle's five-floor maze is off`, s.map === ID && s.floor === 1 && s.w === P.width && s.h === P.height && s.d2.mechanic === 'forest-rooms' && s.d2.module && v.stairs === 0 && !v.legacy.fog && !v.legacy.hunter, { s: [s.x, s.y], v });
