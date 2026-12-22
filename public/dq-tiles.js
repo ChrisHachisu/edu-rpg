@@ -5169,6 +5169,7 @@
     if(a2dSeal.key) a2dSealTick(scene);
     if(!c.mod){ var m=a2dMods[c.mechanic.id]; if(!m) return;                // a module script that landed after the floor did
       c.mod=m; if(m.load) try{ m.load(c); }catch(e){} }
+    if(A1M_CRYSTAL.open) return;                                            // the crystal's menu holds her, so the floor holds too (MECH 22 Dec: Stormreach's bolts struck her while she read it, and the box hid the menu)
     if(c.mod.tick) c.mod.tick(c,delta);
   }
   window.__QOK_DNG2__={ version:1,
