@@ -237,13 +237,22 @@ async function rim(page) {
   s = await d4(page); rk = s ? s.rims.filter(r => r.kind === 'hunter') : [];
   F.info('temple B1F rims', JSON.stringify(s && s.rims));
   F.ok(rk.length === 1 && rk[0].visible && rk[0].alpha >= 0.3, 'Sunken Temple: the hunter carries a light rim', JSON.stringify(rk));
-  await seed(page, 'sunkenCellar', 1, [20, 25]);
-  await sleep(page, 900);
-  s = await d4(page);
-  const pl = s ? s.rims.find(r => r.kind === 'plaque') : null, cr = s ? s.rims.find(r => r.kind === 'crystal') : null;
-  F.info('cellar B1F rims', JSON.stringify(s && s.rims));
-  F.ok(pl && pl.visible && pl.alpha >= 0.2 && pl.depth > 8, 'Sunken Cellar B1F: on arrival the plaque shows a faint rim above the dark', JSON.stringify(pl));
-  F.ok(cr && cr.visible && cr.alpha >= 0.2 && cr.depth > 8, 'Sunken Cellar B1F: on arrival the dormant crystal shows a faint rim above the dark', JSON.stringify(cr));
+  // Sunken Cellar B1F was rebuilt on 11 Dec 2026: the painted plaque and the wall crystal (whose rims stood here) are gone; the floor
+  // has a sign and a warp crystal of its own. The need is the same: a child who walks up to one must see it. With the thing at the
+  // rim of her view (three cells off) and with it hidden, the game's own canvas must differ clearly where it stands.
+  const cf = fl('sunkenCellar', 1); await lib(page);
+  for (const [kind, side] of [['sign', 3], ['save', -3]]) { const a = cf.assets.find(x => x.kind === kind), at = a && F.nearestWalk(cf, a.x + side, a.y + 1);
+    if (!F.ok(!!a && !!at, `Sunken Cellar B1F: there is a ${kind === 'save' ? 'warp crystal' : 'sign'} on the floor`)) continue;
+    await seed(page, 'sunkenCellar', 1, at); await sleep(page, 900); await lib(page);
+    const q = await page.evaluate(async ([ax, ay]) => { const sc = window.__PHASER_GAME__.scene.getScene('WorldMapScene'), D = window.__dl2, wait = () => new Promise(r => setTimeout(r, 120));
+      const X = ax * 48 + 24, Y = ay * 48 + 24, obj = sc.children.list.filter(o => o.texture && o.visible && /asset/.test(o.texture.key) && Math.abs(o.x - X) < 30 && Math.abs(o.y - Y) < 60); if (!obj.length) return { none: true };
+      await D.snap('A'); obj.forEach(o => o.setVisible(false)); await wait(); await D.snap('B'); obj.forEach(o => o.setVisible(true));
+      const A = D.shots.A, B = D.shots.B, v = A.view; let n = 0, strong = 0;
+      for (let y = Y - 60; y < Y + 30; y++) for (let x = X - 26; x < X + 26; x++) { const px = Math.floor((x - v.x) * v.k), py = Math.floor((y - v.y) * v.k); if (px < 0 || py < 0 || px >= A.width || py >= A.height) continue; n++; const o = (py * A.width + px) * 4;
+        if (Math.max(Math.abs(A.data[o] - B.data[o]), Math.abs(A.data[o + 1] - B.data[o + 1]), Math.abs(A.data[o + 2] - B.data[o + 2])) > 30) strong++; }
+      return { keys: obj.map(o => o.texture.key), n, strong }; }, [a.x, a.y]);
+    await shotIf(page, 'cellar-' + kind);
+    F.ok(!q.none && q.strong >= 250, `Sunken Cellar B1F: the ${kind === 'save' ? 'warp crystal' : 'sign'} is plainly seen from three cells away (250 or more px stand out by over 30 levels)`, JSON.stringify({ from: at, at: [a.x, a.y], ...q })); }
 }
 
 async function boss(page) {
@@ -251,21 +260,22 @@ async function boss(page) {
   const read = () => page.evaluate(() => { const sc = window.__PHASER_GAME__.scene.getScene('WorldMapScene'); let balls = [], art = 0, sh = 0;
     for (const o of sc.children.list) { if (o.texture && o.texture.key === 'a1dasset_boss') balls.push({ v: o.visible, depth: o.depth, a: o.alpha }); if (o.__d4 === 'boss:art') art++; if (o.__d4 === 'boss:shadow') sh++; }
     const d = window.__QOK_D4LOOKS__; return { balls, art, sh, hero: [sc.hero.x, sc.hero.y, sc.hero.displayHeight, sc.hero.depth], st: d ? d.state().boss : null, bossArt: d ? d.bossArt : null }; });
-  // default: the ball, no painting
-  process.env.FIELD_LS = [process.env.FIELD_LS_BASE || '', ''].filter(Boolean).join(',');
+  // 22 Dec 2026: the boss's own painting is the default on the field; qok-boss-field=ball brings the smoke ball back
+  process.env.FIELD_LS = [process.env.FIELD_LS_BASE || '', 'qok-boss-field=ball'].filter(Boolean).join(',');
   await seed(page, 'demonCastle', 9, at, { 'boss.demonKing.defeated': false });
   await page.waitForFunction(() => { const sc = window.__PHASER_GAME__.scene.getScene('WorldMapScene'); return sc.children.list.some(o => o.texture && o.texture.key === 'a1dasset_boss'); }, null, { timeout: 20000 }).catch(() => {});
   await sleep(page, 600);
   let r = await read();
-  F.info('demon castle 9F, default', JSON.stringify(r));
-  F.ok(r.bossArt === false && r.art === 0 && r.balls.length === 1 && r.balls[0].v, 'boss, default: the smoke ball stands on the field and no painting is drawn (the alternative is OFF unless asked for)', `${r.balls.length} ball(s), ${r.art} painting(s), switch ${r.bossArt}`);
-  // qok-boss-field=art
-  process.env.FIELD_LS = [process.env.FIELD_LS_BASE || '', 'qok-boss-field=art'].filter(Boolean).join(',');
+  F.info('demon castle 9F, qok-boss-field=ball', JSON.stringify(r));
+  F.ok(r.bossArt === false && r.art === 0 && r.balls.length === 1 && r.balls[0].v, 'boss, qok-boss-field=ball: the smoke ball stands on the field and no painting is drawn (the old look can still be asked for)', `${r.balls.length} ball(s), ${r.art} painting(s), switch ${r.bossArt}`);
+  // no switch: what every player sees
+  process.env.FIELD_LS = process.env.FIELD_LS_BASE || '';
   await seed(page, 'demonCastle', 9, at, { 'boss.demonKing.defeated': false });
   await page.waitForFunction(() => { const d = window.__QOK_D4LOOKS__; return d && d.state().boss.length > 0; }, null, { timeout: 30000 }).catch(() => {});
   await sleep(page, 500);
   r = await read(); const a = r.st && r.st[0];
-  F.info('demon castle 9F, qok-boss-field=art', JSON.stringify(r));
+  F.info('demon castle 9F, default', JSON.stringify(r));
+  F.ok(r.bossArt === true, 'boss, default: the boss stands on the field as its own painting (no switch set)', `switch ${r.bossArt}`);
   F.ok(a && r.art === 1 && r.balls.length === 1 && !r.balls[0].v, 'boss art: the Demon King\'s own painting stands in for the ball (ball hidden, one painting)', a ? `${a.bossId} ${a.artW}x${a.artH} px` : 'no painting');
   F.ok(a && Math.abs(a.artH / r.hero[2] - 1.6) <= 0.12, 'boss art: about 1.6 times the hero\'s height', a ? `${a.artH} px vs hero ${Math.round(r.hero[2])} px = ${(a.artH / r.hero[2]).toFixed(2)}x` : '');
   F.ok(a && r.sh === 1 && a.shadowAlpha >= 0.5 && a.shadowW > 30, 'boss art: a soft contact shadow lies under it', a ? `shadow ${a.shadowW} px wide, alpha ${a.shadowAlpha.toFixed(2)}` : '');
@@ -381,19 +391,20 @@ async function crystal(page) {
   F.ok(r.others.length > 0 && r.others.every(d => d > r.darkDepth), 'Shadow Cave: every other unlit crystal keeps its rim over the dim', JSON.stringify(r.others));
 }
 
-// Item 12: (a) after a scene rebuild on the same Act 1 painted floor (a Retry) the Sunken Cellar plaque rim comes back;
+// Item 12: (a) after a scene rebuild on the same Act 1 painted floor (a Retry) a rim (the Sunken Temple hunter's) comes back;
 // (b) when the boss painting cannot be cropped the picture is not requested again on every frame.
 async function retry(page) {
-  await seed(page, 'sunkenCellar', 1, [20, 25]);
+  await seed(page, 'sunkenTempleDungeon', 1, [5, 4]);                       // (the Cellar's plaque went with its old floor on 11 Dec: the hunter's rim is made by the same code)
+  await page.waitForFunction(st('S && S.spr && S.spr.body'), null, { timeout: 20000 }).catch(() => {});
   await sleep(page, 900);
-  const a = await d4(page), pa = a ? a.rims.find(r => r.kind === 'plaque') : null;
+  const a = await d4(page), pa = a ? a.rims.find(r => r.kind === 'hunter') : null;
   // the scene's own objects die (as on its shutdown) while the scene object, the floor and the map stay the same
-  const how = await page.evaluate(() => { const sc = window.__PHASER_GAME__.scene.getScene('WorldMapScene'); let n = 0; for (const o of sc.children.list.slice()) if (o.__d4 === 'rim:plaque') { o.destroy(); n++; } return n; });
+  const how = await page.evaluate(() => { const sc = window.__PHASER_GAME__.scene.getScene('WorldMapScene'); let n = 0; for (const o of sc.children.list.slice()) if (o.__d4 === 'rim:hunter') { o.destroy(); n++; } return n; });
   await sleep(page, 900);
-  const b = await d4(page), pb = b ? b.rims.find(r => r.kind === 'plaque') : null;
-  const live = await page.evaluate(() => { const sc = window.__PHASER_GAME__.scene.getScene('WorldMapScene'); return sc.children.list.filter(o => o.__d4 === 'rim:plaque' && o.active).length; });
-  F.info('cellar B1F plaque rim, before and after its picture died with the scene', JSON.stringify({ before: pa, destroyed: how, after: pb, live, err: b && b.err }));
-  F.ok(pa && how === 1 && pb && live === 1 && pb.visible && pb.alpha >= 0.2, 'Sunken Cellar B1F: when the scene is rebuilt on the same floor (a Retry) the plaque rim is drawn again', `before ${JSON.stringify(pa)}, after ${JSON.stringify(pb)}, ${live} live picture(s)`);
+  const b = await d4(page), pb = b ? b.rims.find(r => r.kind === 'hunter') : null;
+  const live = await page.evaluate(() => { const sc = window.__PHASER_GAME__.scene.getScene('WorldMapScene'); return sc.children.list.filter(o => o.__d4 === 'rim:hunter' && o.active).length; });
+  F.info('temple B1F hunter rim, before and after its picture died with the scene', JSON.stringify({ before: pa, destroyed: how, after: pb, live, err: b && b.err }));
+  F.ok(pa && how === 1 && pb && live === 1 && pb.visible && pb.alpha >= 0.2, 'Sunken Temple B1F: when the scene is rebuilt on the same floor (a Retry) the hunter\'s rim is drawn again', `before ${JSON.stringify(pa)}, after ${JSON.stringify(pb)}, ${live} live picture(s)`);
   // (b) the crop is made to throw (the texture manager refuses the painting's canvas): one try, then a pause, not a try a frame
   const f = fl('demonCastle', 9), bs = f.assets.find(x => x.kind === 'boss'), at = F.nearestWalk(f, bs.x, bs.y + 3) || F.nearestWalk(f, bs.x, bs.y + 2);
   process.env.FIELD_LS = [process.env.FIELD_LS_BASE || '', 'qok-boss-field=art', 'dl2-boss-throw=1'].filter(Boolean).join(',');

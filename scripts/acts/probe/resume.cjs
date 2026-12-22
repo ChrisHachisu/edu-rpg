@@ -23,6 +23,7 @@
 const fs = require('fs'), path = require('path');
 const L = require('./lib.cjs');
 const BASE = process.env.BASE_URL || '', THROTTLE = +process.env.THROTTLE || 0, SLOW = +process.env.SLOW_CHUNKS || 0, SLOWU = +process.env.SLOW_UNDERPAINT || 0;
+const DMAN = JSON.parse(require('fs').readFileSync(path.join(__dirname, '../../../public/acts-dungeons/manifest.json'), 'utf8'));
 const FR = '#act1-hifi-preserved-root iframe';
 const CASES = [
   { id: 'overworld', pos: { mapId: 'overworld', x: 69, y: 257 } },
@@ -32,9 +33,14 @@ const CASES = [
   { id: 'town-greenhollow-saved', pos: { mapId: 'greenhollow', x: 31.05, y: 47.68 }, kind: 'save', cell: [31.05, 47.68] },
   { id: 'town-millbrook-saved', pos: { mapId: 'millbrook', x: 24.25, y: 50.37 }, kind: 'save', cell: [24.25, 50.37] },
   { id: 'town-portSapphire-saved', pos: { mapId: 'portSapphire', x: 26.49, y: 15.35 }, kind: 'save', cell: [26.49, 15.35] },
-  { id: 'dungeon-sunkenCellar', pos: { mapId: 'sunkenCellar', x: 20, y: 25 } },
-  { id: 'dungeon-mistyGrotto', pos: { mapId: 'mistyGrotto', x: 40, y: 26 } },
-  { id: 'dungeon-crystalCave', pos: { mapId: 'crystalCave', x: 76, y: 31 } },
+  // cells of today's floors (the Act 1 floors were rebuilt on 11 Dec 2026) ...
+  { id: 'dungeon-sunkenCellar', pos: { mapId: 'sunkenCellar', x: 15, y: 20 } },
+  { id: 'dungeon-mistyGrotto', pos: { mapId: 'mistyGrotto', x: 30, y: 24 } },
+  { id: 'dungeon-crystalCave', pos: { mapId: 'crystalCave', x: 20, y: 26 } },
+  // ... and records made on the floors before that: the saved cell is rock or off the map now, so she must stand at the same dungeon's way in
+  { id: 'dungeon-sunkenCellar-old', pos: { mapId: 'sunkenCellar', x: 20, y: 25 }, mouth: true },
+  { id: 'dungeon-mistyGrotto-old', pos: { mapId: 'mistyGrotto', x: 40, y: 26 }, mouth: true },
+  { id: 'dungeon-crystalCave-old', pos: { mapId: 'crystalCave', x: 76, y: 31 }, mouth: true },
   { id: 'single-save-town', pos: { mapId: 'greenhollow', x: 8, y: 14 }, single: true },
   { id: 'single-save-overworld', pos: { mapId: 'overworld', x: 133, y: 347 }, single: true },
   { id: 'later-town-ironkeep', pos: { mapId: 'ironkeep', x: 8, y: 14 }, later: 'ironkeep' },
@@ -113,7 +119,8 @@ const near = (a, b, tol) => Array.isArray(a) && Array.isArray(b) && Math.abs(a[0
     if (only.length && !only.includes(c.id)) continue;
     const base = BASE && !c.later ? await run(BASE, c) : null, r = await run(L.URL_, c);
     const town = c.pos.mapId !== 'overworld' && !c.pos.mapId.match(/^(sunkenCellar|mistyGrotto|crystalCave)$/), art = c.later || c.pos.mapId;
-    const where = r.map === c.pos.mapId && Math.abs(r.x - c.pos.x) < 0.01 && Math.abs(r.y - c.pos.y) < 0.01
+    const fl = c.mouth ? DMAN.floors[c.pos.mapId + '-f1'] : null;
+    const where = fl ? r.map === c.pos.mapId && r.floor === 1 && fl.assets.concat([{ kind: 'mouth', ...fl.land.mouth }]).some(a => a.kind === 'mouth' && a.x === r.x && a.y === r.y) : r.map === c.pos.mapId && Math.abs(r.x - c.pos.x) < 0.01 && Math.abs(r.y - c.pos.y) < 0.01
       && (!town || (r.town && r.town.art === art && r.town.ready === 'true' && (!c.cell || near(r.town.cell, c.cell, 0.1))))
       && (c.pos.mapId !== 'overworld' || (Math.abs(r.cx - c.pos.x - 0.5) < 0.2 && Math.abs(r.cy - c.pos.y - 0.5) < 0.2 && r.relocated === 0));
     const same = !base || (base.map === r.map && base.x === r.x && base.y === r.y && JSON.stringify(base.town && base.town.cell) === JSON.stringify(r.town && r.town.cell));

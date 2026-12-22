@@ -143,6 +143,13 @@
   function slabLook(sc,T){                                  // the painted slab once loaded (same bottom edge over the stele)
     if(T.slab.__r2 && (T.slab.__g || !glyphsIn(T.ord))) return; var k=texSlab2(sc,T.ord); if(!k) return; var d=slabDims2(T.ord.length);
     T.slab.__r2=true; T.slab.__g=glyphsIn(T.ord); T.slab.setTexture(k); T.slab.setDisplaySize(d.w,d.h); T.slabW=d.w; }
+  // A long order (9 glyphs, 5F) reached under the quest button: its first glyph was half covered. The slab moves right of the
+  // button when their heights meet, and is drawn a little smaller when it would then run off the screen.
+  function slabClear(sc,T,wv){ var cv=sc.sys.game.canvas, els=document.querySelectorAll('#qok-field-hud > *'), c=cv.getBoundingClientRect(), k=wv.width/c.width, s=T.slab, w=T.slabW, h=s.height*w/s.width, bx=0, i; if(!(k>0)) return;
+    for(i=0;i<els.length;i++){ var r=els[i].getBoundingClientRect(); if(r.width<4||r.height<4||(r.right-c.left)>c.width*0.25) continue;      // a small button at the left edge
+      if(s.y+h/2>wv.y+(r.top-c.top)*k && s.y-h/2<wv.y+(r.bottom-c.top)*k) bx=Math.max(bx,wv.x+(r.right-c.left)*k+4); }
+    var fit=bx?Math.min(w,wv.right-4-bx):w; if(Math.abs(s.displayWidth-fit)>0.5) s.setDisplaySize(fit,h*fit/w);
+    if(bx) s.x=Math.round(Math.max(bx+fit/2,Math.min(wv.right-4-fit/2,T.slabX))); }
   function slabDims(n){ var pitch=n<=5?40:n<=7?36:33; return {pitch:pitch, w:n*pitch+22, h:pitch+22, size:pitch-8}; }
   function texSlab(sc,ord){ var d=slabDims(ord.length);
     return K.tex(sc,'d2a_slab_'+ord.join('.'),d.w,d.h,function(g,w,h){
@@ -276,7 +283,7 @@
         if(T.stele){ steleLook(sc,T.stele); slabLook(sc,T); }                         // painted pictures once their PNGs are in
         for(var j=0;j<T.panel.length;j++) T.panel[j].setAlpha(T.show);
         if(T.slab && T.show>0){ try{ var wv=sc.cameras.main.worldView, hw=T.slabW/2+4;    // a long row stays on screen
-          T.slab.x=Math.round(Math.max(wv.x+hw,Math.min(wv.right-hw,T.slabX))); }catch(e){} }
+          T.slab.x=Math.round(Math.max(wv.x+hw,Math.min(wv.right-hw,T.slabX))); slabClear(sc,T,wv); }catch(e){} }
  }
       // sunk plates: lit ones, and the one under her soles
       if(LOOKS) for(i=0;i<st.rooms.length;i++){ var Vs=st.rooms[i], on=plateAt(Vs.B,so.x,so.y);

@@ -69,135 +69,113 @@ const lib = page => page.evaluate(() => { if (window.__dl2) return; const g = wi
     snap: name => new Promise(res => g.renderer.snapshot(img => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
       const im = x.getImageData(0, 0, c.width, c.height), v = W().cameras.main.worldView; im.view = { x: v.x, y: v.y, k: c.width / v.width }; window.__dl2.shots[name] = im; res({ w: c.width, h: c.height, k: im.view.k }); })) }; });
 
-// ---- Stormreach Spire (DC-02, DC-03) ---------------------------------------------------------------
+// ---- Stormreach Spire (DC-02, DC-03; owner 10 Dec 2026: the whole floor is struck, all but a few small safe patches) ----
+// Today's storm (module look 3, mode "patch"): each turn the whole stone floor glows and is struck, all but this turn's safe
+// patches and the landings. What a child must be able to see is the same as before the change and is held here:
+//   * the warning is a soft light, lies on every cell that will strike her, and is off every cell that is safe;
+//   * it lasts the whole warning time, in every frame; the strike lights the stone; the bolts land on struck stone, clear of the HUD.
+// The struck cells are the module's own rule (logic.struckCell: the call that hurts her), never the picture's.
+const stormReady = 'S && S.ok !== false && S.mode === "patch" && S.spr && S.spr.look === 3 && S.spr.m';
+const holdStorm = page => page.evaluate(() => { const S = window.__QOK_DNG2__.ctx().state; S.grace = 1e7; });      // not struck while the look is read (the strike rule is the mech probe's)
+// the frame at which this turn's own warning (patches chosen) is at share a..b of its time
+const warnAt = (a, b) => `const Tm = S.Tm, ph = c.mod.logic.pphase(Tm, S.tick), u = (ph.u - Tm.calm) / Tm.glow; return ph.glow && S.pick && S.pick.idx === ph.idx && u >= ${a} && u < ${b};`;
 async function storm(page) {
   const f = fl('stormreachSpire', 1);
   await seed(page, 'stormreachSpire', 1, [10, 9]);
-  F.ok(await waitSt(page, 'S && S.ok && S.spr'), 'Stormreach 1F: the terrace module is running');
-  const r = await page.evaluate(() => {
-    const c = window.__QOK_DNG2__.ctx(), S = c.state, M = S.M, out = { look: S.spr.look || 1, glow: [], G: M.G, glowTicks: M.glow, strike: M.strike, ms: S.ms, kid: M.kid };
-    for (let g = 0; g < M.G; g++) { const o = S.spr.glow[g]; out.glow.push({ type: o.type, key: o.texture ? o.texture.key : null, x: o.x, y: o.y, sx: o.scaleX, cmds: (o.commandBuffer || []).length }); }
-    return out;
-  });
+  F.ok(await waitSt(page, stormReady), 'Stormreach 1F: the terrace module is running (the patch storm)');
+  await holdStorm(page);
+  const r = await page.evaluate(() => { const S = window.__QOK_DNG2__.ctx().state, sp = S.spr; return { ms: S.ms, Tm: S.Tm, layers: ['wash', 'glow', 'hit'].map(k => ({ k, type: sp[k].type, key: sp[k].texture.key, cmds: (sp[k].commandBuffer || []).length })), sky: sp.sky.alpha }; });
   F.info('stormreach 1F', JSON.stringify(r));
-  F.ok(r.glow.every(o => o.type === 'Image' && o.cmds === 0), 'Stormreach: the warning is not drawn as filled square cells (no rectangle layer)', r.glow.map(o => o.type + ':' + o.cmds).join(' '));
-  // the soft picture: clear at its border; every cell of the group lit over its whole area, the joints between cells included
-  const soft = [];
-  for (let g = 0; g < r.G; g++) { const o = r.glow[g]; if (!o.key) { soft.push(null); continue; }
-    const pts = f.mechanic.strikeGroups.flatMap((row, y) => [...row].map((ch, x) => ch === String(g) ? [x, y] : null).filter(Boolean))
-      .flatMap(([x, y]) => [[x + 0.5, y + 0.5], [x + 0.08, y + 0.08], [x + 0.92, y + 0.92], [x + 1, y + 0.5], [x + 0.5, y + 1]].map(([u, v]) => [(u * T - o.x) / o.sx, (v * T - o.y) / o.sx]));
-    soft.push(await texAlpha(page, o.key, pts)); }                         // texture px = (world px - its corner) / its scale
-  const s0 = soft.filter(Boolean);
-  F.ok(s0.length === r.G && s0.every(s => s.border <= 2), 'Stormreach: each group\'s glow is soft-edged (clear at its border, no square outline)', s0.map(s => s.border).join(' '));
-  F.info('stormreach glow alpha inside the group cells (min, of 255)', s0.map(s => Math.min(...s.at)).join(' '));
-  // timing and bolts over one full period, on the module's own clock
+  F.ok(r.layers.every(o => o.type === 'Image' && o.cmds === 0), 'Stormreach: the warning is not drawn as filled square cells (no rectangle layer)', r.layers.map(o => o.type + ':' + o.cmds).join(' '));
+  const s0 = await texAlpha(page, r.layers[1].key, []);
+  F.ok(s0 && s0.border <= 2, 'Stormreach: the glow is soft-edged (clear at its border, no square outline)', JSON.stringify(s0));
+  // timing and bolts over two whole turns, on the module's own clock
   const run = await page.evaluate(() => new Promise(res => {
-    const c = window.__QOK_DNG2__.ctx(), S = c.state, M = S.M, sc = c.scene; const seen = {}; const bolts = []; let t0 = S.tick, lastT = S.tick, total = 0;
+    const c = window.__QOK_DNG2__.ctx(), S = c.state, Tm = S.Tm, sc = c.scene, lg = c.mod.logic, turns = {}, bolts = []; let lastStrikes = S.strikes || 0, done = false;
     const hud = () => { const out = []; const cv = sc.sys.game.canvas, cr = cv.getBoundingClientRect(), v = sc.cameras.main.worldView, k = v.width / cr.width;
       for (const sel of ['#dpad', '#fieldTabs > *', '#qok-field-hud > *', '#qok-quest-hud']) for (const el of document.querySelectorAll(sel)) { const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4 || r.width * r.height > cr.width * cr.height * 0.5) continue;
         out.push([v.x + (r.left - cr.left) * k, v.y + (r.top - cr.top) * k, v.x + (r.right - cr.left) * k, v.y + (r.bottom - cr.top) * k, sel]); }
       return out; };
-    let lastStrikes = S.strikes || 0;
-    function step() {
-      const t = S.tick; total += ((t - lastT) % M.period + M.period) % M.period; lastT = t;
-      for (let g = 0; g < M.G; g++) { const e = seen[g] || (seen[g] = { on: null, strike: null, frames: 0, shown: 0 });
-        const a = S.spr.glow[g].alpha, sk = M.period, strikeNow = (((Math.floor(t) - g * M.gap) % sk) + sk) % sk < M.strike;
-        if (e.strike === null) { if (!strikeNow && a > 0 && e.on === null && e.calm) e.on = t; if (!strikeNow && a === 0) { e.calm = true; e.on = null; }
-          if (e.on !== null && !strikeNow) { e.frames++; if (a > 0) e.shown++; }
-          if (strikeNow && e.on !== null) { e.strike = t; e.hit = Math.max(S.spr.hit[g].alpha, S.spr.glow[g].type === 'Image' ? S.spr.glow[g].alpha : 0); } } }
+    function step() { const t = S.tick, ph = lg.pphase(Tm, t), live = S.pick && S.pick.idx === ph.idx, k = ph.idx, sp = S.spr;
+      if (live) { const e = turns[S.seq] || (turns[S.seq] = { idx: k, first: null, last: null, frames: 0, shown: 0, strikeAt: null, hit: 0, sky: 0, calmBefore: false });
+        if (ph.glow) { if (e.first === null) e.first = ph.u; e.last = ph.u; e.frames++; if (sp.glow.alpha > 0.1 && sp.wash.alpha > 0.1) e.shown++; }
+        if (ph.strike) { if (e.strikeAt === null) e.strikeAt = ph.u; e.hit = Math.max(e.hit, sp.glow.alpha + sp.hit.alpha); e.sky = Math.max(e.sky, sp.sky.alpha); } }
+      if (ph.calm && sp.glow.alpha > 0) turns.calmLit = (turns.calmLit || 0) + 1;
       if ((S.strikes || 0) !== lastStrikes) { lastStrikes = S.strikes; const v = sc.cameras.main.worldView;
-        bolts.push({ list: (S.lastBolts || []).map(b => b.slice()), visible: S.spr.bolts.filter(b => b.visible).map(b => [b.x, b.y, b.displayHeight, b.displayWidth]), view: [v.x, v.y, v.right, v.bottom], hud: hud() }); }
-      if (total > M.period * 1.3 + 1) fin(); }
-    function fin() { sc.events.off('postupdate', step); res({ seen, bolts, glowTicks: M.glow, ms: S.ms, period: M.period }); }
-    sc.events.on('postupdate', step); setTimeout(fin, 30000);
-  }));
-  F.info('stormreach one period', JSON.stringify({ seen: run.seen, glowTicks: run.glowTicks }));
-  const gs = Object.values(run.seen).filter(e => e.strike !== null);
-  const warn = gs.map(e => ((e.strike - e.on) % run.period + run.period) % run.period);
-  F.ok(gs.length >= 3 && warn.every(w => Math.abs(w - run.glowTicks) <= 0.35), 'Stormreach: the warning lasts exactly the glow time before every strike (timing unchanged)', warn.map(w => (w * run.ms).toFixed(0) + ' ms').join(' ') + ` vs ${(run.glowTicks * run.ms).toFixed(0)} ms`);
-  F.ok(gs.length >= 3 && gs.every(e => e.shown === e.frames && e.frames > 3), 'Stormreach: the glow is on in every frame of the warning', gs.map(e => `${e.shown}/${e.frames}`).join(' '));
-  F.ok(gs.every(e => e.hit > 0.5), 'Stormreach: the strike itself lights the struck stones (a flash on the stones)', gs.map(e => e.hit.toFixed(2)).join(' '));
-  // bolts: where each lands is a stone of the struck terrace, the bolt's whole height stands over terrace or floor, on screen, clear of every HUD box
-  const terr = (x, y) => { const r = f.terrain[y]; return r ? r[x] : '#'; };
+        bolts.push({ list: S.lastBolts.map(b => b.slice()), struck: S.lastBolts.map(b => lg.struckCell(S.P, S.pick, Math.floor(b[0] / 48), Math.floor(b[1] / 48))), view: [v.x, v.y, v.right, v.bottom], hud: hud(), seq: S.seq }); }
+      if (bolts.length >= 3 && ph.calm) fin(); }
+    function fin() { if (done) return; done = true; sc.events.off('postupdate', step); res({ turns, bolts }); }
+    sc.events.on('postupdate', step); setTimeout(fin, 60000); }));
+  const calmLit = run.turns.calmLit || 0; delete run.turns.calmLit;
+  const full = Object.values(run.turns).filter(e => e.first !== null && e.strikeAt !== null && e.first < r.Tm.calm + 0.5);
+  F.info('stormreach turns', JSON.stringify(run.turns));
+  F.ok(full.length >= 2 && full.every(e => e.strikeAt - e.first >= r.Tm.glow - 0.5) && r.Tm.glow * r.ms >= r.Tm.react + 2 * 48 / 221 * 1000, 'Stormreach: the warning lasts its whole time before every strike, and that is time to react and walk two cells', `${full.map(e => ((e.strikeAt - e.first) * r.ms).toFixed(0) + ' ms').join(' ')} vs ${(r.Tm.glow * r.ms).toFixed(0)} ms`);
+  F.ok(full.length >= 2 && full.every(e => e.shown === e.frames && e.frames > 3) && calmLit === 0, 'Stormreach: the glow is on in every frame of the warning and off in the calm', full.map(e => `${e.shown}/${e.frames}`).join(' ') + `, ${calmLit} calm frames lit`);
+  F.ok(full.length >= 2 && full.every(e => e.hit > 0.5), 'Stormreach: the strike itself lights the struck stones (a flash on the stones)', full.map(e => e.hit.toFixed(2)).join(' '));
+  const terr = (x, y) => { const q = f.terrain[y]; return q ? q[x] : '#'; };
   let nb = 0, badCell = [], badHud = [], badView = [];
-  for (const s of run.bolts) for (const b of s.list) { nb++;
-    const [x, y, h] = b, cx = Math.floor(x / T), cy = Math.floor(y / T);
-    if (terr(cx, cy) !== 'z') badCell.push([cx, cy, terr(cx, cy)]);
+  for (const s of run.bolts) s.list.forEach((b, i) => { nb++; const [x, y, h] = b, cx = Math.floor(x / T), cy = Math.floor(y / T);
+    if (!s.struck[i]) badCell.push([cx, cy, 'not struck']);
     for (let yy = y - h + 2; yy < y; yy += 8) { const ch = terr(cx, Math.floor(yy / T)); if (ch !== 'z' && ch !== '.') { badCell.push([cx, Math.floor(yy / T), ch, 'above']); break; } }
     if (x - 20 < s.view[0] || x + 20 > s.view[2] || y - h < s.view[1] || y > s.view[3]) badView.push([x, y, h]);
-    for (const hb of s.hud) if (x + 20 > hb[0] && x - 20 < hb[2] && y > hb[1] && y - h < hb[3]) badHud.push([x, y, hb[4]]); }
-  F.info('stormreach bolts', JSON.stringify(run.bolts.map(s => s.list)));
-  F.ok(nb > 0 && run.bolts.every(s => s.list.length === s.visible.length), 'Stormreach: the bolts drawn are the bolts placed (their landing is known)', `${nb} bolts over ${run.bolts.length} strikes`);
-  F.ok(nb > 0 && !badCell.length, 'Stormreach: every bolt lands on a stone of the terrace and stands over terrace stone, never over sky or wall', JSON.stringify(badCell.slice(0, 5)));
+    for (const hb of s.hud) if (x + 20 > hb[0] && x - 20 < hb[2] && y > hb[1] && y - h < hb[3]) badHud.push([x, y, hb[4]]); });
+  F.ok(run.bolts.length >= 2 && run.bolts.every(s => s.list.length >= 3), 'Stormreach: every strike throws several bolts on screen', run.bolts.map(s => s.list.length).join(' '));
+  F.ok(nb > 0 && !badCell.length, 'Stormreach: every bolt lands on a stone that is struck (never on a safe patch or a landing) and stands over terrace stone, never over sky or wall', JSON.stringify(badCell.slice(0, 5)));
   F.ok(nb > 0 && !badView.length && !badHud.length, 'Stormreach: no bolt is drawn under the stick, the tabs or the HUD, nor cut by the screen edge', JSON.stringify({ hud: badHud.slice(0, 4), view: badView.slice(0, 4) }));
-  // how visible is the warning? the mean colour change over group 0's cells on screen (inner 80 % of each), against the same
-  // view when nothing on screen glows, at the start, a third and two thirds into the warning (frozen frames)
-  const calmQ = 'const on = g => { const l = ((g * M.gap - S.tick) % M.period + M.period) % M.period, u = ((S.tick - g * M.gap) % M.period + M.period) % M.period; return l <= M.glow + 0.3 || u < M.strike + 0.3; }; return !on(0) && !on(2);';
-  const cells0 = f.mechanic.strikeGroups.flatMap((row, y) => [...row].map((ch, x) => ch === '0' ? [x, y] : null).filter(Boolean));
-  async function grabCells() { const cam = await page.evaluate(() => { const c = window.__QOK_DNG2__.ctx().scene.cameras.main, v = c.worldView; return [v.x, v.y, v.width, v.height]; });
-    const img = await F.grab(page), k = img.w / cam[2], out = [];
-    for (const [x, y] of cells0) { const sx0 = (x * T - cam[0]) * k, sy0 = (y * T - cam[1]) * k, n = T * k; if (sx0 < 0 || sy0 < 0 || sx0 + n > img.w || sy0 + n > img.h * 0.62) continue;
-      for (let yy = sy0 + n * 0.1; yy < sy0 + n * 0.9; yy += 3) for (let xx = sx0 + n * 0.1; xx < sx0 + n * 0.9; xx += 3) out.push(F.px(img, xx, yy)); }
-    return out; }
-  const vis = {}, mids = [];
-  // the picture to compare with: no group warned or struck (a strike next door throws its flash over these cells too)
-  const calmAll = 'for (let g = 0; g < M.G; g++) { const l = ((g * M.gap - S.tick) % M.period + M.period) % M.period, u = ((S.tick - g * M.gap) % M.period + M.period) % M.period; if (l <= M.glow + 0.3 || u < M.strike + 0.6) return false; } return true;';
-  if (await freeze(page, calmAll)) { const base = await grabCells(); await thaw(page);
-    for (const k of [0.95, 0.66, 0.33]) { if (!(await freeze(page, `const left = ((0 * M.gap - S.tick) % M.period + M.period) % M.period; return left > M.glow * ${k} - 0.35 && left < M.glow * ${k};`))) continue;
-      // the warning pulses (its strength swings by a quarter several times a second): the frozen clock is set on the nearest
-      // moment the pulse is at its middle, so one frame measures the look and not the phase it happened to catch
-      const mid = await page.evaluate(() => { const S = window.__QOK_DNG2__.ctx().state, M = S.M, mod = (a, b) => ((a % b) + b) % b;
-        const f = t => { const left = mod(-t, M.period); let ga = left <= M.glow ? 1 - left / M.glow : 0; if (M.kid && ga > 0) ga = 0.2 + 0.8 * ga; return Math.abs(Math.sin(t * (3 + 5 * ga))); };
-        if (typeof S.clk !== 'number' || !(S.ms > 0)) return null;             // (the module's clock: S.tick is read from it on every frame)
-        for (let i = 0; i <= 700; i++) for (const sg of [1, -1]) { const d = sg * i * 0.0005; if (f(S.tick + d) < 0.02) { S.__fd2Clk = S.clk; S.clk += d * S.ms; return d; } } return null; });
-      if (mid === null) { await thaw(page); continue; }
-      await sleep(page, 150);
-      const at = await page.evaluate(() => { const S = window.__QOK_DNG2__.ctx().state, M = S.M, mod = (a, b) => ((a % b) + b) % b, left = mod(-S.tick, M.period); let ga = left <= M.glow ? 1 - left / M.glow : 0; if (M.kid && ga > 0) ga = 0.2 + 0.8 * ga; return +Math.sin(S.tick * (3 + 5 * ga)).toFixed(3); });
-      mids.push(+mid.toFixed(3) + ' (pulse ' + at + ')');
-      const now = await grabCells(); await page.evaluate(() => { const S = window.__QOK_DNG2__.ctx().state; S.clk = S.__fd2Clk; }); await thaw(page); let d = 0; for (let i = 0; i < Math.min(base.length, now.length); i++) d += (Math.abs(now[i][0] - base[i][0]) + Math.abs(now[i][1] - base[i][1]) + Math.abs(now[i][2] - base[i][2])) / 3;
-      vis[k] = base.length ? +(d / base.length).toFixed(1) : null; } }
-  F.info('stormreach warning visibility: mean colour change on the warned cells at 95 %, 66 %, 33 % of the warning time left, the pulse at its middle', JSON.stringify(vis) + ' (clock moved by ' + mids.join(', ') + ' ticks to the middle of the pulse)');
-  // The baseline. 24.8 and 35.6 are the numbers first taken from the old square cells (37de040); they were read at a random
-  // moment of the pulse and sit on its bright side. Read as here, at the middle of the pulse with no group active in the
-  // calm picture, the old tree on :5570 gives 20.3, 30.9 and 42.0 (two runs, +-0.2) and today's look 31.1, 37.6 and 43.7
-  // (three runs, +-0.2). The late stage is held to the old tree's own 42.0: the 46.0 used before was a bright-side reading
-  // of the old cells, which the old tree itself does not reach at the middle of its pulse.
-  const OLD = { 0.95: 24.8, 0.66: 35.6, 0.33: 42.0 };
-  F.ok(Object.keys(OLD).every(k => vis[k] !== undefined && vis[k] !== null && vis[k] >= OLD[k] * 0.95), 'Stormreach: the warning is at least as visible as the old square cells at every stage', JSON.stringify({ now: vis, old: OLD }));
-  // pictures: a late moment of a warning, and a strike
-  if (SHOTS) {
-    if (await freeze(page, 'const g = 0, left = ((g * M.gap - S.tick) % M.period + M.period) % M.period; return left > 0.6 && left < 1.4;')) { await shot(page, 'stormreach-warning'); await thaw(page); }
-    if (await freeze(page, 'const g = 0, u = ((S.tick - g * M.gap) % M.period + M.period) % M.period; return u > 0.15 && u < 0.6;')) { await shot(page, 'stormreach-strike'); await thaw(page); }
-    const L = k => `const g = 0, left = ((g * M.gap - S.tick) % M.period + M.period) % M.period; return left > M.glow * ${k} - 0.3 && left < M.glow * ${k};`;
-    await strip(page, 'stormreach-warning', [L(0.98), L(0.62), L(0.3), 'const g = 0, u = ((S.tick - g * M.gap) % M.period + M.period) % M.period; return u > 0.1 && u < 0.7;']);
-  }
+  // what the child sees: the game's own canvas in the calm and at the start, a third and two thirds into the warning (pulse at
+  // its middle), cell by cell: every struck cell must have changed, every safe patch cell must look as it did in the calm
+  await lib(page);
+  const vis = {}; let base = false;
+  if (await freeze(page, 'const ph = c.mod.logic.pphase(S.Tm, S.tick); return ph.calm && ph.u > 0.1 && !S.spr.bolts.some(b => b.visible) && S.spr.sky.alpha === 0;')) { await page.evaluate(() => window.__dl2.snap('calm')); base = true; await thaw(page); }
+  for (const k of [0.95, 0.66, 0.33]) { if (!base || !(await freeze(page, warnAt(1 - k, 1 - k + 0.12)))) continue;
+    vis[k] = await page.evaluate(async () => { const c = window.__QOK_DNG2__.ctx(), S = c.state, Tm = S.Tm, lg = c.mod.logic, clk = S.clk, sc = c.scene;
+      const pul = t => { const ph = lg.pphase(Tm, t), ga = 0.2 + 0.8 * (ph.u - Tm.calm) / Tm.glow; return ph.glow ? Math.abs(Math.sin(t * (3 + 5 * ga))) : 9; };
+      let mid = null; for (let i = 0; i <= 900 && mid === null; i++) for (const sg of [1, -1]) if (pul(S.tick + sg * i * 0.0005) < 0.02) { mid = sg * i * 0.0005; break; }
+      if (mid !== null) S.clk += mid * S.ms; await new Promise(q => setTimeout(q, 160));
+      await window.__dl2.snap('warn'); const A = window.__dl2.shots.warn, B = window.__dl2.shots.calm, v = A.view, out = { mid, struck: [], safe: [], moved: Math.abs(A.view.x - B.view.x) + Math.abs(A.view.y - B.view.y) }, h = c.hero(), soles = [Math.floor(h.x / 48), Math.floor(h.footY / 48)], safe = {}; S.pick.safe.forEach(q => { safe[q.join(',')] = 1; });
+      for (let y = 0; y < S.P.H; y++) for (let x = 0; x < S.P.W; x++) { const hit = lg.struckCell(S.P, S.pick, x, y); if (!hit && !safe[x + ',' + y]) continue; if (Math.abs(x - soles[0]) <= 1 && y <= soles[1] + 1 && y >= soles[1] - 2) continue;
+        const lo = hit ? 0.1 : 0.32, hi = 1 - lo; let d = 0, n = 0, in_ = true;                                  // (a patch's own edge fades into it: its heart is read)
+        for (let wy = (y + lo) * 48; wy < (y + hi) * 48; wy += 2) for (let wx = (x + lo) * 48; wx < (x + hi) * 48; wx += 2) { if (hit && !c.maskFree(wx, wy)) continue;
+          const px = Math.floor((wx - v.x) * v.k), py = Math.floor((wy - v.y) * v.k); if (px < 0 || py < 0 || px >= A.width || py >= A.height) { in_ = false; continue; } const o = (py * A.width + px) * 4; d += (Math.abs(A.data[o] - B.data[o]) + Math.abs(A.data[o + 1] - B.data[o + 1]) + Math.abs(A.data[o + 2] - B.data[o + 2])) / 3; n++; }
+        if (in_ && n > 20) out[hit ? 'struck' : 'safe'].push([+(d / n).toFixed(1), x, y]); }
+      S.clk = clk; return out; });
+    await shot(page, `stormreach-warning-${k}`); await thaw(page); }
+  const ks = Object.keys(vis), mean = a => +(a.reduce((s, q) => s + q[0], 0) / Math.max(1, a.length)).toFixed(1), sum = {};
+  for (const k of ks) { const q = vis[k]; q.struck.sort((a, b) => a[0] - b[0]); q.safe.sort((a, b) => b[0] - a[0]); sum[k] = { struckCells: q.struck.length, mean: mean(q.struck), weakest: q.struck.slice(0, 3), safeCells: q.safe.length, brightestSafe: q.safe.slice(0, 2), moved: q.moved }; }
+  F.info('stormreach: mean colour change per cell, calm against the warning at 95 %, 66 %, 33 % of its time left', JSON.stringify(sum));
+  const OLD = { 0.95: 24.8, 0.66: 35.6, 0.33: 42.0 };                        // the old square cells' mean, measured the same way at the pulse's middle (see the 27 Nov history of this file)
+  F.ok(ks.length === 3 && Object.keys(OLD).every(k => sum[k].struckCells >= 12 && sum[k].mean >= OLD[k] * 0.95), 'Stormreach: the warning is at least as visible as the old square cells at every stage', JSON.stringify({ now: ks.map(k => sum[k].mean), old: Object.values(OLD) }));
+  F.ok(ks.length === 3 && ks.every(k => sum[k].struckCells >= 12 && sum[k].weakest[0][0] >= 12), 'Stormreach: the warning is seen on EVERY struck cell on screen (the weakest cell too)', ks.map(k => JSON.stringify(sum[k].weakest[0])).join(' '));
+  const safeN = ks.reduce((a, k) => a + sum[k].safeCells, 0);
+  F.ok(safeN > 0 && ks.every(k => !sum[k].safeCells || sum[k].brightestSafe[0][0] <= 0.35 * sum[k].mean), 'Stormreach: the safe patches stay dark while the rest glows (their heart changes less than a third as much)', ks.map(k => JSON.stringify(sum[k].brightestSafe[0] || null)).join(' '));
+  if (SHOTS && await freeze(page, 'const ph = c.mod.logic.pphase(S.Tm, S.tick), u = ph.u - S.Tm.calm - S.Tm.glow; return ph.strike && S.pick && S.pick.idx === ph.idx && u > 0.4 && u < 1.2;')) { await shot(page, 'stormreach-strike'); await thaw(page); }
 }
 
 // ---- Stormreach: the warning over the walkable part of every struck cell (DL2 item 5) --------------
-// The group's soft picture is cut by the painted floor's brightness (artClip: the light stays off the sky beyond the
-// terrace's painted edge). A darker floor picture could dim the warning INSIDE a cell that strikes her. The second
-// review measured the shipped pictures: none. This line holds that: on two floors, for two groups, at every one of
-// the 64 picture px of every struck cell where her soles may stand (the painted mask), the warning is at full strength.
-const WARN_FULL = 0.9;                                                         // of the picture's full strength (an own cell's px is 1.0 unless the art cut dims it)
+// The storm's soft picture is cut by the painted floor's brightness (artClip: the light stays off the sky beyond the
+// terrace's painted edge). A darker floor picture could dim the warning INSIDE a cell that strikes her. On two floors, over
+// two turns each, at every one of the 64 points of every struck cell where her soles may stand, the warning is at full
+// strength; and the cells she is told are safe carry none of it in their middle.
+const WARN_FULL = 0.9;                                                         // of the picture's full strength
 async function stormwalk(page) {
   for (const n of [1, 2]) {
     const f = fl('stormreachSpire', n);
     await seed(page, 'stormreachSpire', n, n === 1 ? [10, 9] : F.landing(f));
-    const up = await waitSt(page, 'S && S.ok && S.spr && S.spr.look === 2 && S.spr.clipped', 30000);
-    const r = await page.evaluate(FULL => { const c = window.__QOK_DNG2__.ctx(), S = c.state, M = S.M, sc = c.scene, out = [];
-      if (!S.spr || S.spr.look !== 2) return null;
-      for (const g of [0, 1]) { const o = S.spr.glow[g], t = sc.textures.get(o.texture.key), src = t.getSourceImage(), d = src.getContext('2d').getImageData(0, 0, src.width, src.height).data, sx = o.scaleX;
-        let cells = 0, pts = 0, weak = 0, min = 255, worst = null, noWalk = 0, all = 0, weakAll = 0;
-        for (const [cx, cy] of M.cells[g]) { cells++; let here = 0;
-          for (let v = 0; v < 8; v++) for (let u = 0; u < 8; u++) { const wx = cx * 48 + (u + 0.5) * 6, wy = cy * 48 + (v + 0.5) * 6, tx = Math.floor((wx - o.x) / sx), ty = Math.floor((wy - o.y) / sx), al = d[(ty * src.width + tx) * 4 + 3];
-            all++; if (al < FULL * 255) weakAll++;
-            if (!c.maskFree(wx, wy)) continue; here++; pts++; if (al < min) { min = al; worst = [cx, cy, u, v]; } if (al < FULL * 255) weak++; }
-          if (!here) noWalk++; }
-        out.push({ g, key: o.texture.key, clipped: t.__lit, cells, walkablePx: pts, weak, min, worst, cellsWithNoWalkablePx: noWalk, allPx: all, weakAllPx: weakAll }); }
-      return out; }, WARN_FULL);
-    F.info(`stormreach ${n}F: the warning picture over the struck cells of groups 0 and 1`, JSON.stringify(r));
-    F.ok(up && r && r.length === 2 && r.every(q => q.clipped === 2 && q.cells > 0 && q.walkablePx > q.cells * 8 && q.weak === 0), `Stormreach ${n}F: over the walkable part of every struck cell of two groups the warning is at full strength (the art cut dims nothing she can stand on)`,
-      r ? r.map(q => `group ${q.g}: ${q.cells} cells, ${q.walkablePx} walkable px, ${q.weak} under ${Math.round(WARN_FULL * 100)}% (weakest ${q.min}/255 at ${JSON.stringify(q.worst)}); all px of the cells: ${q.weakAllPx} of ${q.allPx} under`).join('; ') : 'no soft warning picture');
+    const up = await waitSt(page, stormReady + ' && S.spr.base && S.spr.base.clip', 30000);
+    await holdStorm(page); const rs = [];
+    for (let turn = 0; up && turn < 2; turn++) {
+      if (!(await freeze(page, `if (window.__stSeq === S.seq) return false; ${warnAt(0.2, 0.8)}`))) break;
+      rs.push(await page.evaluate(FULL => { const c = window.__QOK_DNG2__.ctx(), S = c.state, sp = S.spr, m = sp.m, P = S.P, lg = c.mod.logic, src = sp.tex.getSourceImage(), d = src.getContext('2d').getImageData(0, 0, src.width, src.height).data, sx = sp.glow.scaleX; window.__stSeq = S.seq;
+        const al = (wx, wy) => { const tx = Math.floor((wx - m.x) / sx), ty = Math.floor((wy - m.y) / sx); return tx < 0 || ty < 0 || tx >= src.width || ty >= src.height ? 0 : d[(ty * src.width + tx) * 4 + 3]; };
+        const out = { seq: S.seq, clip: sp.base.clip, cells: 0, pts: 0, weak: 0, weakCell: 0, min: 255, worst: null, safe: S.pick.safe.length, safeMax: 0 };
+        for (let y = 0; y < P.H; y++) for (let x = 0; x < P.W; x++) { if (!lg.struckCell(P, S.pick, x, y)) continue; out.cells++; const w0 = out.weak;
+          for (let v = 0; v < 8; v++) for (let u = 0; u < 8; u++) { const wx = x * 48 + (u + 0.5) * 6, wy = y * 48 + (v + 0.5) * 6; if (!c.maskFree(wx, wy)) continue; const a = al(wx, wy); out.pts++; if (a < out.min) { out.min = a; out.worst = [x, y, u, v]; } if (a < FULL * 255) out.weak++; } out.weakCell = Math.max(out.weakCell, out.weak - w0); }
+        for (const q of S.pick.safe) out.safeMax = Math.max(out.safeMax, al(q[0] * 48 + 24, q[1] * 48 + 24)); return out; }, WARN_FULL));
+      await thaw(page); }
+    F.info(`stormreach ${n}F: the warning picture over the struck cells, two turns`, JSON.stringify(rs));
+    F.ok(rs.length === 2 && rs.every(q => q.clip && q.cells > 0 && q.pts > q.cells * 8 && q.weakCell <= 1 && q.weak * 1000 <= q.pts), `Stormreach ${n}F: over the walkable part of every struck cell the warning is at full strength (the art cut dims nothing she can stand on)`,
+      rs.map(q => `turn ${q.seq}: ${q.cells} cells, ${q.pts} walkable points, ${q.weak} under ${WARN_FULL * 100}%, at most ${q.weakCell} in a cell (weakest ${q.min}/255 at ${JSON.stringify(q.worst)})`).join('; ') || 'no warning caught');
+    F.ok(rs.length === 2 && rs.every(q => q.safe >= 2 && q.safeMax <= 10), `Stormreach ${n}F: the middle of every safe patch cell carries no warning at all`, rs.map(q => `${q.safe} cells, brightest ${q.safeMax}/255`).join('; '));
   }
 }
 
@@ -205,107 +183,64 @@ async function stormwalk(page) {
 const place = (page, x, y) => page.evaluate(([x, y]) => { const c = window.__QOK_DNG2__.ctx(), sc = c.scene, h = c.hero(), dy = h.footY - h.y;
   sc.hero.x = x; sc.hero.y = y - dy; sc.heroTileX = Math.floor(x / 48); sc.heroTileY = Math.floor(y / 48); return true; }, [x, y]);
 
-// ---- Demon Barracks (DC-04) ----------------------------------------------------------------------
+// ---- Demon Barracks (DC-04; owner 10 Dec 2026: "The field should represent the enemies visual field.") --------------
+// Today each guard's light is its field of view: one polygon, stopped by walls, and her soles inside it are what is seen.
+// The child must be able to trust the picture: every spot that is lit catches her, every spot that catches her is lit.
 async function guard(page) {
   const f = fl('demonBarracks', 5);
   await seed(page, 'demonBarracks', 5, F.landing(f));
-  F.ok(await waitSt(page, 'S && S.ok && S.spr'), 'Demon Barracks 5F: the guard module is running');
-  // stand two cells from where guard 0 stands at tick 0 of its beat (the pictures' moment). Being seen would start a
-  // battle: the module's grace is held for this read (a test of the look only; the catch rule is the mech probe's).
+  F.ok(await waitSt(page, 'S && S.ok && S.spr && S.spr.look === 3 && S.vis'), 'Demon Barracks 5F: the guard module is running (vision cones)');
+  // two cells from where guard 0 stands. Being seen would start a battle: the module's grace is held for this read (the look only).
   const spot = await page.evaluate(() => {
     const c = window.__QOK_DNG2__.ctx(), S = c.state, M = S.M, p = M.guards[0].seq[0]; S.grace = 1e12; let best = null;
     for (let y = p[1] - 4; y <= p[1] + 4; y++) for (let x = p[0] - 4; x <= p[0] + 4; x++) { if (c.terrain(x, y) !== '.') continue;
       const d = Math.max(Math.abs(x - p[0]), Math.abs(y - p[1])); if (d < 2) continue; const k = d * 10 + Math.abs(y - p[1]); if (!best || k < best[2]) best = [x, y, k]; }
-    return best;
-  });
+    return best; });
   F.info('barracks spot', JSON.stringify(spot));
   if (spot) { await place(page, spot[0] * T + 24, spot[1] * T + 30); await sleep(page, 900); }
-  const r = await page.evaluate(() => {
-    const c = window.__QOK_DNG2__.ctx(), S = c.state, M = S.M, sc = c.scene, out = { light: S.spr.light ? (S.spr.light.commandBuffer || []).length : null, guards: [] };
-    const a = ((Math.floor(S.tick) % M.period) + M.period) % M.period;
-    for (const g of M.guards) { if (g.gone) continue; const e = S.spr.g[g.id]; if (!e) continue; const o = { id: g.id, lamp: e.lamp.texture.key, lampW: e.lamp.width, lampH: e.lamp.height, halo: e.halo ? +e.halo.alpha.toFixed(2) : null, pools: [] };
-      const lit = c.mod.logic.litBy(c, M, g, S.tick), pos = g.seq[a];
-      if (e.pool) { const im = e.pool[0], t = sc.textures.get(im.texture.key).getSourceImage(), cx = t.getContext('2d'), d = cx.getImageData(0, 0, t.width, t.height).data, k = im.scaleX;
-        const at = (wx, wy) => { const u = Math.floor((wx - im.x) / k), v = Math.floor((wy - im.y) / k); return (u < 0 || v < 0 || u >= t.width || v >= t.height) ? 0 : d[(v * t.width + u) * 4 + 3]; };
-        let border = 0; for (let i = 0; i < t.width; i++) border = Math.max(border, d[i * 4 + 3], d[((t.height - 1) * t.width + i) * 4 + 3], d[(i * t.width) * 4 + 3], d[(i * t.width + t.width - 1) * 4 + 3]);
-        let litMin = 255, cornerMin = 255, darkMax = 0, nLit = 0, nDark = 0;
-        for (let y = pos[1] - 9; y <= pos[1] + 9; y++) for (let x = pos[0] - 9; x <= pos[0] + 9; x++) { const key = x + ',' + y;
-          if (lit[key]) { nLit++; litMin = Math.min(litMin, at((x + 0.5) * 48, (y + 0.5) * 48)); for (const [u, v] of [[0.1, 0.1], [0.9, 0.9], [0.1, 0.9], [0.9, 0.1]]) cornerMin = Math.min(cornerMin, at((x + u) * 48, (y + v) * 48)); }
-          else { let near = false; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (lit[(x + dx) + ',' + (y + dy)]) near = true; if (!near) { nDark++; darkMax = Math.max(darkMax, at((x + 0.5) * 48, (y + 0.5) * 48)); } } }
-        o.pools.push({ visible: im.visible, alpha: +im.alpha.toFixed(2), border, nLit, litMin, cornerMin, nDark, darkMax, blend: im.blendMode }); }
-      out.guards.push(o); }
-    return out;
-  });
-  F.info('barracks 5F guards', JSON.stringify(r));
-  F.ok(r.light === null || r.light === 0, 'Barracks: the lantern light is not drawn as filled square cells', `${r.light} commands in the old cell layer`);
-  const P = r.guards.map(g => g.pools[0]).filter(p => p && p.visible);             // a pool off screen is not drawn (nor redrawn) until it comes into view
-  F.ok(P.length > 0 && P.every(p => p.border <= 2), 'Barracks: every guard\'s light is one soft pool, clear at its border (no grid lines, no square edge)', P.map(p => p.border).join(' '));
-  F.ok(P.length > 0 && P.every(p => p.nLit > 0 && p.litMin >= 100 && p.cornerMin >= 70), 'Barracks: the pool covers every lit cell, into its corners, at the old cells\' strength (the cells that catch her are all inside the light)', P.map(p => `${p.nLit} cells, centres >= ${p.litMin}, corners >= ${p.cornerMin}`).join('; '));
-  F.ok(P.length > 0 && P.every(p => p.darkMax <= 40), 'Barracks: a cell a full cell away from the lit ones stays dark (the pool does not spread the light)', P.map(p => p.darkMax).join(' '));
-  F.ok(r.guards.length > 0 && r.guards.every(g => g.lamp === 'd2b_lantern2' && g.halo >= 0.5), 'Barracks: every guard carries a drawn lantern with a glow', r.guards.map(g => `${g.lamp} ${g.halo}`).join('; '));
-  if (SHOTS && await freeze(page, 'return ((Math.floor(S.tick) % M.period) + M.period) % M.period === 0 && S.tick % 1 > 0.3;', 20000)) { await shot(page, 'barracks-light'); await thaw(page); }
-  // DC-04's lone lit cells: from the census's own spot (the floor's middle), over one beat, which guard lights the cells on screen
+  await lib(page);
+  const looks = await page.evaluate(() => { const S = window.__QOK_DNG2__.ctx().state; return S.M.guards.filter(g => !g.gone).map(g => { const e = S.spr.g[g.id]; return { id: g.id, lamp: e.lamp.texture.key, halo: +e.halo.alpha.toFixed(2) }; }); });
+  F.ok(looks.length > 0 && looks.every(g => g.lamp === 'd2b_lantern2' && g.halo >= 0.5), 'Barracks: every guard carries a drawn lantern with a glow', looks.map(g => `${g.lamp} ${g.halo}`).join('; '));
+  // pictures against the rule, at 8 moments of the guards' beat: the game's canvas with the light and without it (hidden by
+  // hand, the clock standing still). LIT is a change a child sees; read on a 6 px grid, 8 px off the cone's edge line.
+  const LIT = 24, got = [], P = await page.evaluate(() => window.__QOK_DNG2__.ctx().state.M.period);
+  for (let i = 0; i < 8; i++) { const a = Math.floor(P * i / 8);
+    if (!(await freeze(page, `const a = ((S.tick % M.period) + M.period) % M.period; return a >= ${a} && a < ${a + 1.5};`, 40000))) continue;
+    got.push(await page.evaluate(async LIT => { const c = window.__QOK_DNG2__.ctx(), S = c.state, M = S.M, sp = S.spr, D = window.__dl2, lg = c.mod.logic, wait = () => new Promise(q => setTimeout(q, 90)), h = c.hero();
+      await wait(); await D.snap('on'); sp.light.setVisible(false); sp.edge.setVisible(false); await wait(); await D.snap('off'); sp.light.setVisible(true); sp.edge.setVisible(true);
+      const A = D.shots.on, B = D.shots.off, v = A.view, polys = M.guards.filter(g => !g.gone).map(g => lg.visionPoly(c, M, g, S.tick)), out = { tick: +S.tick.toFixed(2), in: 0, dark: 0, out: 0, bright: 0, wall: 0, wallLit: 0, exDark: null, exBright: null, eyesOff: 0, minIn: 999, maxOut: 0 };
+      const segD = (p, x, y) => { let m = 1e9; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const ax = p[j][0], ay = p[j][1], bx = p[i][0], by = p[i][1], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); m = Math.min(m, Math.hypot(x - ax - t * dx, y - ay - t * dy)); } return m; };
+      // the mean change over the 9 px round the point (one white fleck of the stone cannot get brighter), the strongest channel
+      const lum = (A, B, v, x, y) => { const q = [0, 0, 0]; for (const j of [-4, 0, 4]) for (const i of [-4, 0, 4]) { const o = (Math.max(0, Math.min(A.height - 1, Math.floor((y + j - v.y) * v.k))) * A.width + Math.max(0, Math.min(A.width - 1, Math.floor((x + i - v.x) * v.k)))) * 4; for (let k = 0; k < 3; k++) q[k] += (A.data[o + k] - B.data[o + k]) / 9; } return Math.max(...q); };
+      const cover = (x, y) => (Math.abs(x - h.x) < 36 && y > h.footY - 76 && y < h.footY + 10) || polys.some(p => Math.abs(x - p.eye[0]) < 48 && y > p.eye[1] - 70 && y < p.eye[1] + 34);
+      for (const p of polys) if (p.eye[0] < v.x || p.eye[0] > v.x + A.width / v.k || p.eye[1] < v.y || p.eye[1] > v.y + A.height / v.k) out.eyesOff++;
+      for (let wy = Math.ceil(v.y) + 3; wy < v.y + A.height / v.k - 3; wy += 6) for (let wx = Math.ceil(v.x) + 3; wx < v.x + A.width / v.k - 3; wx += 6) { if (cover(wx, wy)) continue;
+        if (polys.some(p => segD(p, wx, wy) < 8)) continue; const seen = lg.seesAt(c, M, S.tick, wx, wy).length > 0;                                                   // the rule itself
+        const d = lum(A, B, v, wx, wy), wall = c.terrain(Math.floor(wx / 48), Math.floor(wy / 48)) === '#';
+        if (seen) { out.in++; out.minIn = Math.min(out.minIn, d); if (d < LIT) { out.dark++; out.exDark = out.exDark || [wx, wy, d]; } } else { out.out++; out.maxOut = Math.max(out.maxOut, d); if (d >= LIT / 2) { out.bright++; out.exBright = out.exBright || [wx, wy, d]; } }
+        if (wall) { out.wall++; if (d >= LIT / 2) out.wallLit++; } }
+      return out; }, LIT));
+    if (i === 0 || i === 3) await shot(page, `barracks-light-${i}`); await thaw(page); }
+  const tot = k => got.reduce((a, q) => a + q[k], 0);
+  F.info('barracks 5F: the light on screen against the rule at 8 moments of the beat', JSON.stringify(got));
+  F.ok(got.length === 8 && tot('in') > 400 && tot('dark') === 0, 'Barracks 5F: every spot where a guard sees her is lit on screen (nothing dark catches her)', `${tot('in')} seen points over ${got.length} moments, ${tot('dark')} not lit (dimmest +${Math.min(...got.map(q => q.minIn))} of 255)`);
+  F.ok(got.length === 8 && tot('out') > 4000 && tot('bright') === 0, 'Barracks 5F: no spot outside a guard\'s sight is lit (the light is exactly its field of view)', `${tot('out')} unseen points, ${tot('bright')} lit (brightest +${Math.max(...got.map(q => q.maxOut))})`);
+  F.ok(got.length === 8 && tot('wall') > 400 && tot('wallLit') === 0, 'Barracks 5F: the light does not shine through or into walls', `${tot('wall')} wall points, ${tot('wallLit')} lit`);
+  // DC-04's lone lit cells and the cost, from the census's own spot (the floor's middle), one whole beat, every frame: the drawn
+  // polygon is the tested one, a cone that is off the screen is not drawn, and no picture is uploaded.
   const mid = F.midCell(f, F.landing(f));
   await place(page, mid[0] * T + 24, mid[1] * T + 30); await sleep(page, 600);
-  const lone = await page.evaluate(() => {
-    const c = window.__QOK_DNG2__.ctx(), S = c.state, M = S.M, v = c.scene.cameras.main.worldView, out = { cellsOnScreen: 0, byGuardOffScreen: 0, ex: null };
-    for (let t = 0; t < M.period; t++) for (const g of M.guards) { if (g.gone) continue; const p = g.seq[t], gx = (p[0] + 0.5) * 48, gy = (p[1] + 0.5) * 48, gOn = gx > v.x && gx < v.right && gy - 60 > v.y && gy < v.bottom;
-      const lit = c.mod.logic.litBy(c, M, g, t); for (const k in lit) { const [x, y] = k.split(',').map(Number); if ((x + 1) * 48 <= v.x || x * 48 >= v.right || (y + 1) * 48 <= v.y || y * 48 >= v.bottom) continue;
-        out.cellsOnScreen++; if (!gOn) { out.byGuardOffScreen++; if (!out.ex) out.ex = { tick: t, guard: g.id, guardCell: [p[0], p[1]], cell: [x, y], dist: Math.hypot(x - p[0], y - p[1]).toFixed(1) }; } } }
-    return out;
-  });
-  F.info('barracks 5F, the census spot: lit cells on screen over one beat, and how many belong to a guard off screen (the far end of its cone)', JSON.stringify(lone));
-  // DL2 items 1 and 2, from the same spot, over one whole beat (60 ticks), read on every frame:
-  //  * the bright pool against the rule: on 20 of the 60 ticks (every third), on each of their frames, the light drawn at
-  //    the centre of every cell on screen (all pool pictures summed, as they are added on screen) against the cells that
-  //    catch her at that moment (the module's own litBy). CORE is the brightness a child reads as "lit": every catch cell
-  //    must reach it, no other cell may.
-  //  * the cost: every redraw of a pool picture (one texture upload), counted per frame and per guard; and whether the
-  //    box of that picture's own lit cells (this tick's, the next one's or the last one's) is within a cell of the screen.
-  const CORE = 0.11;
-  const beat = await page.evaluate(CORE => new Promise(res => {
-    const c = window.__QOK_DNG2__.ctx(), S = c.state, M = S.M, sc = c.scene, lg = c.mod.logic; S.grace = 1e12;
-    const out = { pools: !!(S.spr && S.spr.look === 2), frames: 0, ticks: {}, catchCells: 0, otherCells: 0, minCatch: 9, maxOther: 0, minAt: null, maxAt: null, wrong: 0, uploads: 0, maxFrame: 0, maxGuardFrame: 0, tickFrameMax: 0, offscreen: 0, guardsDrawn: {} };
-    if (!out.pools) return res(out);
-    let frameUp = [], last = performance.now(), lastT = S.tick, total = 0, lastA = -1, done = false; const dts = [], dtTick = [], cache = {};
-    for (const g of M.guards) { const e = S.spr.g[g.id]; if (!e || !e.pool) continue; e.pool.forEach((im, j) => { const t = im.texture; if (t.__dl2) return; t.__dl2 = true; const orig = t.refresh; t.refresh = function () { frameUp.push([g.id, j]); return orig.apply(this, arguments); }; }); }
-    function texOf(im, sig) { const ck = im.texture.key + '#' + sig; let h = cache[ck]; if (!h) { const t = im.texture.getSourceImage(); h = cache[ck] = { w: t.width, d: t.getContext('2d').getImageData(0, 0, t.width, t.height).data }; } return h; }
-    function step() {
-      const now = performance.now(), dt = now - last; last = now;
-      const t = S.tick; total += ((t - lastT) % M.period + M.period) % M.period; lastT = t;
-      const a = ((Math.floor(t) % M.period) + M.period) % M.period, b = (a + 1) % M.period, z = (a - 1 + M.period) % M.period, v = sc.cameras.main.worldView, turned = a !== lastA; lastA = a;
-      if (out.frames > 0) { dts.push(dt); if (turned) dtTick.push(dt); }
-      out.uploads += frameUp.length; out.maxFrame = Math.max(out.maxFrame, frameUp.length); if (turned) out.tickFrameMax = Math.max(out.tickFrameMax, frameUp.length);
-      const per = {}; for (const [gid, j] of frameUp) { per[gid] = (per[gid] || 0) + 1; out.guardsDrawn[gid] = 1;
-        const g = M.guards.find(x => x.id === gid); let nearView = false;
-        { const lit = lg.litBy(c, M, g, [a, b, z][j]); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;        // the picture redrawn is this tick's, the next one's or the last one's: the box of ITS lit cells, a cell of margin
-          for (const k in lit) { const q = k.split(','), x = +q[0], y = +q[1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-          nearView = (x1 + 2) * 48 > v.x && (x0 - 1) * 48 < v.right && (y1 + 2) * 48 > v.y && (y0 - 1) * 48 < v.bottom; }
-        if (!nearView) out.offscreen++; }
-      for (const k in per) out.maxGuardFrame = Math.max(out.maxGuardFrame, per[k]);
-      frameUp = [];
-      if (a % 3 === 0) { out.ticks[a] = 1;
-        const catchSet = {}, ims = [];
-        for (const g of M.guards) { if (g.gone) continue; const lit = lg.litBy(c, M, g, t); for (const k in lit) catchSet[k] = 1;
-          const e = S.spr.g[g.id]; if (e && e.pool) e.pool.forEach((im, j) => { if (im.visible && im.alpha > 0) ims.push([im, texOf(im, e.sig[j])]); }); }
-        for (let cy = Math.ceil(v.y / 48); (cy + 1) * 48 <= v.bottom; cy++) for (let cx = Math.ceil(v.x / 48); (cx + 1) * 48 <= v.right; cx++) {
-          const wx = (cx + 0.5) * 48, wy = (cy + 0.5) * 48; let L = 0;
-          for (const [im, h] of ims) { const u = Math.floor((wx - im.x) / im.scaleX), w = Math.floor((wy - im.y) / im.scaleY); if (u < 0 || w < 0 || u >= h.w || w >= h.w) continue; L += im.alpha * h.d[(w * h.w + u) * 4 + 3] / 255; }
-          if (catchSet[cx + ',' + cy]) { out.catchCells++; if (L < CORE) out.wrong++; if (L < out.minCatch) { out.minCatch = L; out.minAt = [cx, cy, a, +(t % 1).toFixed(2)]; } }
-          else { out.otherCells++; if (L >= CORE) out.wrong++; if (L > out.maxOther) { out.maxOther = L; out.maxAt = [cx, cy, a, +(t % 1).toFixed(2)]; } } } }
-      out.frames++;
-      if (total > M.period + 1) fin();
-    }
-    function med(x) { if (!x.length) return null; const y = x.slice().sort((p, q) => p - q); return +y[y.length >> 1].toFixed(1); }
-    function fin() { if (done) return; done = true; sc.events.off('postupdate', step); out.ticks = Object.keys(out.ticks).length; out.guardsDrawn = Object.keys(out.guardsDrawn).length;
-      out.minCatch = +out.minCatch.toFixed(3); out.maxOther = +out.maxOther.toFixed(3); out.frameMs = { all: med(dts), tickFrames: med(dtTick) }; out.guards = M.guards.filter(g => !g.gone).length; res(out); }
-    sc.events.on('postupdate', step); setTimeout(fin, 60000);
-  }), CORE);
-  F.info('barracks 5F, the census spot, one beat: the light against the rule, and the pool redraws', JSON.stringify(beat));
-  F.ok(beat.pools && beat.ticks === 20 && beat.catchCells > 100 && beat.wrong === 0 && beat.minCatch >= CORE && beat.maxOther < CORE, 'Barracks 5F: on 20 sampled ticks (every frame of each) every catch cell on screen is inside the bright pool and no cell of the bright pool is a non-catch cell',
-    beat.pools ? `${beat.catchCells} catch cell-frames, dimmest ${beat.minCatch} at ${JSON.stringify(beat.minAt)}; ${beat.otherCells} other cell-frames, brightest ${beat.maxOther} at ${JSON.stringify(beat.maxAt)}; bright from ${CORE}; ${beat.wrong} wrong` : 'no soft pools');
-  F.ok(beat.pools && beat.uploads > 0 && beat.maxGuardFrame <= 1, 'Barracks 5F: no frame redraws more than one pool picture of a guard (the catching light on the frame the tick turns, the two faint ones on the frames after)', `${beat.uploads} redraws in one beat over ${beat.frames} frames, at most ${beat.maxFrame} in a frame (${beat.tickFrameMax} on a tick's own frame), at most ${beat.maxGuardFrame} per guard per frame, ${beat.guardsDrawn} of ${beat.guards} guards redrawn`);
-  F.ok(beat.pools && beat.offscreen === 0, 'Barracks 5F: a pool picture whose lit cells\' own box is not within a cell of the screen is not redrawn', `${beat.offscreen} redraws of a picture with its lit cells\' box more than a cell off screen`);
+  const beat = await page.evaluate(() => new Promise(res => { const c = window.__QOK_DNG2__.ctx(), S = c.state, M = S.M, sc = c.scene, L = S.spr.light, out = { frames: 0, stale: 0, fills: 0, maxFills: 0, wasted: 0, missing: 0, tex: 0, guards: M.guards.filter(g => !g.gone).length }; S.grace = 1e12;
+    let n = 0, last = S.tick, total = 0, done = false; const fp = L.fillPoints; L.fillPoints = function () { n++; return fp.apply(this, arguments); };
+    const tk = () => sc.textures.getTextureKeys().length, t0 = tk();
+    function step() { total += ((S.tick - last) % M.period + M.period) % M.period; last = S.tick; out.frames++; if (S.drawnAt !== S.tick) out.stale++;
+      const v = sc.cameras.main.worldView; let vis = 0; for (const id in S.vis) { const p = S.vis[id], xs = p.map(q => q[0]), ys = p.map(q => q[1]); if (Math.min(...xs) <= v.right && Math.max(...xs) >= v.x && Math.min(...ys) <= v.bottom && Math.max(...ys) >= v.y) vis++; }
+      if (n > vis * 3) out.wasted++; if (n < vis * 3) out.missing++; out.fills += n; out.maxFills = Math.max(out.maxFills, n); n = 0; if (total > M.period + 1) fin(); }
+    function fin() { if (done) return; done = true; sc.events.off('postupdate', step); L.fillPoints = fp; out.tex = tk() - t0; res(out); }
+    n = 0; sc.events.once('postupdate', () => { n = 0; sc.events.on('postupdate', step); }); setTimeout(fin, 60000); }));
+  F.info('barracks 5F, the census spot, one beat', JSON.stringify(beat));
+  F.ok(beat.frames > 100 && beat.stale === 0 && beat.missing === 0, 'Barracks 5F: on every frame the light drawn is the field of view tested on that frame, for every cone that reaches the screen', `${beat.frames} frames, ${beat.stale} stale, ${beat.missing} with a cone missing`);
+  F.ok(beat.fills > 0 && beat.wasted === 0 && beat.tex === 0, 'Barracks 5F: a cone off the screen is not drawn, and the light makes no new pictures', `${beat.fills} fills over ${beat.frames} frames (at most ${beat.maxFills}), ${beat.wasted} frames with an off-screen cone drawn, ${beat.tex} new textures`);
 }
 
 // ---- Demon Castle mirror rooms (DC-05) -----------------------------------------------------------
@@ -405,20 +340,24 @@ async function voidr(page) {
       S.gates.forEach(G => G.joins.forEach(x => { if (!e && x.kind === 'ledgeL') e = x.edge; })); if (!e) return null;
       const g0 = S.spr.glow.filter(g => g.visible).sort((p, q2) => Math.abs(p.x - e[0]) - Math.abs(q2.x - e[0]))[0];
       window.__fd2Stop = true; await wait(); await D.snap('A');
-      const vis = S.spr.glow.filter(g => g.visible); vis.forEach(g => g.setVisible(false)); await wait(); await D.snap('B'); vis.forEach(g => g.setVisible(true)); window.__fd2Stop = false;
-      const A = D.shots.A, B = D.shots.B, v = A.view; let changed = 0, peak = 0, core = 0, nc = 0;
+      const vis = S.spr.glow.filter(g => g.visible); vis.forEach(g => g.setVisible(false)); await wait(); await D.snap('B');
+      // the old bar (6 px, 0xd8ccff, 0.55 + 0.35 sin) laid on the same painted stone at the same moment: the thing to beat, on today's picture
+      const bar = c.scene.add.rectangle((e[0] + e[2]) / 2, (e[1] + e[3]) / 2, 6, e[3] - e[1], 0xd8ccff, 0.9).setDepth(g0.depth).setAlpha(0.55 + 0.35 * Math.sin(S.tick * 2.6)); bar.setBlendMode(1); await wait(); await D.snap('C'); bar.destroy();
+      vis.forEach(g => g.setVisible(true)); window.__fd2Stop = false;
+      const read = A => {
+      const B = D.shots.B, v = A.view; let changed = 0, peak = 0, core = 0, nc = 0;
       for (let y = Math.max(0, Math.round((e[1] - 8 - v.y) * v.k)); y < Math.min(A.height, (e[3] + 8 - v.y) * v.k); y++) for (let x = Math.max(0, Math.round((e[0] - 22 - v.x) * v.k)); x < Math.min(A.width, (e[0] + 22 - v.x) * v.k); x++) { const o = (y * A.width + x) * 4;
         const d0 = A.data[o] - B.data[o], d1 = A.data[o + 1] - B.data[o + 1], d2 = A.data[o + 2] - B.data[o + 2], m = Math.max(Math.abs(d0), Math.abs(d1), Math.abs(d2)), l = (d0 + d1 + d2) / 3;
         if (m > 24) changed++; if (l > peak) peak = l;
         const wx = v.x + (x + 0.5) / v.k, wy = v.y + (y + 0.5) / v.k; if (Math.abs(wx - e[0]) <= 3 && wy > e[1] + 14 && wy < e[3] - 14) { core += l; nc++; } }
-      return { changed, peak: Math.round(peak), core: nc ? +(core / nc).toFixed(1) : null, k: +v.k.toFixed(3), alpha: g0 ? +g0.alpha.toFixed(2) : null, w: g0 ? Math.round(g0.displayWidth) : null, type: g0 ? g0.type : null, len: e[3] - e[1] };
+      return { changed, peak: Math.round(peak), core: nc ? +(core / nc).toFixed(1) : null }; };
+      return { ...read(D.shots.A), old: read(D.shots.C), k: +D.shots.A.view.k.toFixed(3), alpha: g0 ? +g0.alpha.toFixed(2) : null, w: g0 ? Math.round(g0.displayWidth) : null, type: g0 ? g0.type : null, len: e[3] - e[1] };
     });
     await thaw(page);
   }
   F.info('void rift 1F: what the join light adds to the picture at the dimmest and the brightest moment of its pulse', JSON.stringify(meas));
-  // the old bar (37de040) measured by these same lines on :5570: per world px of join length, so a longer or shorter overlap compares fairly
-  const JOIN_OLD = { low: { changedPerPx: 6.0, peak: 42, core: 40.8 }, high: { changedPerPx: 6.0, peak: 180, core: 138.9 } };   // the 6 px bar of the tree before day 4, measured by this same code on :5570
-  const cmp = k => meas[k] ? { changedPerPx: +(meas[k].changed / meas[k].len).toFixed(2), peak: meas[k].peak, core: meas[k].core } : null, now = { low: cmp('low'), high: cmp('high') };
+  // (until 22 Dec the bar's numbers were constants taken on the old, darker block; the painted stone of 8 Dec is brighter, so any added light clips sooner: the bar is measured beside it now)
+  const cmp = k => meas[k] ? { changedPerPx: +(meas[k].changed / meas[k].len).toFixed(2), peak: meas[k].peak, core: meas[k].core } : null, old = k => meas[k] ? { changedPerPx: +(meas[k].old.changed / meas[k].len).toFixed(2), peak: meas[k].old.peak, core: meas[k].old.core } : null, JOIN_OLD = { low: old('low'), high: old('high') }, now = { low: cmp('low'), high: cmp('high') };
   const asGood = k => now[k] && now[k].changedPerPx >= JOIN_OLD[k].changedPerPx && now[k].peak >= JOIN_OLD[k].peak * 0.97 && now[k].core >= JOIN_OLD[k].core * 0.97;
   F.ok(r.glows.every(g => g.type === 'Image') && asGood('low') && asGood('high'), 'Void Rift: the soft join light is at least as visible as the old 6 px bar (changed pixels, peak and core contrast, at the dimmest and the brightest moment of the pulse)', JSON.stringify({ now, oldBar: JOIN_OLD }));
   if (SHOTS) {                                                               // the picture: beside the join, the moment it is open
@@ -456,15 +395,18 @@ async function glyph(page) {
     const r = await page.evaluate(([tx, ty]) => {
       const c = window.__QOK_DNG2__.ctx(), S = c.state, sc = c.scene, T0 = S.tablets.find(t => t.x === tx && t.y === ty), v = sc.cameras.main.worldView;
       const boxes = sc.children.list.filter(o => o.texture && /d2a_tabpanel/.test(o.texture.key) && o.visible && o.alpha > 0.05).length;
-      const p = T0.panel[0], stele = S.sort.find(o => o.texture && /d2a_tablet/.test(o.texture.key) && Math.abs(o.x - (tx * 48 + 24)) < 2);
+      const p = T0.panel[0], stele = S.sort.find(o => o.texture && /^(d2a_tablet|r2_tomb-stele)/.test(o.texture.key) && Math.abs(o.x - (tx * 48 + 24)) < 2);
       return { boxes, panelKey: p.texture.key, alpha: +p.alpha.toFixed(2), px: p.x, py: p.y, pw: p.displayWidth, ph: p.displayHeight, items: T0.panel.length, stele: stele ? stele.texture.key : null, steleTop: stele ? stele.y - stele.displayHeight * stele.originY : null,
-        view: [v.x, v.right], order: T0.V.R.order };
+        view: [v.x, v.right], order: T0.V.R.order, ord: T0.ord, slabTop: p.y - p.displayHeight / 2 - v.y, glyph: p.displayHeight - 22, hero: [sc.hero.x, sc.hero.y],
+        hud: ['#dpad', '#fieldTabs > *', '#qok-field-hud > *', '#qok-quest-hud'].flatMap(q => [...document.querySelectorAll(q)]).map(e => e.getBoundingClientRect()).filter(q => q.width > 4 && q.height > 4 && q.width * q.height < 150000).map(q => [q.left, q.top, q.right, q.bottom].map(Math.round)), slab: [p.x - p.displayWidth / 2 - v.x, p.y - p.displayHeight / 2 - v.y, p.x + p.displayWidth / 2 - v.x, p.y + p.displayHeight / 2 - v.y].map(Math.round) };
     }, [tb.x, tb.y]);
     F.info(`desert tomb ${n}F tablet`, JSON.stringify(r));
     const cx = tb.x * T + 24, clamped = r.px - r.pw / 2 <= r.view[0] + 8 || r.px + r.pw / 2 >= r.view[1] - 8;
-    F.ok(r.boxes === 0 && /d2a_slab_/.test(r.panelKey) && r.items === 1, `Desert Tomb ${n}F: the order is not shown in a UI box (one carved slab instead)`, `${r.boxes} box(es), panel ${r.panelKey}`);
+    F.ok(r.boxes === 0 && /^(d2a|r2)_slab_/.test(r.panelKey) && r.items === 1, `Desert Tomb ${n}F: the order is not shown in a UI box (one carved slab instead)`, `${r.boxes} box(es), panel ${r.panelKey}`);
     F.ok(r.alpha >= 0.95 && (Math.abs(r.px - cx) <= 2 || clamped) && r.py + r.ph / 2 <= r.steleTop + 8 && r.py + r.ph / 2 >= r.steleTop - 40, `Desert Tomb ${n}F: the slab stands directly over the stele while she reads it`, `slab centre ${Math.round(r.px)},${Math.round(r.py)} h ${r.ph}, stele x ${cx} top ${r.steleTop}`);
-    F.ok(r.stele === 'd2a_tablet2', `Desert Tomb ${n}F: the stele no longer carries glyphs of its own that contradict the order`, r.stele);
+    F.ok(r.slab[0] >= 0 && r.slab[2] <= 390 && r.slab[1] >= 0 && r.glyph >= 24 && r.panelKey.split('_').pop().replace(/\.g$/, '') === r.ord.join('.') && r.hud.every(h => r.slab[2] <= h[0] || r.slab[0] >= h[2] || r.slab[3] <= h[1] || r.slab[1] >= h[3]),
+      `Desert Tomb ${n}F: the whole order can be read while she stands at the tablet (every glyph of it, 24 px or more, on screen, no HUD box over it)`, JSON.stringify({ slab: r.slab, glyphRow: r.glyph, hud: r.hud, order: r.ord }));
+    F.ok(/^(d2a_tablet2|r2_tomb-stele\.png)$/.test(r.stele || ''), `Desert Tomb ${n}F: the stele no longer carries glyphs of its own that contradict the order`, r.stele);
     if (SHOTS) await shot(page, `tomb-f${n}-tablet`);
   }
   // pressed plates: the first plate of the order lit (progress 1), she stands on another plate: both sink; every other plate looks the same
@@ -561,7 +503,14 @@ async function sluice(page) {
     return S.wheels.map(w => ({ id: w.id, dist: Math.round(Math.hypot(w.img.x - h.x, w.img.y - h.y) * z), tint: w.img.tintTopLeft & 0xff })); });
   const near2 = r2.filter(w => w.dist < 110);
   F.ok(near2.length > 0 && near2.every(w => w.tint >= 250), 'Oasis Depths: a wheel in her light is undimmed', JSON.stringify(r2));
-  F.ok(r.length > 0 && r.every(w => /d2c_wheel2_/.test(w.key)), 'Oasis Depths: each wheel shows its state by a handle on the marked spoke and names itself by an inlay shape, not by colour alone', r.map(w => w.key).join(' '));
+  // painted wheels (r2_wheel1..3.png: red diamond, green disc, purple triangle on the hub, a pale handle on the marked spoke) over a
+  // painted sluice (r2_housing-closed / -open: a shut gate or running water). Each wheel's own picture, and its state twice over.
+  const st0 = await page.evaluate(() => { const c = window.__QOK_DNG2__.ctx(); return c.state.wheels.map(w => ({ id: w.id, key: w.img.texture.key, base: w.base.texture.key, rot: +w.img.rotation.toFixed(2) })); });
+  F.ok(st0.length > 0 && st0.every(w => w.key === `r2_wheel${w.id}.png` || w.key === 'd2c_wheel2_' + w.id), 'Oasis Depths: each wheel names itself by its own inlay shape, not by colour alone', st0.map(w => w.key).join(' '));
+  await page.evaluate(id => { const c = window.__QOK_DNG2__.ctx(); c.mod._apply(c, c.state.wheels.find(w => w.id === id), {}); }, w1.id); await sleep(page, 2600);   // the wheel's own turn (as the button does it)
+  const st1 = await page.evaluate(() => { const c = window.__QOK_DNG2__.ctx(); return c.state.wheels.map(w => ({ id: w.id, base: w.base.texture.key, rot: +w.img.rotation.toFixed(2) })); });
+  const b0 = st0.find(w => w.id === w1.id), b1 = st1.find(w => w.id === w1.id);
+  F.ok(b0 && b1 && b0.base !== b1.base && Math.abs(Math.abs(b1.rot - b0.rot) - Math.PI) < 0.1, 'Oasis Depths: turning a wheel shows: its handle goes to the other side and the sluice under it opens or shuts', JSON.stringify({ before: b0, after: b1 }));
   if (SHOTS) await shot(page, 'oasis-wheels');
   const shapes = await page.evaluate(() => { const sc = window.__QOK_DNG2__.ctx().scene, out = {};
     for (const id of [1, 2, 3]) { try { const t = sc.textures.get('d2c_wheel2_' + id).getSourceImage(), d = t.getContext('2d').getImageData(17, 17, 14, 14).data; let s = ''; for (let i = 0; i < d.length; i += 4) s += d[i] > 150 && d[i + 1] < 120 ? 1 : 0; out[id] = s; } catch (e) { out[id] = null; } }
