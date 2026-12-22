@@ -357,6 +357,16 @@ const SPEED = walkable.movement?.movementSpeed ?? 52;  // world px / second
 const HERO_EDGE_REVEAL_X = Math.max(0, HERO_H / 2 - (walkable.actorFootRadius ?? 0));
 const cellToWorld = c => ({ x: c[0] * CELL_W, y: c[1] * CELL_W });
 
+// The save crystal (the dungeons' own prop) on the save spot: `saveCrystal` in the town json is the cell of its foot; the foot
+// itself is a hole in the walkable json, so she saves standing in front of it. No picture, no crystal: the town still opens.
+const crystalImg = Array.isArray(town.saveCrystal) ? await loadImage('../props/dqprop-save-point-128.png').catch(() => null) : null;
+const CRYSTAL = crystalImg && { x: town.saveCrystal[0] * CELL_W, y: town.saveCrystal[1] * CELL_W, sx: 32, sy: 11, sw: 64, sh: 106, h: 3.4 * CELL_W };
+function drawCrystal() {
+  const c = CRYSTAL, w = c.sw * c.h / c.sh;
+  ctx.fillStyle = 'rgba(0,0,0,.35)';
+  ctx.beginPath(); ctx.ellipse(c.x, c.y - 4, w * 0.52, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.drawImage(crystalImg, c.sx, c.sy, c.sw, c.sh, c.x - w / 2, c.y - c.h, w, c.h);
+}
 // NPC sheets are 3 cols x 4 rows of 64. The owner made these stationary, so only column 0 /
 // row 0 -- the front-facing idle -- is ever drawn; the other rows exist but are unused.
 const NPC_FRAME = 64;
@@ -520,7 +530,9 @@ const startCell = atParam.length === 2 && atParam.every(Number.isFinite)
 let position = cellToWorld(startCell);
 // T4: a start that is legal ground but inside a person's space (the opening in front of the elder, a save made beside
 // someone before the space grew) steps straight out of it, south first, instead of falling back to the gate.
-if (!isInsideWalkable(position, walkable) && isInsideWalkable(position, walkableBare)) {
+// (Or a save made where the save crystal's foot is now.)
+if (!isInsideWalkable(position, walkable) && (isInsideWalkable(position, walkableBare)
+    || (CRYSTAL && Math.abs(position.x - CRYSTAL.x) < 20 && Math.abs(position.y - CRYSTAL.y) < 22))) {
   search: for (let r = 2; r <= 48; r += 2) {
     for (const a of [90, 60, 120, 30, 150, 0, 180, -30, -150, -60, -120, -90]) {
       const p = { x: position.x + r * Math.cos(a * Math.PI / 180), y: position.y + r * Math.sin(a * Math.PI / 180) };
@@ -829,6 +841,7 @@ function draw(time) {
   // Painter's order by foot Y, so a character in front of a building overlaps correctly.
   const actors = [...npcs.map(n => ({ y: n.point.y, draw: () =>
       drawActor(n.sheet, n.point, 0, 0, NPC_FRAME, time, false) })),
+    ...(CRYSTAL ? [{ y: CRYSTAL.y - 4, draw: drawCrystal }] : []),
     ...occluders.map(o => ({ y: o.y, draw: () => drawOccluder(o) })),
     { y: position.y, draw: () => drawActor(heroSheet, position,
         state.moving ? [0, 1, 0, 2][Math.floor(time / locks.walkPoseMs) % 4] : 0,
