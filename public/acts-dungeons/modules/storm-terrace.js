@@ -331,7 +331,7 @@
   // localStorage 'qok-storm-patches' = '0' plays the plan's strike groups (everything above this block) instead.
   var REACT = { young: 700, mid: 500, high: 350, plan: 350 };              // reaction to a new glow, ms, by grade tier (kid-timing tiers)
   var KID_PX_S = 221;                                                      // 0.85 x her 260 px/s full-stick walk: a child steers, not a ruler line
-  var GOAL = { stairsNext: 1, stairsDown: 1, boss: 1 }, ARRIVE = { mouth: 1, stairsPrev: 1, stairsUp: 1 };
+  var GOAL = { stairsNext: 1, stairsDown: 1, boss: 1 }, ARRIVE = { mouth: 1, stairsPrev: 1, stairsUp: 1 }, WARP = { save: 1 };   // a warp crystal: she appears beside it
   function patchOn() { try { return window.localStorage.getItem('qok-storm-patches') !== '0'; } catch (e) { return true; } }
   // timing: glow = the tier's warning (at least the plan's glow, and long enough for two cells); reach = whole cells she
   // walks in (glow - reaction) at KID_PX_S starting anywhere in her cell and ending 10 px inside the patch cell.
@@ -353,12 +353,12 @@
       for (h = 0; h < q.length; h++) { var c = q[h], d = out[c[1] * W + c[0]]; if (max !== undefined && d >= max) continue;
         for (k = 0; k < 4; k++) { var nx = c[0] + DX4[k], ny = c[1] + DY4[k], j = ny * W + nx; if (nx < 0 || ny < 0 || nx >= W || ny >= H || !walk[j] || out[j] >= 0) continue; out[j] = d + 1; q.push([nx, ny]); } } }
     var arr = [], adist = new Int32Array(N); for (i = 0; i < N; i++) adist[i] = -1;
-    for (i = 0; i < as.length; i++) if (ARRIVE[as[i].kind] || (GOAL[as[i].kind] && as[i].kind !== 'boss')) arr.push([as[i].x, as[i].y]);   // coming back down from the floor above lands her here too (22 Dec: struck on arrival, thrown onto the stairs)
+    for (i = 0; i < as.length; i++) if (ARRIVE[as[i].kind] || WARP[as[i].kind] || (GOAL[as[i].kind] && as[i].kind !== 'boss')) arr.push([as[i].x, as[i].y]);   // coming back down from the floor above lands her here too (22 Dec: struck on arrival, thrown onto the stairs)
     bfs(arr, adist, 2);
     for (i = 0; i < as.length; i++) { var w0 = as[i];                         // her soles below stairs or a way out put her middle in it (it fires): no place to stand
       if ((GOAL[w0.kind] || ARRIVE[w0.kind]) && w0.kind !== 'boss' && w0.y + 1 < H) walk[(w0.y + 1) * W + w0.x] = 0; }
     bfs(goals, dist);
-    for (i = 0; i < as.length; i++) { var b = as[i], r = (GOAL[b.kind] || ARRIVE[b.kind]) ? 1 : 0; if (!r) continue;
+    for (i = 0; i < as.length; i++) { var b = as[i], r = (GOAL[b.kind] || ARRIVE[b.kind] || WARP[b.kind]) ? 1 : 0; if (!r) continue;
       for (var j = 0; j < N; j++) rad[j] = -1; bfs([[b.x, b.y]], rad, r); for (j = 0; j < N; j++) if (rad[j] > 0) haven[j] = 1; }
     var struckable = 0; for (i = 0; i < N; i++) if (walk[i] && !haven[i]) struckable++;
     return { W: W, H: H, walk: walk, haven: haven, dist: dist, adist: adist, goals: goals, cells: struckable };
