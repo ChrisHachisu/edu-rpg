@@ -129,6 +129,8 @@ async function one(isle, d) {
     await S.ev(() => window.__PTH.setKeys([])).catch(() => {}); await page.waitForTimeout(3500); await S.inject(); await L.noEncounters(page); await S.dismissAll();
     const p = await L.pos(page); await S.shot(`${isle}-back-from-village`);
     const shown = await S.ev(() => window.__QOK_ISLES__.shown());
+    const art = await S.ev(() => window.__ACT1_EXIT_ART__ && { status: window.__ACT1_EXIT_ART__.status, reason: window.__ACT1_EXIT_ART__.reason, ms: Math.round(window.__ACT1_EXIT_ART__.elapsedMs || 0) });
+    S.rec(`${vil}: the isle is there when the screen clears: no five seconds of "Loading..." on the way out (READY, not the time limit)`, !!art && art.status === 'READY', art);
     S.rec(`${vil}: walking out of the gate puts her on the isle's road under the village, painting shown`, gone && p.map === isle && p.x === d.village[0] && p.y === d.village[1] + 1 && shown, { gone, walk: wk && wk.why, at: [p.map, p.x, p.y], shown });
   }
   // ---- 6. the road to the dungeon mouth, in, and out again

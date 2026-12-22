@@ -1890,6 +1890,9 @@
     var orig = window.__A1_VISIBLE_BASE_COVERAGE__;
     if (typeof orig !== 'function' || orig.__acts) return;
     function coverage(s) {
+      // out of a village onto its portal isle: no overworld chunk is ever on screen there, so it always waited the 5 s out.
+      // Ready when the isle's painting is up (a procedural isle has nothing to wait for)
+      if (s && s.currentMapId && s.currentMapId !== 'overworld') { var up = !isleEntry(s.currentMapId) || isleShown(); return { ready: up, visible: 1, missing: up ? [] : [s.currentMapId], reason: up ? 'ready' : 'isle-plate' }; }
       var r = orig(s), ids = Object.keys(onScreen);
       if (!r || !ids.length || !s || s.currentMapId !== 'overworld' || (r.visible > 0 && r.missing.length)) return r;
       var missing = ids.filter(function (id) { var e = res[id]; return !(e && !e.parked && e.ground); });
