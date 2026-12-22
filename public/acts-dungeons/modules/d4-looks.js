@@ -23,7 +23,7 @@
         light), and Act 1's wall crystal and the Sunken Cellar plaque while they lie outside her
         light. The room is not made brighter.
      4. BOSS ON THE FIELD, alternative look (DA-06, DB-01, DC-16, DC-01). OFF by default.
-        localStorage 'qok-boss-field' = 'art': the boss's own battle painting stands on the field
+        localStorage 'qok-boss-field' = 'ball' brings the old smoke ball back; by default the boss's own battle painting stands on the field
         in place of the smoke ball: about 1.6 hero heights, soft contact shadow, idle bob. It
         follows the engine's ball sprite frame by frame (position, depth, the defeat tween), so
         it sorts against her and vanishes exactly as the ball does.
@@ -35,7 +35,7 @@
   if(window.__QOK_D4LOOKS__) return;
   var TILE=48, FOGF=6, FOG_SOFT=16;                          // dq-tiles.js updateFog: 6 screen px per fog px, falloff 16 fog px each side of the radius
   function ls(k){ try{ return window.localStorage.getItem(k); }catch(e){ return null; } }
-  var ON=ls('qok-d4-looks')!=='0', BOSS_ART=ls('qok-boss-field')==='art';
+  var ON=ls('qok-d4-looks')!=='0', BOSS_ART=ls('qok-boss-field')!=='ball';
   var LINEAR=(window.Phaser&&Phaser.Textures&&Phaser.Textures.FilterMode)?Phaser.Textures.FilterMode.LINEAR:0;
   var S={ scene:null, key:null, ctx:null, objs:[], glare:[], mouths:[], edges:0, rims:[], boss:{}, frame:0, plaque:null, err:null, tex:[] };   // tex: this floor's own textures (removed with it)
 
