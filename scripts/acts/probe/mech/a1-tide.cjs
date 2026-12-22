@@ -24,6 +24,7 @@ const SHOTS = process.env.PROBE_SHOTS || '/mnt/project-files/edu-rpg/a1mech/';
 const FORCE_OFF = process.env.A1MECH_FORCE_OFF === '1';
 const ONLY = process.argv[2] ? [+process.argv[2]] : [1, 2, 3];
 const CHILD = 188;                                     // px/s: 260 * (0.45 + 0.55 * 0.5), the stick at half deflection
+const PERIOD = { 1: 14, 2: 14, 3: 12, 4: 12, 5: 10, 6: 10 }[process.env.KID_GRADE || 1];   // seconds of one tide by grade (a1-tide.js, its header)
 const rows = []; let fail = 0, nShot = 0;
 const rec = (name, ok, note) => { if (!ok) fail++; rows.push({ name, ok, note });
   console.log(`[${ok ? 'PASS' : 'FAIL'}] ${name}${note !== undefined ? ' -- ' + (typeof note === 'string' ? note : JSON.stringify(note)).slice(0, 420) : ''}`); };
@@ -101,7 +102,7 @@ async function floorRun(page, f) {
   await page.waitForFunction(() => window.__QOK_A1TIDE__.state().views > 0, null, { timeout: 8000 }).catch(() => {});
   const zs = await T(page, k => window.__QOK_A1TIDE__.zonesFor(k), key);
   const st0 = await T(page, () => window.__QOK_A1TIDE__.state());
-  rec(`f${f}: tide zones load and draw (grade 1 timing)`, ok && st0.views === zs.length && zs.length > 0 && st0.period === 14,
+  rec(`f${f}: tide zones load and draw (grade ${process.env.KID_GRADE || 1} timing: ${PERIOD} s)`, ok && st0.views === zs.length && zs.length > 0 && st0.period === PERIOD,
     { zones: zs.map(z => ({ lo: z.lo, hi: z.hi, gate: z.gate, chests: z.chests })), views: st0.views, period: st0.period, timing: st0.timing });
   for (let i = 0; i < zs.length; i++) {
     const z = zs[i], spotT = await T(page, ([k, i, lo, hi]) => window.__TH.testSpot(k, i, lo, hi), [key, i, Math.max(z.lo + 16, z.gate === null ? z.lo + 16 : z.gate - 10), z.hi - 24]);
