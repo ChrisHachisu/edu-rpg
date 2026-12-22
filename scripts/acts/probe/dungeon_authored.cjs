@@ -22,6 +22,9 @@ const acts = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/acts-hifi/manife
 const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/acts-dungeons/manifest.json'), 'utf8'));
 const QUESTS = { whisperingWoodsCave: ['owlsLesson'], coastalReef: ['drakeCargo'], emberMines: ['flameCloak'], obsidianCavern: ['lunasProphecy'], oasisDepths: ['lunasMap'], scorchedRuins: ['ancientRelic'] };
 const CELL = 48;
+// A full run of an Act 1 dungeon that needs story progress to enter or cross (A1FIX 22 Dec): Crystal Cave opens after the
+// Giant Toad; its crystal walls are solved here (the puzzle itself: mech/a1-crystal-order.cjs, floors 1-5 solved and walked).
+const FULL_FLAGS = { crystalCave: { 'boss.giantToad.defeated': true, ...Object.fromEntries([1, 2, 3, 4, 5].map(n => [`a1crystal.crystalCave.f${n}.solved`, true])) } };
 const rows = [], shots = [];
 const rec = (dungeon, check, ok, note) => { const r = { dungeon, check, status: ok === true ? 'PASS' : ok === false ? 'FAIL' : String(ok), note: note === undefined ? '' : (typeof note === 'string' ? note : JSON.stringify(note)).slice(0, 700) };
   rows.push(r); console.log(`[${r.status}] ${dungeon}: ${check}${r.note ? ' -- ' + r.note : ''}`); flush(); return ok === true; };
@@ -188,7 +191,7 @@ async function runDungeon(spec) {
     if (!LM) { rec(id, 'an overworld mouth (a portal-isle dungeon is entered from its isle: see its mech/ probe)', 'SKIP'); return; }
     // layout mode: the entrance locks of the bundle (Shadow Cave, Volcanic Forge, Magma Tunnels, and the Demon Castle's
     // four relics) are passed as a player who got there would
-    const seed = { mapId: 'overworld', x: LM.exit[0], y: LM.exit[1], activeQuests: QUESTS[id] || [], flags: layout ? { ...L.allFlags(), 'boss.sandGolem.defeated': true } : {},
+    const seed = { mapId: 'overworld', x: LM.exit[0], y: LM.exit[1], activeQuests: QUESTS[id] || [], flags: layout ? { ...L.allFlags(), 'boss.sandGolem.defeated': true } : (FULL_FLAGS[id] || {}),
       ...(layout ? { inventory: [{ itemId: 'herb', quantity: 5 }, { itemId: 'flameCloak', quantity: 1 }, { itemId: 'windbreakerStone', quantity: 1 },
         ...['excalibur', 'aegisOfDawn', 'galeShield', 'crownOfWisdom'].map(itemId => ({ itemId, quantity: 1 }))] } : {}) };
     const extra = mode === 'smoke' ? { 'qok-dungeons2-smoke': '1' } : mode === 'off' ? { 'qok-dungeons2': '0' } : {};

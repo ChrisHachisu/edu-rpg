@@ -14,7 +14,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 out = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("SNAG_MASKS") or os.path.join(tempfile.gettempdir(), "qok-snag-masks")
 os.makedirs(out, exist_ok=True)
 n = 0
-for p in sorted(glob.glob(os.path.join(ROOT, "public", "acts-dungeons", "*", "*-walk.png")) + glob.glob(os.path.join(ROOT, "public", "act1-dungeon-art", "*-walk.png"))):
+# A1FIX (22 Dec): the Act 1 dungeons now ship on the acts-dungeons floors (A1D2); a floor key there wins over the old
+# act1-dungeon-art mask of the same name (that one is only the kill-switch game, qok-a1d2=0).
+NEW = sorted(glob.glob(os.path.join(ROOT, "public", "acts-dungeons", "*", "*-walk.png")))
+HAVE = {os.path.basename(p) for p in NEW}
+for p in NEW + [q for q in sorted(glob.glob(os.path.join(ROOT, "public", "act1-dungeon-art", "*-walk.png"))) if os.path.basename(q) not in HAVE]:
     a = np.array(Image.open(p).convert("RGBA"))
     w = (a[:, :, 0] > 127).astype(np.uint8)
     h, wd = w.shape

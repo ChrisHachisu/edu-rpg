@@ -4672,6 +4672,48 @@
     for(i=0;i<cs.length;i++) for(k in cs[i]) if(k.indexOf(pre)===0) delete cs[i][k];
     a1dEcKey=null; a1dMouthKey=null; a1dKey=null; a1dChanged=true;
   }
+  /* A1D2 SAVE MIGRATION (A1FIX 22 Dec). Chest flags (chest.<id>.f<N>.<x>.<y>, the bundle's tryOpenTreasure) and
+     Misty's torch flags (a1mech.torch.<id>.f<N>.<x>.<y>, a1-light.js) are keyed by cell, and the new floors put
+     their chests and torches on other cells: an old save would find its opened chests closed (free treasure again)
+     and its torch count off. Once per save and dungeon, on the first entry on the new floors (so before any new
+     chest could be opened), every flag of that dungeon is an old one. Per floor:
+       chests  - a dungeon whose boss is beaten: every chest of the new floor is opened;
+                 otherwise as many as the old flags of that floor (capped), a new chest on an old flagged cell first,
+                 then the ones nearest the floor's way in;
+       torches - the old flags of the floor are replaced by the same number on the new torches (all, boss beaten).
+     The old chest flags stay (the kill switch qok-a1d2=0 still shows the old floors as they were). Marker:
+     a1d2.migrated.<id>. Probe hook: window.__QOK_A1D2_MIGRATE__(id). */
+  function a1d2Migrate(id){
+    if(!A1D_ACT1[id] || !a2dIs(id) || !A2D) return null;
+    var st=null; try{ st=window.__GAME_STATE__.player.state; }catch(e){}
+    if(!st) return null; if(!st.storyFlags) st.storyFlags={};
+    var F=st.storyFlags, mark='a1d2.migrated.'+id; if(F[mark]) return null;
+    var d=(A2D.dungeons||{})[id]||{}, done=!!(d.bossId && F['boss.'+d.bossId+'.defeated']), out={id:id,boss:done,floors:{}};
+    function old(pre){ var r=[], k, m; for(k in F){ if(!F[k]||k.indexOf(pre)!==0) continue; m=/^(\d+)\.(\d+)$/.exec(k.slice(pre.length)); if(m) r.push(k); } return r; }
+    function pick(list,flagOf,oldKeys,want,land){
+      var on={}, n=0, i; oldKeys.forEach(function(k){ on[k]=1; });
+      list=list.slice().sort(function(a,b){ var ka=on[flagOf(a)]?0:1, kb=on[flagOf(b)]?0:1; if(ka!==kb) return ka-kb;
+        return (Math.abs(a.x-land.x)+Math.abs(a.y-land.y))-(Math.abs(b.x-land.x)+Math.abs(b.y-land.y)); });
+      var got=[]; for(i=0;i<list.length&&n<want;i++){ F[flagOf(list[i])]=true; got.push([list[i].x,list[i].y]); n++; } return got; }
+    for(var n=1;n<=(d.floors||9);n++){
+      var fl=(A2D.floors||{})[id+'-f'+n]; if(!fl) continue;
+      var ld=(fl.land&&(fl.land.fromPrev||fl.land.mouth||fl.land.entrance))||{x:0,y:0};
+      var chests=(fl.assets||[]).filter(function(a){ return a.kind==='chest'; });
+      var cpre='chest.'+id+'.f'+n+'.', oc=old(cpre);
+      var cw=done?chests.length:Math.min(chests.length,oc.length);
+      var cg=cw?pick(chests,function(a){ return cpre+a.x+'.'+a.y; },oc,cw,ld):[];
+      var torches=(fl.mech||[]).concat(fl.assets||[]).filter(function(a){ return a.kind==='torch'; });
+      var tpre='a1mech.torch.'+id+'.f'+n+'.', ot=old(tpre), tg=[];
+      if(torches.length&&(ot.length||done)){
+        var tw=done?torches.length:Math.min(torches.length,ot.length), keep={};
+        torches.forEach(function(a){ keep[tpre+a.x+'.'+a.y]=1; });
+        ot.forEach(function(k){ if(!keep[k]) delete F[k]; });          // an old torch cell counts toward this floor's light
+        tg=pick(torches,function(a){ return tpre+a.x+'.'+a.y; },ot.filter(function(k){ return keep[k]; }),tw,ld); }
+      if(oc.length||ot.length||cg.length||tg.length) out.floors[n]={oldChests:oc.length,chests:cg,oldTorches:ot.length,torches:tg};
+    }
+    F[mark]=true; return out;
+  }
+  window.__QOK_A1D2_MIGRATE__=function(id){ return a1d2Migrate(id); };
   function a2dUrl(key,name,ext){
     var id=String(key).replace(/-f\d+$/,'');
     return a2dIs(id) ? 'acts-dungeons/'+id+'/'+key+'-'+name+'.'+ext : null;
@@ -5279,6 +5321,7 @@
     a2dWrapTransition(scene); a2dWrapMechanics(scene); a2dWrapHud(scene); a2dWrapGlyphIntro(scene);
     scene.loadMap=function(id){
       try{ if(a1d2Want(id) && !A2D) a2dFetch(true); }catch(e){}            // A1D2: never build an Act 1 floor from the old data by racing the manifest
+      try{ if(a1d2Want(id)){ a2dMerge(); a1d2Migrate(id); } }catch(e){}      // A1D2: an old save's chest/torch flags onto the new floors, once (before the floor reads them)
       try{ a2dLeave(this,id); }catch(e){}
       // The frozen transition path sets currentMapId to the source map until this
       // call. A save restore loads a map whose id is already current, so this is a
@@ -5543,6 +5586,12 @@
            if(!a1dArriving && !scene.__a1dEntryDegraded && a1mFree(scene,mm,scene.hero.x,scene.hero.y)){
              a1dArriving=false; scene.__a1dEntryWaiting=false; scene.__a1dEntryWaitFrames=0; return;
            }
+           /* A1MECH tide (A1FIX 22 Dec): standing in the risen water is the tide's to fix -- its nudge carries her to
+              dry sand. This guard's own unstick pulled her back toward the rock every 80 ms and, past 2 cells, threw
+              her to the floor's landing (Coastal Reef f1 lagoon, about 3 runs in 4). */
+           if(!a1dArriving && !scene.__a1dEntryDegraded && !mm.ow && window.__QOK_A1TIDE__ &&
+              window.__QOK_A1TIDE__.wet(scene,scene.hero.x,scene.hero.y+a1mFootDy(scene,mm)) &&
+              a1tFreeDry(scene,mm,scene.hero.x,scene.hero.y)) return;
          }
          // The nudge is for RECOVERY only; on arrival it is what skipped coastalReef's entrance.
          if(mm && scene.hero && !a1dArriving && !scene.__a1dEntryDegraded){
@@ -7552,7 +7601,7 @@
         var flb=a1dFloorFor(scene), bossFloor=(flb&&flb.totalFloors)||1;
         if(bossFloor>1 && typeof scene.confirmWarpOption==='function'){
           scene.warpFloors=[bossFloor]; scene.warpOverlayIndex=0;
-          scene.confirmWarpOption();
+          scene.confirmWarpOption(); a1d2WarpLanding(scene);
         }
         return;
       }
@@ -7622,10 +7671,32 @@
       }
       if(action==='warp'){                                          // floor-1 hub -> a specific activated floor/boss
         scene.warpFloors=payload.floors; scene.warpOverlayIndex=payload.index;
-        if(typeof scene.confirmWarpOption==='function') scene.confirmWarpOption();
+        if(typeof scene.confirmWarpOption==='function'){ scene.confirmWarpOption(); a1d2WarpLanding(scene); }
         return;
       }
     }catch(e){ if(window.__DQ_DEBUG__) console.log('a1 crystal choose '+e); }
+  }
+  /* A1D2 CRYSTAL WARP LANDING (A1FIX 22 Dec). confirmWarpOption() drops her one row SOUTH of the target floor's
+     crystal. On the new Act 1 floors that row is rock under Crystal Cave B5F's and Misty Grotto B5F's crystals: the
+     rescue guard then wedged her between the crystal and the rock lip (dungeon_authored Misty f5: "stuck" on the
+     first step after the warp back). After the bundle's own fade-out listener (same pattern as the entrance landing
+     above) she is put on the first plain floor cell beside the crystal (S, W, E, N, then the corners), facing it.
+     Act 1 maps on the acts-dungeons floors only. */
+  function a1d2WarpLanding(scene){
+    var id=scene.currentMapId; if(!A1D_ACT1[id] || !a2dIs(id) || !scene.cameras || !scene.cameras.main) return;
+    scene.cameras.main.once('camerafadeoutcomplete', function(){
+      try{
+        var fl=a1dFloorFor(scene); if(!fl) return;
+        var sv=(fl.assets||[]).filter(function(a){ return a.kind==='save'; })[0]; if(!sv) return;
+        var rows=fl.terrain||fl.rows, busy={}; (fl.assets||[]).concat(fl.mech||[]).forEach(function(a){ busy[a.x+','+a.y]=1; });
+        var R=[[0,1,3],[-1,0,2],[1,0,1],[0,-1,0],[-1,1,3],[1,1,3],[-1,-1,0],[1,-1,0]];   // dx,dy,heroDir to face the crystal
+        for(var i=0;i<R.length;i++){ var x=sv.x+R[i][0], y=sv.y+R[i][1], r=rows[y];
+          if(!r || r.charAt(x)!=='.' || busy[x+','+y]) continue;
+          if(x===scene.heroTileX && y===scene.heroTileY && i===0) return;   // the bundle's spot is plain floor: leave it
+          scene.heroTileX=x; scene.heroTileY=y; scene.heroDir=R[i][2];
+          scene.updatePosition(); scene.createHero(); scene.updateCamera(); return; }
+      }catch(e){ if(window.__DQ_DEBUG__) console.log('a1d2 warp landing '+e); }
+    });
   }
   /* SAVE SLOTS (owner-locked 2026-11-04): crystals no longer save. The 'save' action keeps its
      heal and its warp/activation flags (ui-overhaul.js turns the save into an auto save outside a
@@ -10094,7 +10165,9 @@
   // screen is still up: the art key comes from the save the player is about to resume.
   a1dFetch();
   try{ var _sv=JSON.parse(localStorage.getItem('edu-rpg-save')||'null'), _p=_sv&&_sv.player&&_sv.player.position;
-       if(_p&&A1D_MAPS[_p.mapId]){ var _k=_p.mapId+'-f'+(_p.floor||1); a1dArtFor(_k); a1mMaskFor(_k); } }catch(e){}
+       // A1D2 (A1FIX 22 Dec): an Act 1 dungeon on the new floors is asked for by a2dMerge once the manifest is in; asking
+       // the old baked art here only fetched the wrong floor (and 404'd on Misty B4F/B5F, which were never baked)
+       if(_p&&A1D_MAPS[_p.mapId]&&!a1d2Want(_p.mapId)){ var _k=_p.mapId+'-f'+(_p.floor||1); a1dArtFor(_k); a1mMaskFor(_k); } }catch(e){}
   // The OVERWORLD half of the same argument, and it had been left out. a1aFetch() was reachable
   // from exactly one place -- the kind==='ow' branch of tick() -- so the manifest was not even
   // REQUESTED until WorldMapScene was already active on the overworld, and the first chunk was

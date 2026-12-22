@@ -79,12 +79,17 @@ const HELP = () => {
       cand.push({ sx: x, sy: y, d: Math.hypot(x - cx * 48 - 24, y - cy * 48 - 24) }); }
     cand.sort((a, b) => a.d - b.d);
     const sc = w(), hx = sc.hero.x, hy = sc.hero.y;
-    try { for (let k = 0, tried = 0; k < cand.length && tried < 30; k++) { const c = cand[k];
-      if (k && cand.slice(0, k).some(o => Math.hypot(o.sx - c.sx, o.sy - c.sy) < 60 && o.bad)) { c.bad = true; continue; }
+    // A1FIX (22 Dec): a child waits for the tide at the water's edge on the chest's side, not in the next room: of the
+    // first spots (nearest first, 60 px apart) that pass the home check, the one with the shortest low-tide walk wins.
+    const good = [], len = r => r ? r.reduce((s, p, i) => i ? s + Math.hypot(p[0] - r[i - 1][0], p[1] - r[i - 1][1]) : 0, 0) : Infinity;
+    try { for (let k = 0, tried = 0; k < cand.length && tried < 60 && good.length < 8; k++) { const c = cand[k];
+      if (k && cand.slice(0, k).some(o => Math.hypot(o.sx - c.sx, o.sy - c.sy) < 60 && (o.bad || o.good))) { c.bad = true; continue; }
       tried++; place(c.sx, c.sy); A.setT(tHigh());
-      if (window.__A.plan({ soles: home, r: 48 })) return c; c.bad = true; } }
+      if (!window.__A.plan({ soles: home, r: 48 })) { c.bad = true; continue; }
+      c.good = true; A.setT(tLow()); c.low = len(window.__A.plan({ beside: [cx, cy], reach: 12 })); good.push(c); } }
     finally { sc.hero.x = hx; sc.hero.y = hy; }
-    return null; }
+    good.sort((a, b) => a.low - b.low);
+    return good[0] || null; }
   function place(sx, sy) { const sc = w(); sc.hero.x = sx; sc.hero.y = sy - H.footDy(sc); }
   window.__TH = { tLow, tHigh, tRise, at, freeSole, testSpot, drySpotNear, place, sole: () => { const sc = w(); return [sc.hero.x, sc.hero.y + H.footDy(sc)]; } };
 };
