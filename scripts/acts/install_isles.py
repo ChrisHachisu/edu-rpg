@@ -33,6 +33,9 @@ ISLE_OF = {'frostfallVillage': 'frostfallPeaks', 'stormreachVillage': 'stormreac
 NPC_OF = {'frostfallVillage': ('frostSage', 'frostwatch', 'frostElder'), 'stormreachVillage': ('skyKeeper', 'ironkeep', 'soldier'),
           'sunkenTempleVillage': ('templeScholar', 'oasisHaven', 'archaeologist'), 'twilightVillage': ('shadowWatcher', 'hauntedVillage', 'hauntedElder')}
 
+# English names for town.html's "Talk to ..." prompt (it reads `name`, then the id); Japanese comes from nameKey in the bundle's table.
+NAME_OF = {'healer': 'Healer', 'shopkeeper': 'Shopkeeper', 'frostSage': 'Frost Sage', 'skyKeeper': 'Sky Keeper', 'templeScholar': 'Temple Scholar', 'shadowWatcher': 'Shadow Watcher'}
+
 def feats(im):
     a = np.asarray(im.convert('RGB')).astype(np.float32)
     lum = a @ np.array([.299, .587, .114], np.float32)
@@ -163,6 +166,7 @@ def village(vil, src, fix, out):
                      {'id': own, 'dialogueKey': 'npc.' + own, 'nameKey': 'npc.%s.name' % own, 'sheet': sheet(donor_npc), 'cell': g['villager'], 'mapsTs': g['bundle']['villager']},
                      {'id': 'shopkeeper', 'dialogueKey': 'npc.shopkeeper', 'nameKey': 'npc.shopkeeper.name', 'sheet': sheet('shopkeeper'), 'cell': g['shopkeeper'], 'mapsTs': g['bundle']['shopkeeper']}],
             'doors': [{'id': 'healer', 'cell': g['healer']}, {'id': 'shop', 'cell': g['shopSpot']}]}
+    for n in town['npcs']: n['name'] = NAME_OF[n['id']]
     json.dump(town, open(os.path.join(d, vil + '-town.json'), 'w'), indent=1)
     tj = os.path.join(out, 'acts-hifi/towns.json'); src_tj = tj if os.path.exists(tj) else os.path.join(ROOT, 'public/acts-hifi/towns.json')
     T = json.load(open(src_tj)); T['towns'] = sorted(set(T['towns']) | {vil}); os.makedirs(os.path.dirname(tj), exist_ok=True); json.dump(T, open(tj, 'w'), indent=1, ensure_ascii=False)

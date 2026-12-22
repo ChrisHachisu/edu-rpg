@@ -232,7 +232,8 @@
   // Every position argument is canonical solver px (48 per cell); packs are 32 per cell.
   function cellAct(tx, ty) { return (CELL && tx >= 0 && ty >= 0 && tx < GW && ty < GH) ? CELL[ty * GW + tx] : 0; }
   // A portal isle's cells (0..39) are not the overworld's north-west corner: no act's art owns anything there (STORY, 22 Dec 2026).
-  function artCell(tx, ty) { var a = cellAct(tx, ty); if (!(a > 1 && READY[a] === 1)) return false; var s = scene(); return !(s && /Isles$|Peaks$|TempleIsle$|Realm$/.test(s.currentMapId || '')); }
+  // A PAINTED isle (isles.json, see "painted portal isles" below) owns all of its cells: no procedural pine, peak or prop there.
+  function artCell(tx, ty) { if (isleShown()) return true; var a = cellAct(tx, ty); if (!(a > 1 && READY[a] === 1)) return false; var s = scene(); return !(s && /Isles$|Peaks$|TempleIsle$|Realm$/.test(s.currentMapId || '')); }
   function hold(x, y) {
     if (!M) {                                                    // index still on its way: hold outside Act 1's rectangle
       var hx = Math.floor(x / 48), hy = Math.floor(y / 48);
@@ -618,6 +619,9 @@
       }
       var r = check.call(this, x, y);
       if (!r) return r;
+      // ISLERT: a painted village entered from its isle is the bundle's own door, which leaves the bundle's interior cell
+      // (8,15) in the save; the adapter took that for a resume point and stood her in the top-left lane. Same marker as above.
+      if (this.currentMapId !== 'overworld' && TOWNS.has(r.targetMap) && r.targetMap !== this.currentMapId) window.__QOK_ACTS_WALKIN__ = r.targetMap;
       if (this.currentMapId === 'overworld' && ARRIVAL[key(r.targetMap, r.toX, r.toY, r.toFloor)]) {
         stats.suppressed++; return null;            // a frozen door whose destination now lives elsewhere
       }
@@ -2046,6 +2050,115 @@
     }
   }
 
+  // ---------------------------------------------------------------- painted portal isles (ISLERT, 22 Dec 2026)
+  // The four Act 5 portal isles are the bundle's own 40x40 maps of 48 px cells. An isle listed in
+  // acts-hifi/isles/isles.json (scripts/acts/install_isles.py) is shown as ONE painted plate; an isle that is not listed
+  // keeps the procedural look, untouched. OFF SWITCH: localStorage['qok-isle-art'] = '0' (or ?isleart=0).
+  //   ART        the plate at (0,0), depth 1.5: over the bundle's tiles (0) and dq-tiles' ground (1), under the hero (10).
+  //              artCell() answers true for every cell, so dq-tiles draws no pines, peaks, flowers or props there, and
+  //              its tinted ground lies under the plate. A sea-coloured sheet reaches 4096 px past every edge (a window
+  //              larger than the 1920 px map shows sea, never black).
+  //   COLLISION  measured in the game: an isle is the bundle's STEPPED map (a cell at a time, scene.mapData); neither of
+  //              dq-tiles' continuous solvers runs there (no dungeon mask, and owmFor is the real overworld only). So the
+  //              traced mask <isle>-walk.png is read where her SOLES are when she stands in a cell (she is drawn with her
+  //              feet 24 to 31 px under the cell's centre) and written into mapData: 0 where at least half of that strip
+  //              is ground, 4 (blocked) where it is not. Road (1), village (6), dungeon (7) and portal (9) stay as they
+  //              are, so every transition and the road are the bundle's own.
+  //   MAPS       window.__QOK_ISLES__.mini(mapId): the isle's map picture for ui-overhaul's corner and full map.
+  //   GPU        a restored WebGL context drops the plate and fetches it again (as dq-tiles' a1aArmGpuWatch does).
+  // The plate and the mask must BOTH have arrived before anything changes: a painting without its mask, or the other
+  // way round, leaves the isle exactly as it was.
+  var ISLE_OFF = false; try { ISLE_OFF = localStorage.getItem('qok-isle-art') === '0' || /[?&]isleart=0\b/.test(location.search); } catch (e) {}
+  var ISLE_KEEP = { 1: 1, 6: 1, 7: 1, 9: 1 }, ISLE_DEPTH = 1.5, ISLE_PAD = 4096, ISLE_DIR = 'acts-hifi/isles/';
+  var isleIdx = 0, ISLES = null, isleRt = {}, isleCur = null, isleStats = { applied: 0, cellsBlocked: 0, restores: 0, errors: 0, plates: 0 };
+  function isleEntry(id) {
+    if (ISLE_OFF || !id) return null;
+    if (isleIdx === 0) { isleIdx = 1; xhr(ISLE_DIR + 'isles.json', 'json', function (d) { ISLES = (d && d.isles) || {}; isleIdx = 2; }, function () { isleIdx = 3; }); }
+    var d = ISLES && ISLES[id]; if (!d) return null;
+    return isleRt[id] || (isleRt[id] = { id: id, d: d, n: d.cells || 40, cells: null, maskState: 0, plateState: 0, im: null, sea: 0x2a5a8c, img: null, rect: null, md: null, mini: null, miniState: 0, tries: 0 });
+  }
+  function isleImage(url, ok, bad) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = bad; im.src = url; }
+  function isleRetry(e, k) { isleStats.errors++; e.tries++; e[k] = 3; if (e.tries < 6) setTimeout(function () { e[k] = 0; }, 3000 * e.tries); }
+  function isleLoad(e) {
+    if (e.maskState === 0) {
+      e.maskState = 1;
+      isleImage(ISLE_DIR + e.d.walk, function (im) {
+        try {                                                    // 12 samples per cell (4 px each): the strip under her feet
+          var n = e.n, S = n * 12, c = document.createElement('canvas'); c.width = c.height = S;
+          var x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.drawImage(im, 0, 0, S, S);
+          var px = x.getImageData(0, 0, S, S).data, cells = new Uint8Array(n * n);
+          for (var cy = 0; cy < n; cy++) for (var cx = 0; cx < n; cx++) {
+            var on = 0, all = 0;
+            for (var sy = 12; sy <= 13; sy++) for (var sx = 4; sx <= 8; sx++) {          // y 48..55, x 16..35 px from the cell's corner
+              var yy = cy * 12 + sy, xx = cx * 12 + sx; all++;
+              if (yy < S && px[(yy * S + xx) * 4] > 127) on++;
+            }
+            cells[cy * n + cx] = on * 2 >= all ? 1 : 0;
+          }
+          e.cells = cells; e.maskState = 2;
+        } catch (err) { isleRetry(e, 'maskState'); }
+      }, function () { isleRetry(e, 'maskState'); });
+    }
+    if (e.plateState === 0) {
+      e.plateState = 1;
+      isleImage(ISLE_DIR + e.d.plate, function (im) {
+        try {                                                    // the sea past the edge takes the colour of the plate's own border
+          var c = document.createElement('canvas'); c.width = c.height = 32; var x = c.getContext('2d'); x.drawImage(im, 0, 0, 32, 32);
+          var p = x.getImageData(0, 0, 32, 32).data, r = 0, g = 0, b = 0, k = 0;
+          for (var i = 0; i < 32; i++) [[i, 0], [i, 31], [0, i], [31, i]].forEach(function (q) { var o = (q[1] * 32 + q[0]) * 4; r += p[o]; g += p[o + 1]; b += p[o + 2]; k++; });
+          e.sea = (Math.round(r / k) << 16) | (Math.round(g / k) << 8) | Math.round(b / k);
+        } catch (err) {}
+        e.im = im; e.plateState = 2;
+      }, function () { isleRetry(e, 'plateState'); });
+    }
+    if (e.miniState === 0 && e.d.mini) { e.miniState = 1; isleImage(ISLE_DIR + e.d.mini, function (im) { e.mini = im; e.miniState = 2; }, function () { e.miniState = 3; }); }
+  }
+  function isleDrop(e, forget) {
+    if (!e) return;
+    try { if (e.img) e.img.destroy(); } catch (x) {} try { if (e.rect) e.rect.destroy(); } catch (x) {}
+    e.img = e.rect = null;
+    var g = game(), k = 'acts_isle_' + e.id; try { if (g && g.textures.exists(k)) g.textures.remove(k); } catch (x) {}
+    if (forget) { e.im = null; if (e.plateState === 2) e.plateState = 0; }
+  }
+  function isleApply(s, e) {                                       // the mask into the engine's grid: once per mapData array
+    var md = s.mapData, n = e.n; if (e.md === md || !md || md.length !== n || !md[0] || md[0].length !== n) return false;
+    var blocked = 0;
+    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) { var t = md[y][x]; if (ISLE_KEEP[t]) continue; var f = e.cells[y * n + x]; md[y][x] = f ? 0 : 4; if (!f) blocked++; }
+    e.md = md; isleStats.applied++; isleStats.cellsBlocked = blocked; return true;
+  }
+  function isleShown() { var e = isleCur; return !!(e && e.img && e.img.scene && e.img.scene.currentMapId === e.id); }
+  function isleTick(s) {
+    if (!s || !s.sys || !s.sys.isActive() || !s.mapData) return;      // a battle or a menu over the isle: keep what is there
+    var e = isleEntry(s.currentMapId);
+    if (isleCur && isleCur !== e) { isleDrop(isleCur, true); isleCur = null; }   // she left: nothing held off the isle
+    if (!e) return;
+    isleCur = e; isleLoad(e);
+    if (e.maskState !== 2 || e.plateState !== 2) return;
+    var fresh = isleApply(s, e), k = 'acts_isle_' + e.id, W = e.n * 48;
+    if (!e.img || e.img.scene !== s || !e.rect || e.rect.scene !== s) {
+      isleDrop(e, false);
+      try {
+        if (!s.textures.exists(k)) { var tx = s.textures.addImage(k, e.im); try { tx.setFilter(0); } catch (x) {} isleStats.plates++; }   // 0 = LINEAR: a painting, not pixel art
+        e.rect = s.add.rectangle(W / 2, W / 2, W + 2 * ISLE_PAD, W + 2 * ISLE_PAD, e.sea).setDepth(ISLE_DEPTH - 0.01);
+        e.img = s.add.image(0, 0, k).setOrigin(0, 0).setDisplaySize(W, W).setDepth(ISLE_DEPTH);
+        fresh = true;
+      } catch (err) { isleStats.errors++; isleDrop(e, false); return; }
+    }
+    if (fresh) { try { window.__DQ_TILES__.reskin(s); } catch (x) {} }   // dq-tiles redraws from the new grid: no pines, peaks or canopy left over
+  }
+  try {
+    document.addEventListener('webglcontextrestored', function (ev) {
+      try { var g = game(); if (g && g.canvas && ev && ev.target && ev.target !== g.canvas) return; isleStats.restores++; if (isleCur) isleDrop(isleCur, true); } catch (x) {}
+    }, true);
+  } catch (e) {}
+  window.__QOK_ISLES__ = {
+    off: ISLE_OFF,
+    mini: function (mapId) { var e = isleCur; return e && e.id === mapId && e.mini && isleShown() ? e.mini : null; },
+    shown: isleShown,
+    free: function (x, y) { var e = isleCur; return !!(e && e.cells && x >= 0 && y >= 0 && x < e.n && y < e.n && e.cells[y * e.n + x]); },
+    status: function () { var e = isleCur; return { off: ISLE_OFF, index: isleIdx, listed: ISLES ? Object.keys(ISLES) : [], isle: e && e.id, mask: e && e.maskState, plate: e && e.plateState, shown: isleShown(), sea: e && e.sea, depth: e && e.img && e.img.depth, stats: JSON.parse(JSON.stringify(isleStats)) }; }
+  };
+
   // ---------------------------------------------------------------- tick
   // ---------------------------------------------------------------- resume snapshot (F4, X03)
   // The shell's crash net (index.html, key `edu-rpg-resume`) restores its OWN snapshot over the save
@@ -2114,6 +2227,7 @@
       if (s.sys && s.sys.isActive() && s.currentMapId && s.currentMapId !== 'overworld') markMigrated();
     }
     wasOn = on;
+    try { isleTick(s); } catch (e) { isleStats.errors++; }
   }
   setInterval(tick, 100);
 

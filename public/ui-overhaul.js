@@ -4128,6 +4128,13 @@ window.__QOK_D4_UI__ = true;
           mmPin(ctx, p, (mk[1] - sx + .5) * sc, (mk[2] - sy + .5) * sc);
         }
       }
+    } else if (window.__QOK_ISLES__ && window.__QOK_ISLES__.mini(wm.currentMapId)) {
+      // PAINTED ISLE (acts-runtime.js "painted portal isles"): its own map picture, the fog over it, and the three places as pins.
+      var im = window.__QOK_ISLES__.mini(wm.currentMapId), iq = im.width / W, iw = Math.min(span, W), ih = Math.min(span, H);
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(im, sx * iq, sy * iq, iw * iq, ih * iq, 0, 0, iw * sc, ih * sc);
+      if (amE) amFogBlit(ctx, amE, sx, sy, span, span, 0, 0, css, css);
+      amIslePins(ctx, map, amE, sx, sy, iw, ih, 0, 0, sc);
     } else {
       var col = MM_LATTICE;
       for (var y = sy; y < Math.min(H, sy + span); y++) for (var x = sx; x < Math.min(W, sx + span); x++) {
@@ -4252,6 +4259,12 @@ window.__QOK_D4_UI__ = true;
     e.dirty = true;
     if (e.fog && x1 >= x0 && y1 >= y0) e.fog.getContext('2d').putImageData(e.fd, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
     return true;
+  }
+  // A painted isle's village (6), dungeon (7) and portal (9) as the overworld's own pins, once she has seen them.
+  function amIslePins(ctx, map, e, sx, sy, w, h, X, Y, sc) {
+    var kinds = { 6: 'town', 7: 'dungeon', 9: 'portal' };
+    for (var y = sy; y < sy + h; y++) for (var x = sx; x < sx + w; x++) { var k = map[y] && kinds[map[y][x]]; if (!k || !MM_PIN[k]) continue;
+      if (e && !amSeen(e, x, y)) continue; mmPin(ctx, MM_PIN[k], X + (x - sx + .5) * sc, Y + (y - sy + .5) * sc); }
   }
   // Soft edge: the 1 px per cell fog is scaled up with smoothing, so its border is a one-cell ramp.
   function amFogBlit(ctx, e, sx, sy, sw, sh, dx, dy, dw, dh) {
@@ -4541,13 +4554,16 @@ window.__QOK_D4_UI__ = true;
     }
     ctx.fillStyle = '#0b0d12'; ctx.fillRect(X, Y, W * sc, H * sc);
     var baked = wm.currentMapId === 'overworld' && W === MM_W && H === MM_H ? mmImage() : null;
+    var isleIm = view === amFullKey && window.__QOK_ISLES__ ? window.__QOK_ISLES__.mini(wm.currentMapId) : null;   // PAINTED ISLE: its own map picture
     if (baked) { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(baked, X, Y, W * sc, H * sc); }
+    else if (isleIm) { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(isleIm, X, Y, W * sc, H * sc); }
     else if (wm.currentMapId !== 'overworld' || mmImgState === 3) {
       var map = wm.mapData;
       for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) { if (!e.ex[y * W + x]) continue; var t = map[y] && map[y][x] != null ? map[y][x] : 2; ctx.fillStyle = MM_LATTICE[t] || '#111111';
         var lx = Math.floor(X + x * sc), ly = Math.floor(Y + y * sc); ctx.fillRect(lx, ly, Math.floor(X + (x + 1) * sc) - lx, Math.floor(Y + (y + 1) * sc) - ly); }
     }
     amFogBlit(ctx, e, 0, 0, W, H, X, Y, W * sc, H * sc);
+    if (isleIm) amIslePins(ctx, wm.mapData, e, 0, 0, W, H, X, Y, sc);
     if (baked) for (var o = 0; o < MM_ORDER.length; o++) {
       var kind = MM_ORDER[o], p = MM_PIN[kind], ki = MM_KINDS.indexOf(kind);
       for (var mI = 0; mI < MM_MARKS.length; mI++) { var mk = MM_MARKS[mI]; if (mk[0] !== ki || !amSeen(e, mk[1], mk[2])) continue; mmPin(ctx, p, X + (mk[1] + .5) * sc, Y + (mk[2] + .5) * sc); }
