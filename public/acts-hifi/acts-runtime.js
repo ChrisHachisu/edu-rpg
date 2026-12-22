@@ -962,7 +962,23 @@
     return r || t;
   }
   function qLines(lines, s) {
-    var T = TALK; if (!T || !T.offer || !lines.length) return lines;
+    var T = TALK; if (!T || !lines.length) return lines;
+    // T3 (ship 2026, TEXT): the turn-in. A person's ".questComplete" line is written for their first quest; the quest being
+    // handed in now is thanked in its own line when it has one (W_FIX row quest.<id>.done). Any doubt = the bundle's line.
+    var fin = zB(T.base + '.questComplete');
+    if (fin && lines.length === 1 && lines[0] === fin) {
+      try {
+        var qm0 = qm(), p0 = pstate(), act = qm0.getActiveQuests(p0);
+        for (var qi = 0; qi < act.length; qi++) {
+          if (act[qi].turnInNpcId !== T.npc.id || !qm0.isQuestReady(act[qi].id, p0)) continue;
+          var dn = text('quest.' + act[qi].id + '.done');
+          if (dn) { stats.questWords = (stats.questWords || 0) + 1; return [dn]; }
+          break;
+        }
+      } catch (e) {}
+      return lines;
+    }
+    if (!T.offer) return lines;
     var off = zB(T.base + '.questOffer'), ask = qAsk(T.offer), own;
     if (off && ask && lines.indexOf(off) >= 0) { stats.questWords = (stats.questWords || 0) + 1; return lines.map(function (l) { return l === off ? ask : l; }); }
     if (!off && lines.length === 1 && lines[0] === zB(T.offer.descriptionKey) && (own = qOwn(s, T)) && own !== lines[0]) { stats.questWords = (stats.questWords || 0) + 1; return [own, lines[0]]; }
@@ -1105,7 +1121,10 @@
   // Both are checked by scripts/auto/checks/words.cjs. The kill switch (qok-multiact-hifi=0) removes them.
   var W_FIX = {
     'npc.mercenary': { kj: '山賊の 親分が 東の 洞窟に 隠れているらしい。みんな 探したが 見つからなかった。隠し部屋が あるに ちがいない。罠も たくさん しかけてあるそうだ。気をつけろ。' },
-    'npc.skyKeeper': { ja: 'とうの てっぺんに ストームセンチネルが おる。ゲイルシールドを まもっておるのじゃ。ゆうかんな ものだけが たどりつけるぞ。' },
+    'npc.skyKeeper': {                                             // T3: + the storm terrace rule (storm-terrace.js: a stone glows before its strike)
+      en: 'The Storm Sentinel guards the Gale Shield at the top of the Spire. On the open terrace, a stone glows just before lightning hits it. Step off the glowing stones!',
+      ja: 'とうの てっぺんに ストームセンチネルが おる。ゲイルシールドを まもっておるのじゃ。そとの テラスでは かみなりが おちる まえに ゆかの いしが ひかる。ひかる いしから はなれるのじゃ！',
+      kj: '塔の てっぺんに ストームセンチネルが おる。ゲイルシールドを 守っておるのじゃ。外の テラスでは 雷が 落ちる 前に 床の 石が 光る。光る 石から 離れるのじゃ！' },
     'sign.oasisHavenFork': { ja: '← オアシスのやかた\n↓ さんぞくのアジト\n↑ やけたいせき', kj: '← オアシスの館\n↓ 山賊のアジト\n↑ 焼けた遺跡' },
     'dungeon.banditHideout.spikeTrap': { ja: 'わなを ふんだ！ゆかから トゲが とびだした！', kj: '罠を 踏んだ！床から トゲが 飛び出した！' },
     'mechanic.pitFall': { en: 'You fell into a pit!', ja: 'あなに おちてしまった！', kj: '穴に 落ちてしまった！' },
@@ -1116,10 +1135,10 @@
     'npc.villager2.name': { en: 'Villager', ja: 'むらびと', kj: '村人' },
     'npc.oasisElder.name': { en: 'Oasis Elder', ja: 'オアシスのちょうろう', kj: 'オアシスの長老' },
     'gameover.restart_save': { ja: 'セーブポイントから つづける', kj: 'セーブポイントから 続ける' },
-    'npc.survivor': {
-      en: 'I barely escaped the Bandit Hideout alive. Listen carefully: the place is full of tripwires and pressure plates. When you see a wire glint, tap the Cut button before you step on it. One wrong step and the whole corridor comes down on you.',
-      ja: 'かろうじて さんぞくの アジトから にげのびたよ。よく きいてくれ。なかは トリップワイヤーと ふむと うごく ゆかだらけだ。ワイヤが きらめいたら ふむ まえに「ワイヤを きる」を おすんだ。いっぽ まちがえたら つうろが くずれるぞ。',
-      kj: 'かろうじて 山賊の アジトから 逃げのびたよ。よく 聞いてくれ。中は トリップワイヤーと 踏むと 動く 床だらけだ。ワイヤが きらめいたら 踏む 前に「ワイヤを 切る」を 押すんだ。一歩 間違えば 通路が 崩れるぞ。' },
+    'npc.survivor': {                                              // T3: the prompt shows at a wire's END peg (tripwires-and-spikes.js); no falling corridor
+      en: 'I barely escaped the Bandit Hideout. Listen: the place is full of trip wires and spikes. When a wire glints, walk to the peg at its end and tap "Cut trip wire". And keep off the spikes!',
+      ja: 'かろうじて さんぞくの アジトから にげのびたよ。よく きいてくれ。なかは トリップワイヤーと トゲだらけだ。ワイヤが きらっと ひかったら、はしの くいまで いって「ワイヤを きる」を おすんだ。トゲには のるなよ！',
+      kj: 'かろうじて 山賊の アジトから 逃げのびたよ。よく 聞いてくれ。中は トリップワイヤーと トゲだらけだ。ワイヤが きらっと 光ったら、端の 杭まで 行って「ワイヤを 切る」を 押すんだ。トゲには 乗るなよ！' },
     'npc.gordo.greeting': {
       ja: 'おう、わしの かじばへ ようこそじゃ！わしは ゴルド、4つの くにで いちばんの かじやじゃ。ぶきや ぼうぐなら まかせとけ！',
       kj: 'おう、わしの 鍛冶場へ ようこそじゃ！わしは ゴルド、4つの 国で 一番の 鍛冶屋じゃ。武器や 防具なら 任せとけ！' },
@@ -1181,7 +1200,144 @@
     'dungeon.desertTomb.glyphs.success': { en: 'Every glyph is lit. The far door grinds open!', ja: 'すべての もようが ひかった。おくの とびらが ひらいた！', kj: 'すべての 模様が 光った。奥の 扉が 開いた！' },
     'dungeon.desertTomb.glyphs.wrong': { en: 'Wrong plate! A Tomb Guardian rises from the sand!', ja: 'ちがう いただ！すなの なかから はかの ばんにんが あらわれた！', kj: '違う 板だ！砂の 中から 墓の 番人が 現れた！' },
     'dungeon.desertTomb.glyphs.sym.eye': { en: 'Eye', ja: 'め', kj: '目' },
-    'dungeon.desertTomb.glyphs.sym.falcon': { en: 'Bird', ja: 'とり', kj: '鳥' }
+    'dungeon.desertTomb.glyphs.sym.falcon': { en: 'Bird', ja: 'とり', kj: '鳥' },
+    // ---- T3 (ship 2026, track TEXT; docs: ship2026/text/STORY-SCRIPT.md, MECHANIC-HINTS.md, REPORT.md) ----
+    // STORY. The elder: the Crystal was broken into 5 shards (she cannot be carrying it whole), and the shards are the goal.
+    'intro.elder3': {
+      en: 'But a spark of the Crystal of Math Knowledge still shines in YOU. It lets you still learn! Answer questions to win back lost knowledge and grow stronger!',
+      ja: 'じゃが おまえの なかには さんすうのクリスタルの ひかりが のこっておる！もんだいに こたえて ちしきを とりもどし つよくなるのじゃ！',
+      kj: 'じゃが お前の 中には 算数のクリスタルの 光が 残っておる！問題に 答えて 知識を 取り戻し 強くなるのじゃ！' },
+    'intro.elder4': {
+      en: 'Malachar broke the Crystal into 5 shards. Travel across four lands, beat his guardians and win the shards back! Each battle brings a little lost knowledge back to the world.',
+      ja: 'マラカールは クリスタルを 5つの かけらに くだきおった。4つの くにを たびして まおうの てしたを たおし、かけらを とりもどすのじゃ。たたかうたびに ちしきが すこしずつ せかいに もどるぞ！',
+      kj: 'マラカールは クリスタルを 5つの かけらに 砕きおった。4つの 国を 旅して 魔王の 手下を 倒し、かけらを 取り戻すのじゃ。戦うたびに 知識が 少しずつ 世界に 戻るぞ！' },
+    // DIRECTIONS by today's Act 1 map (act1-world-map.js LANDMARKS): the Sunken Cellar is WEST of Greenhollow, the Crystal Cave NORTH
+    // of Port Sapphire; the sailor's dragon is the Shadow Cave's (Act 2), not the cave just north of him.
+    'npc.fisherman': {
+      en: 'I lost my best rod in the old cellar west of the village. Something big moved in down there... a giant crab, maybe?',
+      ja: 'にしの ふるい ちかしつに だいじな つりざおを わすれちまってな。なにか おおきなのが おるらしい…おおガニかもしれん。',
+      kj: '西の 古い 地下室に 大事な 釣り竿を 忘れちまってな。何か 大きなのが おるらしい…大ガニかもしれん。' },
+    'npc.wisewoman': {
+      en: 'The Misty Grotto lies to the west. Defeat the Giant Toad there to unseal the Crystal Cave to the north. That is where the first crystal shard awaits!',
+      ja: 'にしに きりのどうくつが あるの。おおガエルを たおせば きたの すいしょうのどうくつの ふういんが とけるわ。さいしょの クリスタルのかけらは そこよ。',
+      kj: '西に 霧の洞窟が あるの。大ガエルを 倒せば 北の 水晶の洞窟の 封印が 解けるわ。最初の クリスタルのかけらは そこよ。' },
+    'npc.sailor': {
+      en: 'I hear a dragon lives in a cave far beyond the mountains, sealed behind a dark barrier. Scary stuff!',
+      ja: 'やまの ずっと むこうの どうくつに ドラゴンが すんでるらしいぜ。くらい けっかいで ふうじられてるとか。おそろしい はなしだぜ！',
+      kj: '山の ずっと 向こうの 洞窟に ドラゴンが 棲んでるらしいぜ。暗い 結界で 封じられてるとか。恐ろしい 話だぜ！' },
+    // The Misty Grotto gives no shard (the first one is the Crystal Cave's): the gate opens when the Giant Toad has fallen (bundle performTransition).
+    'dungeon.crystalCave.locked': {
+      en: 'A mysterious force blocks the cave entrance... Defeat the Giant Toad in the Misty Grotto to open the way.',
+      ja: 'ふしぎな ちからが みちを ふさいでいる…きりのどうくつの おおガエルを たおせば ひらくはずだ。',
+      kj: '不思議な 力が 道を 塞いでいる…霧の洞窟の 大ガエルを 倒せば 開くはずだ。' },
+    // The ".act3" lines show once the Red Dragon has fallen (end of Act 2): the desert is still ahead.
+    'npc.elder.greeting.act3': {
+      en: 'You beat the Red Dragon! The desert lies beyond the Shadow Cave. Go carefully, hero.',
+      ja: 'あかいドラゴンを たおしたか！かげのどうくつの さきは さばくじゃ。きをつけて いくのじゃぞ。',
+      kj: '赤いドラゴンを 倒したか！影の洞窟の 先は 砂漠じゃ。気をつけて 行くのじゃぞ。' },
+    'npc.villager1.act3': { en: 'The mountains are safer now, thanks to you!', ja: 'やまが あんぜんに なったよ！ありがとう！', kj: '山が 安全に なったよ！ありがとう！' },
+    'npc.villager2.act3': { en: 'I heard you beat a dragon in the mountains. Amazing!', ja: 'やまで ドラゴンを たおしたんだって！すごい！', kj: '山で ドラゴンを 倒したんだって！すごい！' },
+    // The Sage asks for his stolen book and thanks her for it; the quest card spoke only of the Mosswarden. One monster name in Japanese (the battle's).
+    'quest.owlsLesson.title': { ja: 'コケのばんにんの きょうい', kj: '苔の番人の 脅威' },
+    'quest.owlsLesson.desc': {
+      en: "The Mosswarden in Whispering Woods Cave took Professor Sage's book. Defeat it and bring the book back!",
+      ja: 'ささやきのもりの どうくつの コケのばんにんが セージせんせいの ほんを もっていった。たおして ほんを とりもどそう！',
+      kj: 'ささやきの森の 洞窟の 苔の番人が セージ先生の 本を 持っていった。倒して 本を 取り戻そう！' },
+    'quest.owlsLesson.obj1': { ja: 'ささやきのもりの どうくつで コケのばんにんを たおす', kj: 'ささやきの森の 洞窟で 苔の番人を 倒す' },
+    'quest.owlsLesson.obj2': { en: 'Bring the book back to Professor Sage', ja: 'セージせんせいに ほんを とどける', kj: 'セージ先生に 本を 届ける' },
+    // A person's "quest complete" line is written for their FIRST quest (the Sage: "My book!", Kiki: "a deal's a deal").
+    // Their later quests are thanked in these lines instead (qLines above).
+    'quest.crystalCaveGate.done': {
+      en: 'You beat the Sea Serpent? Splendid! The way to the Iron Mountains is open now. Take this, and travel safely!',
+      ja: 'うみへびを たおしたのか？みごとじゃ！これで てつの やまへの みちが ひらいたぞい。これを もって、きをつけて いくのじゃぞ！',
+      kj: '海蛇を 倒したのか？見事じゃ！これで 鉄の 山への 道が 開いたぞい。これを 持って、気をつけて 行くのじゃぞ！' },
+    'quest.kikisRescue.done': {
+      en: 'You went into the Haunted Forest to look for me? Sorry! I found my own way out and came all the way here. Thanks for coming after me. Take this!',
+      ja: 'あたしを さがしに おばけのもりへ いってくれたの？ごめん！じぶんで ぬけだして ここまで きちゃった。さがしてくれて ありがとう。これ あげる！',
+      kj: 'あたしを 探しに お化けの森へ 行ってくれたの？ごめん！自分で 抜け出して ここまで 来ちゃった。探してくれて ありがとう。これ あげる！' },
+    'quest.kikisResolve.done': {
+      en: 'We did it! I was scared, but I did not run away. Thanks for coming with me. Here, this is for you!',
+      ja: 'やったね！こわかったけど、にげなかったよ。いっしょに きてくれて ありがとう。はい、これ あげる！',
+      kj: 'やったね！怖かったけど、逃げなかったよ。一緒に 来てくれて ありがとう。はい、これ あげる！' },
+    // The Misty Grotto: English spoke only of darkness, Japanese only of mist. Both now: a dark, misty cave (the name, and the torch rule).
+    'dungeon.mistyGrotto.boss.dialog1': { en: 'The dark mist grows thicker... The ground trembles with heavy footsteps.' },
+    'dungeon.mistyGrotto.boss.dialog2': { en: 'A huge shadow moves in the mist!' },
+    'dungeon.mistyGrotto.boss.defeat': { en: 'The Giant Toad hops back into the mist... The mist begins to clear.' },
+    'dungeon.mistyGrotto.victory': { en: 'The mist clears as the Giant Toad falls! The path ahead is open.' },
+    // HINTS a young child can act on. The four floor-1 signs that are still read (tile 18 on the authored floors):
+    'dungeon.mistyGrotto.plaque': {                                // a1-light.js MISTY: torches on the floor are pickups that grow the light
+      en: 'It is very dark here. Pick up the torches on the floor. Each one makes your light bigger.',
+      ja: 'ここは まっくらだ。ゆかの たいまつを ひろおう。ひろうたびに あかりが ひろがる。',
+      kj: 'ここは 真っ暗だ。床の 松明を 拾おう。拾うたびに あかりが 広がる。' },
+    'dungeon.whisperingWoodsCave.plaque': {                        // a1-light.js WOODS: the firefly wave runs to the stairs
+      en: 'Follow the fireflies. Their light shows the way to the stairs.',
+      ja: 'ホタルを おいかけよう。ひかりが かいだんへの みちを おしえてくれる。',
+      kj: 'ホタルを 追いかけよう。光が 階段への 道を 教えてくれる。' },
+    'dungeon.coastalReef.plaque': {                                // a1-tide.js: the tide rises and falls; a sand path is dry at low tide; no damage
+      en: 'The tide comes in and goes out. When the water is low, a sand path appears. Wait for it!',
+      ja: 'しおは みちたり ひいたりする。みずが ひくと すなの みちが あらわれる。まってみよう。',
+      kj: '潮は 満ちたり 引いたりする。水が 引くと 砂の 道が 現れる。待ってみよう。' },
+    'dungeon.banditHideout.plaque': {                              // the floor plan asks for a trap warning here (tripwires-and-spikes.js)
+      en: 'Traps ahead! Look for a thin wire that glints. Walk to the peg at its end and tap "Cut trip wire". Keep off the spikes.',
+      ja: 'この さき わなだらけ！きらっと ひかる ほそい ワイヤを さがせ。はしの くいまで いって「ワイヤを きる」を おそう。トゲには のるな。',
+      kj: 'この 先 罠だらけ！きらっと 光る 細い ワイヤを 探せ。端の 杭まで 行って「ワイヤを 切る」を 押そう。トゲには 乗るな。' },
+    // ...and the people of the town before a dungeon whose rule nothing explained (each line keeps what it said and adds the rule).
+    'npc.gordo.questOffer': {                                      // mine-carts.js; also 40% shorter (it was 77 words)
+      en: "I've got a problem, friend. The Iron Mine is full of beasts, too dangerous for my apprentices. Bring me 3 chunks of Iron Ore and I'll forge you a Steel Sword! In the mine, ride the carts. Pull a lever and the track leads somewhere new.",
+      ja: 'こまったのじゃ。てつのこうざんは けものだらけで でしには きけんすぎる。てっこうせきを 3つ とってきてくれたら はがねのつるぎを きたえてやるぞ！こうざんでは トロッコに のるんじゃ。レバーを ひけば いきさきが かわるぞ。',
+      kj: '困ったのじゃ。鉄の鉱山は 獣だらけで 弟子には 危険すぎる。鉄鉱石を 3つ 取ってきてくれたら 鋼の剣を 鍛えてやるぞ！鉱山では トロッコに 乗るんじゃ。レバーを 引けば 行き先が 変わるぞ。' },
+    'npc.hauntedGuard': {                                          // shadow-freeze.js: the shadows stand frozen while the crystals shine
+      en: 'Dark creatures roam the forest at night. In the Shadow Cave, the shadows stop moving while the crystals shine. Slip past them then!',
+      ja: 'よるになると くらい まものが もりを うろつく。かげのどうくつの かげは すいしょうが ひかる あいだ うごけない。その すきに とおりぬけるんだ！',
+      kj: '夜になると 暗い 魔物が 森を うろつく。影の洞窟の 影は 水晶が 光る 間 動けない。その すきに 通り抜けるんだ！' },
+    'npc.luna.questOffer': {                                       // sluice-wheels.js; also a third shorter (it was 93 words)
+      en: 'The stars have been silent lately... An ancient star map was shattered long ago, and one piece lies deep in the Oasis Depths. Without it I cannot read the prophecy about the Demon King. The depths are flooded. Turn the wheels there to move the water and open a dry path. Will you bring me the star map fragment?',
+      ja: 'さいきん ほしたちが しずかなの…。いにしえの ほしの ちずが くだかれて、かけらの ひとつが オアシスの おくふかくに ねむっているの。あれが ないと まおうの よげんが よめないわ。おくは みずびたしよ。ハンドルを まわして みずを うごかせば みちが できるわ。ほしの ちずの かけらを さがしてきてくれる？',
+      kj: '最近 星たちが 静かなの…。古の 星の 地図が 砕かれて、かけらの 一つが オアシスの 奥深くに 眠っているの。あれが ないと 魔王の 予言が 読めないわ。奥は 水びたしよ。ハンドルを 回して 水を 動かせば 道が できるわ。星の 地図の かけらを 探してきてくれる？' },
+    'npc.lavaMiner': {                                             // crust-bridges.js: crust (walkable), cracks glow (warning), molten
+      en: 'I used to mine in the tunnels below, but a Lava Wyrm drove us out. Down there the lava cools into dark rock, then melts again. Cross while it is dark, and hurry when the cracks glow!',
+      ja: 'むかしは したの トンネルで ほっとったんだが、ようがんワイアームに おいだされてな。あそこの ようがんは ひえて くろい いわに なり、また とける。くろい うちに わたれ。ひびが ひかったら いそぐんだ！',
+      kj: '昔は 下の トンネルで 掘っとったんだが、溶岩ワイアームに 追い出されてな。あそこの 溶岩は ひえて 黒い 岩に なり、また 溶ける。黒い うちに 渡れ。ひびが 光ったら 急ぐんだ！' },
+    'npc.frostSage': {                                             // push-ice.js: blocks into the water make the bridge; the frost bell resets
+      en: 'The Frost Monarch rules these frozen peaks. Defeat it to claim the Crown of Wisdom. In the cavern, push the ice blocks into the water to make a bridge. Ring the frost bell to start again.',
+      ja: 'フロストモナークが この こおりの さんみゃくを おさめておる。たおせば ちえのかんむりが てにはいるぞ。どうくつでは こおりの かたまりを みずに おとして はしを つくるのじゃ。やりなおすには こおりの かねを ならせ。',
+      kj: 'フロストモナークが この 氷の 山脈を 治めておる。倒せば 知恵の冠が 手に入るぞ。洞窟では 氷の 塊を 水に 落として 橋を 作るのじゃ。やり直すには 氷の 鐘を 鳴らせ。' },
+    'npc.templeScholar': {                                         // maze-hunter.js: the guardian never enters a staircase hall
+      en: 'This ancient temple holds a sword of legend: Excalibur. A stone guardian wakes in the maze and follows you. It cannot enter a hall with stairs, so rest there!',
+      ja: 'この いにしえの しんでんに でんせつの けん エクスカリバーが ねむっておる。めいろでは いしの ばんにんが めを さまし、おいかけてくるぞ。かいだんの へやには はいれんから、そこで やすむのじゃ。',
+      kj: 'この 古の 神殿に 伝説の 剣 エクスカリバーが 眠っておる。迷路では 石の 番人が 目を さまし、追いかけてくるぞ。階段の 部屋には はいれんから、そこで 休むのじゃ。' },
+    'npc.shadowWatcher': {                                         // matching-portals.js: coloured pairs, both ways
+      en: 'The void between worlds holds the Aegis of Dawn. Portals of the same colour are joined there. Step on one and you come out of the other one of that colour.',
+      ja: 'せかいの はざまに あけぼののイージスが あるという。あそこでは おなじ いろの ポータルが つながっておる。ひとつに のれば おなじ いろの もう ひとつから でてくるぞ。',
+      kj: '世界の 狭間に 暁のイージスが あるという。あそこでは 同じ 色の ポータルが つながっておる。一つに 乗れば 同じ 色の もう 一つから 出てくるぞ。' },
+    // ...and the quest card, where no one in town speaks of the place (gust-walkways.js, lava-channels.js, guard-lanterns.js, drifting-blocks.js).
+    'quest.stormPass.desc': {
+      en: 'A Storm Harpy blocks the mountain pass. Defeat it! Tip: when a window glows, a gust is coming. Wait, then cross.',
+      ja: 'あらしのハーピーを たおして とうげを ひらけ！まどが ひかったら かぜが くる。やんでから わたろう。',
+      kj: '嵐のハーピーを 倒して 峠を 開け！窓が 光ったら 風が くる。やんでから 渡ろう。' },
+    'quest.volcanicGate.desc': {
+      en: 'Clear the Volcanic Forge to reach the demon realm. Tip: turn the troughs until they join, then pull the lever.',
+      ja: 'ほのおのきょじんを たおし まおうの りょうどへ すすめ！みぞを まわして つなげ、レバーを ひこう。',
+      kj: '炎の巨人を 倒し 魔王の 領土へ 進め！溝を 回して つなげ、レバーを 引こう。' },
+    'quest.demonBarracksQuest.desc': {
+      en: 'Thin the demon ranks at the Demon Barracks. Tip: a guard attacks if his lantern light touches you.',
+      ja: 'まぞくの へいしゃで てきの かずを へらせ！みはりの ランタンに てらされると たたかいに なるぞ。',
+      kj: '魔族の 兵舎で 敵の 数を 減らせ！見張りの ランタンに 照らされると 戦いに なるぞ。' },
+    'quest.kikisResolve.desc': {
+      en: 'Kiki faces her fears in the Void Rift. Help her! Tip: ride the drifting stone blocks across the gaps.',
+      ja: 'キキと いっしょに きょむのさけめへ いこう！うごく いしの あしばに のって わたろう。',
+      kj: 'キキと 一緒に 虚無の裂け目へ 行こう！動く 石の 足場に 乗って 渡ろう。' },
+    // AGE 6-8. Three boss lines spoke of death and souls; the Void Rift's end used words no child of that age reads (singularity, 特異点, 内包).
+    'boss.taunt.mosswarden': { en: 'The forest does not want you here! Go back!', ja: 'もりが おまえを こばんでいる！かえれ！', kj: '森が お前を 拒んでいる！帰れ！' },
+    'boss.taunt.crystalHydra': { en: 'Three heads, three bites! Which one bites first?', ja: 'みっつの くびが じゅんばんに かみつくぞ！どの くびからだ？', kj: '三つの 首が 順番に かみつくぞ！どの 首からだ？' },
+    'boss.taunt.swordWraith': {
+      en: 'For a thousand years no one has beaten this blade... and you will not either!',
+      ja: 'せんねんの あいだ この けんは まけたことが ない…おまえにも まけぬ！',
+      kj: '千年の 間 この 剣は 負けたことが ない…お前にも 負けぬ！' },
+    'dungeon.voidRift.boss.defeat': {
+      en: 'The Null Devourer shrinks into a tiny point of light and is gone... The world stops shaking.',
+      ja: 'きょむのほしょくしゃが ちいさな ひかりに なって きえた…せかいの ゆれが おさまった。',
+      kj: '虚無の捕食者が 小さな 光に なって 消えた…世界の 揺れが 収まった。' }
   };
   // [from, to] in the order they run. en: English; ja: kana (and kana left in kanji mode); kj: kanji only.
   var W_TERMS = {
@@ -1200,7 +1356,8 @@
       [/かいふく し(ますか|ました)/g, 'かいふくし$1'], [/G で /g, 'Gで '], [/ていさつ している/g, 'ていさつしている'], [/たんけんして くれる/g, 'たんけんしてくれる'],
       [/(あか|あお|みどり|きいろ|むらさき|\{color\})すいしょうが/g, '$1の すいしょうが'], [/HPを(?=\d)/g, 'HPを '],
       [/(みなみにし|にし|ひがし|きた|みなみ)にある/g, '$1に ある'],
-      [/みなみにし/g, 'なんせい'], [/みなみひがし/g, 'なんとう']],      // 南西, 南東: the readings the Acts 2-5 rows already use
+      [/みなみにし/g, 'なんせい'], [/みなみひがし/g, 'なんとう'],
+      [/きょむのほうしょくしゃ/g, 'きょむのほしょくしゃ'], [/てつこうせき/g, 'てっこうせき']],             // T3: 捕食者 reads ほしょくしゃ, 鉄鉱石 てっこうせき (the kana table had ほうしょくしゃ, てつこうせき)      // 南西, 南東: the readings the Acts 2-5 rows already use
     kj: [[/暗闇の洞窟/g, '霧の洞窟'], [/海岸の珊瑚礁/g, '珊瑚の岩場'], [/珊瑚礁/g, '珊瑚の岩場'], [/アイアンキープ要塞/g, 'アイアンキープ'],
       [/炎のマント/g, 'マグマのマント'], [/鍛冶師/g, '鍛冶の親方'], [/知恵のクリスタル/g, '算数のクリスタル'], [/古代 神殿/g, '古代神殿'],
       [/叡智の冠/g, '知恵の冠'], [/魔物が 手ごわい/g, 'モンスターが 手ごわい'], [/皮の鎧/g, '革の鎧'], [/皮で 作った鎧/g, '革で 作った鎧'], [/皮の帽子/g, '革の帽子'],
@@ -1213,7 +1370,8 @@
       [/は(\d+|\{value\})HP回復した/g, 'は $1HP 回復した'], [/は毒で(\d+|\{damage\})ダメージ/g, 'は 毒で $1 ダメージ'],
       [/は力を溜めている/g, 'は 力を ためている'], [/は激怒した！攻撃力が上がった/g, 'は 激しく 怒った！攻撃力が 上がった'],
       [/聳え/g, 'そびえ'], [/煌め/g, 'きらめ'],        // one spelling per word: the tables already write そびえ立つ and きらめく elsewhere
-      [/(南西|西|東|北|南)にある/g, '$1に ある']]
+      [/(南西|西|東|北|南)にある/g, '$1に ある'],
+      [/氷の君主/g, 'フロストモナーク']]                             // T3: the kanji name bar said 氷の君主, every kanji story line フロストモナーク
   };
   // T2. PHRASE SPACES (UJ-02). Each entry is a phrase as it should read; the same text WITHOUT its spaces is what a
   // table has, and is replaced wherever it stands (after the terms above). ja runs in kanji mode too.
