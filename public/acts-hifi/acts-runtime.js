@@ -231,7 +231,8 @@
   // ---------------------------------------------------------------- hooks for dq-tiles.js
   // Every position argument is canonical solver px (48 per cell); packs are 32 per cell.
   function cellAct(tx, ty) { return (CELL && tx >= 0 && ty >= 0 && tx < GW && ty < GH) ? CELL[ty * GW + tx] : 0; }
-  function artCell(tx, ty) { var a = cellAct(tx, ty); return a > 1 && READY[a] === 1; }
+  // A portal isle's cells (0..39) are not the overworld's north-west corner: no act's art owns anything there (STORY, 22 Dec 2026).
+  function artCell(tx, ty) { var a = cellAct(tx, ty); if (!(a > 1 && READY[a] === 1)) return false; var s = scene(); return !(s && /Isles$|Peaks$|TempleIsle$|Realm$/.test(s.currentMapId || '')); }
   function hold(x, y) {
     if (!M) {                                                    // index still on its way: hold outside Act 1's rectangle
       var hx = Math.floor(x / 48), hy = Math.floor(y / 48);
@@ -789,6 +790,9 @@
   var AUTO = ['stormPass', 'kikisRescue', 'shadowGate', 'desertGate', 'magmaPath', 'volcanicGate', 'portalRelics', 'finalBattle'];
   var AUTO_END = { stormPass: 1, shadowGate: 1, desertGate: 1, magmaPath: 1, volcanicGate: 1, portalRelics: 1, finalBattle: 1 };
   var VISIT_BOSS = { hauntedForest: 'phantomStag', voidRift: 'nullDevourer' };    // dungeons no quest gates: cleared = visited
+  // STORY (22 Dec 2026): errands to fetch or clear something. The bundle ticks a `visit` step as she steps in at the door, so
+  // she could turn round and be thanked for cargo she never found ("Clear the Coastal Reef"). These count once the boss is down.
+  var CLEAR_BOSS = { coastalReef: 'coralTitan', scorchedRuins: 'ashenGuardian', emberMines: 'magmaBeetleKing' };
   var QASK = { crystalCaveGate: 'npc.sage.postQuest' };                             // a bundle line that fits
   var SIDE = { demonBarracksQuest: 1, kikisResolve: 1 };                             // OPTIONAL (c1): never steer the compass
   var QAFTER = { portalRelics: { quests: ['volcanicGate'], flag: 'compass.visited.lastBastion' } };   // OPTIONAL (c1): replaces the table's prerequisites
@@ -850,6 +854,7 @@
       for (var j = 0; j < d.objectives.length; j++) {
         var o = d.objectives[j], need = o.count || 1, have = pr[o.targetId] || 0, want = have;
         if (o.type === 'defeat' && need === 1) { var dn = bossDown(o.targetId); if (dn && have < 1) want = 1; else if (!dn && auto && have > 0) want = 0; }
+        else if (o.type === 'visit' && CLEAR_BOSS[o.targetId]) want = bossDown(CLEAR_BOSS[o.targetId]) ? Math.max(have, need) : 0;
         else if (o.type === 'visit' && VISIT_BOSS[o.targetId] && bossDown(VISIT_BOSS[o.targetId]) && have < need) want = need;
         if (want !== have) { pr[o.targetId] = want; n++; }
       }
@@ -1120,6 +1125,23 @@
   // W_TERMS give ONE name to a thing the bundle calls by several (docs: autoloop/day4/words/REPORT-T.md).
   // Both are checked by scripts/auto/checks/words.cjs. The kill switch (qok-multiact-hifi=0) removes them.
   var W_FIX = {
+    // STORY (22 Dec 2026): lines that sent a child the wrong way or told of things that have not happened yet. The needle
+    // points at the next stop, not at north, and neither map nor compass shows inside a town. The three .act3 lines are
+    // spoken from the fall of the Shadow Cave's dragon on, before the desert has been reached.
+    'npc.elder.gaveMap': {
+      en: 'When you leave the village, look at the top of the screen. The map shows where you are. The gold needle of the compass points to the place you should go next. Follow it, young hero!',
+      ja: 'むらを でたら がめんの うえを みるのじゃ。ちずで いま いる ばしょが わかるぞ。コンパスの きんの はりは つぎに いく ばしょを さしておる。はりの ほうへ すすむのじゃ、ゆうしゃよ！',
+      kj: '村を 出たら 画面の 上を 見るのじゃ。地図で 今 いる 場所が わかるぞ。コンパスの 金の 針は 次に 行く 場所を 指しておる。針の 方へ 進むのじゃ、勇者よ！' },
+    'npc.elder.greeting.act3': { en: 'You beat the dragon of the Shadow Cave! Now go to the desert, far to the northeast. Look for the town of Oasis Haven.',
+      ja: 'かげのどうくつの ドラゴンを たおしたか！つぎは ほくとうの さばくじゃ。とおいが、オアシスのやかたと いう まちを さがすのじゃ。', kj: '影の洞窟の ドラゴンを 倒したか！次は 北東の 砂漠じゃ。遠いが、オアシスの館と いう 町を 探すのじゃ。' },
+    'npc.villager1.act3': { en: 'You beat a real dragon?! You are amazing!', ja: 'ほんものの ドラゴンを たおしたの？すごいね！', kj: '本物の ドラゴンを 倒したの？凄いね！' },
+    'npc.villager2.act3': { en: 'I heard the mountains are safe now. Amazing!', ja: 'やまが あんぜんに なったって！すごい！', kj: '山が 安全に なったって！凄い！' },
+    // After the Haunted Forest this step stays open for two whole acts, and the compass leads on past it: say where she is.
+    'quest.kikisRescue.obj2': { en: 'Find Kiki in Greenhollow or Haven\'s Edge', ja: 'キキを さがす（グリーンホロウむらか あんそくのふち）', kj: 'キキを 探す（グリーンホロウ村か 安息の淵）' },
+    'npc.fisherman': { en: 'I lost my best rod in the old cellar west of the village. Something big moved in down there... a giant crab, maybe?',
+      ja: 'にしの ふるい ちかしつに だいじな つりざおを わすれちまってな。なんか おおきなのが おるらしい…おおガニかもしれん。', kj: '西の 古い 地下室に 大事な 釣り竿を 忘れちまってな。何か でかいのが おるらしい…大ガニかもしれん。' },
+    'npc.wisewoman': { en: 'The Misty Grotto lies to the west. Defeat the Giant Toad there to unseal the Crystal Cave to the north. That\'s where the first crystal shard awaits!',
+      ja: 'にしに きりのどうくつが あるの。おおガエルを たおせば きたの すいしょうのどうくつの ふういんが とけるわ。さいしょの クリスタルのかけらは そこよ。', kj: '西に 霧の洞窟が あるの。大ガエルを 倒せば 北の 水晶の洞窟の 封印が 解けるわ。最初の クリスタルのかけらは そこよ。' },
     'npc.mercenary': { kj: '山賊の 親分が 東の 洞窟に 隠れているらしい。みんな 探したが 見つからなかった。隠し部屋が あるに ちがいない。罠も たくさん しかけてあるそうだ。気をつけろ。' },
     'npc.skyKeeper': {                                             // T3: + the storm terrace rule (storm-terrace.js: a stone glows before its strike)
       en: 'The Storm Sentinel guards the Gale Shield at the top of the Spire. On the open terrace, a stone glows just before lightning hits it. Step off the glowing stones!',
@@ -1402,7 +1424,7 @@
       'メイスを 持った', '見た目 以上に', '滅ぼした ものを', '黒い ガラスは', '枝の 間から', '灰の 中で', '探索 できるほど', 'この 地域への', '弱く なったみたい', '鉄の 山じゃ',
       '見えた 時には', '変えた 者', 'こんな もの', '次の 国へ', 'この 俺に', 'この 剣は', 'この 剣を', 'この 下の', 'その 先に', '息を する', '渦を 巻く',
       'は 毒の 霧を 放った', 'は バリアを 張った', 'の バリアが 消えた', '氷の 上を', '冒険の 記録を', '霧が 晴れた', '大ガエルが 倒れ', '道が 開けた', '冷たい 風が',
-      'トリップワイヤーを 切った', '罠は 解除された', '古の 学問を', 'この 大陸の', 'この 世界で', '開けた 場所へ', '結晶と なって']
+      'トリップワイヤーを 切った', '罠は 解除された', '古の 学問を', 'この 大陸の', '開けた 場所へ', '結晶と なって']
   };
   // T2. B13 / W52: a battle sentence carries the monster's name as plain text ("Dark Knight appeared!"), and two
   // monsters had that name. While the battle on screen is with one of these, its old name reads as the new one.

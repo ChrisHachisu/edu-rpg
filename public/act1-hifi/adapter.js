@@ -402,31 +402,32 @@ function installTownLoadingHold(scene) {
 }
 
 // Full frozen strings for exactly intro.elder5 and npc.elder.greeting in EN/kana/kanji.
-// Darkfang is south of relocated Greenhollow. Other east/west instructions stay untouched.
+// Story audit 22 Dec 2026: the first words of the game must name the place the compass points at. That is Millbrook
+// (Professor Sage's quest); the Misty Grotto, which these lines named first, is the last boss dungeon but one of Act 1.
 const ELDER_DIRECTION_TEXT = new Map([
   [
     "Head east to the Darkfang Grotto first. Buy supplies at the shop before you leave. The fate of all knowledge rests with you!",
-    "Head south to the Misty Grotto first. Buy supplies at the shop before you leave. The fate of all knowledge rests with you!"
+    "Go south to Millbrook first, and talk to Professor Sage. Buy supplies at the shop before you leave. The fate of all knowledge rests with you!"
   ],
   [
     "まずは ひがしの きりのどうくつへ むかえ。おみせで じゅんびしてから でかけるのじゃぞ。ちしきの うんめいは おまえに かかっておる！",
-    "まずは みなみの きりのどうくつへ むかえ。おみせで じゅんびしてから でかけるのじゃぞ。ちしきの うんめいは おまえに かかっておる！"
+    "まずは みなみの ミルブルックへ いって、セージせんせいに はなすのじゃ。おみせで じゅんびしてから でかけるのじゃぞ。ちしきの うんめいは おまえに かかっておる！"
   ],
   [
     "まずは 東の 霧の洞窟へ 向かえ。お店で 準備してから 出かけるのじゃぞ。知識の 運命は お前に かかっておる！",
-    "まずは 南の 霧の洞窟へ 向かえ。お店で 準備してから 出かけるのじゃぞ。知識の 運命は お前に かかっておる！"
+    "まずは 南の ミルブルックへ 行って、セージ先生に 話すのじゃ。お店で 準備してから 出かけるのじゃぞ。知識の 運命は お前に かかっておる！"
   ],
   [
     "Be safe, hero. Head east toward the Darkfang Grotto. Defeat its guardian to prove your worth and open the path to the Crystal Cave!",
-    "Be safe, hero. Head south toward the Misty Grotto. Defeat its guardian to prove your worth and open the path to the Crystal Cave!"
+    "Be safe, hero. First talk to Professor Sage in Millbrook, to the south. When you are strong enough, beat the Giant Toad in the Misty Grotto. That opens the path to the Crystal Cave!"
   ],
   [
     "きをつけるのじゃ ゆうしゃよ。ひがしの きりのどうくつへ むかうのじゃ。ボスを たおせば すいしょうのどうくつへの みちが ひらくぞ！",
-    "きをつけるのじゃ ゆうしゃよ。みなみの きりのどうくつへ むかうのじゃ。ボスを たおせば すいしょうのどうくつへの みちが ひらくぞ！"
+    "きをつけるのじゃ ゆうしゃよ。まずは みなみの ミルブルックで セージせんせいに はなすのじゃ。つよく なったら きりのどうくつの おおガエルを たおせ。 すいしょうのどうくつへの みちが ひらくぞ！"
   ],
   [
     "気をつけるのじゃ 勇者よ。東の 霧の洞窟へ 向かうのじゃ。ボスを 倒せば 水晶の洞窟への 道が 開くぞ！",
-    "気をつけるのじゃ 勇者よ。南の 霧の洞窟へ 向かうのじゃ。ボスを 倒せば 水晶の洞窟への 道が 開くぞ！"
+    "気をつけるのじゃ 勇者よ。まずは 南の ミルブルックで セージ先生に 話すのじゃ。強く なったら 霧の洞窟の 大ガエルを 倒せ。 水晶の洞窟への 道が 開くぞ！"
   ]
 ]);
 function patchElderDirection(scene) {
