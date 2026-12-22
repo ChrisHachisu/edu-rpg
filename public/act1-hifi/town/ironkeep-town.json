@@ -26,6 +26,7 @@
   "axis": "south",
   "note": "toX/toY = overworld exit cell from exits.json (tools/apply_exits.py), not maps.ts."
  },
+ "occluders": [{"id": "shop-counter", "baseY": 51.8, "polygon": [[41.0, 51.1], [45.2, 51.65], [45.2, 53.6], [41.0, 53.6]]}],
  "shopId": "ironkeep",
  "shopCounter": [
   43.0,
@@ -71,18 +72,17 @@
   {
    "id": "blacksmith",
    "cellOld": [18.28, 18.28],
-   "space": [20, 27, 10],
-   "spaceMax": 15,
-   "spaceNote": "2026-11-27 (design review T4): he stands in the middle of the forge street, 36 px deep, in front of the quench trough (a step back would stand him on the trough). A full body's space closed the street, so his `space` ends 10 px south of his feet and `spaceAlso` is the body he had before (10 px round, 7 px south): from either side the hero stops a body away, below him she comes no nearer than she did, and passing there her sprite still overlaps his by up to `spaceMax` px.",
-   "spaceAlso": [10, 10, 17, 10],
+   "space": [20, 18, 30],
+   "spaceNote": "2026-12-22: 18 px north instead of 27, so the way behind him stays open (no slit).",
    "cellNote": "2026-11-27 (FT2, review of the town changes): 5 px (0.34 cells) back, to the foot of the quench trough: under the round body of before the street was 3 to 4 px wide at one point; it is 8 px now.",
    "dialogueKey": "npc.blacksmith",
    "nameKey": "npc.blacksmith.name",
    "sheet": "town/npc/ironkeep-blacksmith-4x3-64.png",
    "cell": [
-    18.28,
-    17.94
+    11.8,
+    19.3
    ],
+   "cellNote2": "2026-12-22 (audit: hard to see): his brown clothes were lost against the trough and the sword rack. He stands at the west end of the forge street, on open cobbles, out of everyone's way.",
    "mapsTs": [
     4,
     4
@@ -110,12 +110,14 @@
    "id": "shopkeeper",
    "dialogueKey": "npc.shopkeeper",
    "nameKey": "npc.shopkeeper.name",
-   "sheet": "town/npc/ironkeep-shopkeeper-4x3-64.png",
+   "sheet": "town/npc/frostwatch-shopkeeper-4x3-64.png",
+   "space": [20, 27, 30],
+   "spaceNote": "a full body in front, so the hero stops at the bench's foot",
    "cell": [
     43.0,
-    51.2
+    51.75
    ],
-   "_note": "behind the painted counter; the hero talks across it from shopCounter",
+   "_note": "2026-12-22 (audit: hard to see): stood ON the bench, brown on brown, as a twin of Gordo next door. Now behind the bench (see occluders) in the snow-country shopkeeper's teal coat; the hero talks across it from shopCounter",
    "name": "Shopkeeper",
    "text": "Welcome to my shop! Take a look around."
   }
