@@ -62,6 +62,16 @@ async function one(isle, d) {
     await page.keyboard.down(edge.key); await page.waitForTimeout(900); await page.keyboard.up(edge.key); await page.waitForTimeout(400); const p1 = await L.pos(page); await S.shot(`${isle}-blocked`);
     stop = { edge, p0: [p0.x, p0.y], p1: [p1.x, p1.y] }; }
   S.rec(`${isle}: walking into a blocked cell (${edge ? edge.wall : '-'}) from open ground does not move her`, !!stop && stop.p0[0] === edge.at[0] && stop.p0[1] === edge.at[1] && stop.p1[0] === edge.at[0] && stop.p1[1] === edge.at[1], stop);
+  // ---- 2b. a real random fight on the isle (her step count set high, the dice left alone: a fixed Math.random breaks the
+  //          battle scene's own text objects, on any map), won by answering; then back on the painting
+  await S.ev(() => { const em = window.__GAME_STATE__.encounterManager; delete em.onStep; em.stepsSinceLastEncounter = 99;
+    const g = window.__PHASER_GAME__, s = g.scene.getScene('WorldMapScene'); (async () => { for (let i = 0; i < 120 && !g.scene.isActive('BattleScene'); i++) { const cx = s.heroTileX, cy = s.heroTileY;
+      await window.__P.walk((x, y) => (x !== cx || y !== cy) && s.mapData[y][x] <= 1, 'portal-overworld', { enter: false, maxSteps: 2 }).catch(() => {}); await new Promise(r => setTimeout(r, 120)); } })(); });
+  const fight = await S.fight(150000); await page.waitForTimeout(2500); await S.inject(); await L.noEncounters(page); await S.dismissAll(); await page.waitForTimeout(500); await S.shot(`${isle}-after-fight`);
+  const af = await S.ev(() => { const s = window.__PHASER_GAME__.scene.getScene('WorldMapScene'), I = window.__QOK_ISLES__, md = s.mapData; let bad = 0;
+    for (let y = 0; y < md.length; y++) for (let x = 0; x < md[0].length; x++) { const t = md[y][x]; if (t === 1 || t === 6 || t === 7 || t === 9) continue; if ((t === 0) !== I.free(x, y) || (t !== 0 && t !== 4)) bad++; }
+    return { map: s.currentMapId, active: window.__PHASER_GAME__.scene.getScenes(true).map(s => s.scene.key), shown: I.shown(), bad, plates: s.children.list.filter(c => c.texture && /^acts_isle_/.test(c.texture.key) && c.visible).length, tile: md[s.heroTileY][s.heroTileX], pines: s.children.list.filter(c => c.type === 'Container' && c.depth === 5).map(c => c.list.length) }; });
+  S.rec(`${isle}: a real random fight starts on the isle, is won, and she is back on the painting with the mask still in the grid`, fight.entered && fight.won && af.map === isle && af.shown && af.bad === 0 && af.plates === 1 && af.tile <= 1 && af.pines.every(n => n === 0), { fight, af });
   // ---- 3. encounters: the bundle's roll is listened to on the 26 steps of road to the village (asked with a low dice roll,
   //         then declined, so no fight starts under the walker); judged once she is in the village
   await S.ev(() => { const em = window.__GAME_STATE__.encounterManager, orig = Object.getPrototypeOf(em).onStep, rnd = Math.random, T = window.__isleEnc = { calls: 0, hits: 0, zone: null, monster: null };

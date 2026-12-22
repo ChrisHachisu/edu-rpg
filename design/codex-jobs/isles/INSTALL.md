@@ -24,8 +24,8 @@ State on 22 Dec 2026 (workers ISLES, then ISLERT). Tested = run here; UNVERIFIED
 
 ## What is tested (in the rendered game, one Chromium, stand-in pictures = the layout guides, put into a cloud dist
 by `tools/standin_dist.sh`; nothing of the stand-in is in public/)
-- PASS `scripts/auto/checks/isles.cjs`, 25 of 25: portal -> isle (plate drawn, no pines/peaks/canopy/props, painting
-  there from the first frames) -> mask in the engine's grid, a blocked cell stops her -> encounter roll runs -> corner
+- PASS `scripts/auto/checks/isles.cjs`, 26 of 26: portal -> isle (plate drawn, no pines/peaks/canopy/props, painting
+  there from the first frames) -> mask in the engine's grid, a blocked cell stops her -> a real random fight, won, back on the painting -> encounter roll runs -> corner
   map and full map show the painting under the fog -> road to the village -> she arrives at the gate spot -> walks,
   talks to the villager, is healed, opens and leaves the shop, saves -> out by the gate onto the isle's road -> road to
   the dungeon mouth -> in -> out -> portal -> overworld. Also: a save standing where the painting has sea is put on
