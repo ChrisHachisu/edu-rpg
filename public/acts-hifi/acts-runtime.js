@@ -1031,6 +1031,9 @@
       if (SIDE[d.id]) continue;                           // OPTIONAL (c1): a side quest of Act 5
       if (d.id === 'crystalCaveGate' && ready) continue;  // OPTIONAL (c2): the report waits; the story leads on to Ironkeep
       if (!ready && act > 0 && d.act < act) continue;     // an unfinished errand of an earlier act
+      // The Giant Crab is beaten but not five small crabs yet: the needle stayed on the finished cellar behind her, over
+      // Sage's quest. Crabs also live by Port Sapphire, on the reef and in the Crystal Cave, so the story leads on.
+      if (d.id === 'kikisChallenge' && !ready && bossDown('giantCrab')) continue;
       if (d.id === 'kikisChallenge' && ready && act > 1) { if (act === 5 && (t = doorAt('havensEdge'))) return t; continue; }
       if (d.id === 'gordosOre' && !ready && (pr.ironOre || 0) < 3 && (t = doorAt('ironMine'))) return t;
       // OPTIONAL (c1): The Four Relics names bosses the bundle cannot place, so it fell through to the story chain, which
@@ -1204,6 +1207,8 @@
     // B13 / W52: two monsters were both "Dark Knight" (and both 暗黒騎士). The silver one in the wastes is renamed;
     // battle sentences are handled by W_FOE below (this row answers the name bar's own lookup).
     'monster.knight': { en: 'Rogue Knight', ja: 'はぐれきし', kj: 'はぐれ騎士' },
+    // A quick right answer takes 40% off the blow, and the next line gives the damage: "blocked the blow! 3 damage!" said both.
+    'battle.enemyDamageReduced': { en: 'Quick answer! That made the blow much weaker!', ja: 'すばやい こたえで ダメージが ぐっと へった！', kj: '素早い 答えで ダメージが ぐっと 減った！' },
     // The enemy's quiz: Enter reads Defend, so the prompt says defend too (it said "dodge").
     'quiz.answerToDefend': { en: 'A fragment of lost knowledge appears! Answer to defend!' },
     // W29 / W30: the Desert Tomb rule today is glyph-plates.js (the tablet shows the order; a wrong plate wakes the
