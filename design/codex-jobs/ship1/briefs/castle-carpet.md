@@ -1,0 +1,4 @@
+Paint one game prop for the final room of a children's fantasy RPG. The attached image is the painted floor of that room (its flat red carpet and simple throne are what you are replacing): match its stone detail, light direction and three-quarter top-down view, realistic painted finish, never flat or cartoonish.
+A long ceremonial carpet seen straight from above, running from top to bottom of a portrait image: heavy worn dark-red cloth with a woven pattern, frayed gold borders on the left and right, faint folds and scuffs. The strip must repeat from top to bottom without a visible join: it runs off the top and bottom edges, with margin only left and right.
+Background: one flat pure magenta (#FF00FF), no magenta on the prop, no cast shadow, no text, clear margin on all sides unless said otherwise.
+Save it exactly as: @@OUT@@
