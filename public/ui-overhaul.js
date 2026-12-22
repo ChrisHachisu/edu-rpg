@@ -2972,7 +2972,7 @@ window.__QOK_D4_UI__ = true;
     // spread vertically: title group at top, big hero in the middle, action buttons in the bottom thumb zone
     var h = '<div class="t-screen">' +
         '<div class="t-head">' +
-          '<div class="title-kicker">✦ &nbsp;Quest of Knowledge&nbsp; ✦</div>' +
+          (ja ? '<div class="title-kicker">✦ &nbsp;Quest of Knowledge&nbsp; ✦</div>' : '') +   // the English name over the Japanese one; in English it said the same title twice (AUDIT 22 Dec)
           '<div class="title-name">' + esc(Z('title.gameName')) + '</div>' +
           '<div class="scene-s">' + esc(Z('title.subtitle')) + '</div>' +
         '</div>' +
