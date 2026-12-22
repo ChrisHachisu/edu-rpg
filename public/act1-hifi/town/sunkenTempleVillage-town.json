@@ -1,0 +1,97 @@
+{
+ "_comment": "sunkenTempleVillage: installed by scripts/acts/install_isles.py from village-sunkenTempleVillage-try3.png. People borrow oasisHaven sheets until the village has its own.",
+ "id": "sunkenTempleVillage",
+ "nameKey": "map.sunkenTempleVillage",
+ "screen": "town/sunkenTempleVillage-screen.png",
+ "walkable": "town/sunkenTempleVillage-walkable.json",
+ "cells": 40,
+ "artPxPerCell": 30,
+ "worldPxPerCell": 16,
+ "startCell": [
+  20.0,
+  36.0
+ ],
+ "savePoint": [
+  20.0,
+  19.5
+ ],
+ "exit": {
+  "cell": [
+   20.0,
+   39.5
+  ],
+  "targetMapId": "sunkenTempleIsle",
+  "toX": 10,
+  "toY": 21,
+  "axis": "south",
+  "note": "the road cell south of the isle village tile (10,20)"
+ },
+ "shopId": "sunkenTempleVillage",
+ "shopCounter": [
+  31.25,
+  33.5
+ ],
+ "npcs": [
+  {
+   "id": "healer",
+   "dialogueKey": "npc.healer",
+   "nameKey": "npc.healer.name",
+   "sheet": "town/npc/oasisHaven-healer-4x3-64.png",
+   "cell": [
+    7.4,
+    33.7
+   ],
+   "mapsTs": [
+    3,
+    12
+   ],
+   "name": "Healer"
+  },
+  {
+   "id": "templeScholar",
+   "dialogueKey": "npc.templeScholar",
+   "nameKey": "npc.templeScholar.name",
+   "sheet": "town/npc/oasisHaven-archaeologist-4x3-64.png",
+   "cell": [
+    30.0,
+    12.4
+   ],
+   "mapsTs": [
+    12,
+    5
+   ],
+   "name": "Temple Scholar"
+  },
+  {
+   "id": "shopkeeper",
+   "dialogueKey": "npc.shopkeeper",
+   "nameKey": "npc.shopkeeper.name",
+   "sheet": "town/npc/oasisHaven-shopkeeper-4x3-64.png",
+   "cell": [
+    31.25,
+    31.5
+   ],
+   "mapsTs": [
+    12,
+    12
+   ],
+   "name": "Shopkeeper"
+  }
+ ],
+ "doors": [
+  {
+   "id": "healer",
+   "cell": [
+    7.4,
+    33.7
+   ]
+  },
+  {
+   "id": "shop",
+   "cell": [
+    31.25,
+    33.5
+   ]
+  }
+ ]
+}

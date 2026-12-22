@@ -114,6 +114,13 @@ def road_cells(work, cells, M, n):
         out = [tuple(b0)]
         while out[-1] != tuple(a0): out.append(prev[out[-1]])
         return out[::-1]
+    if M.get('roadCorners'):                                                           # sand and paving of one colour: the road's corners by eye, straight between them, and every cell of it must be open
+        road = []
+        for (x0, y0), (x1, y1) in zip(M['roadCorners'], M['roadCorners'][1:]):
+            k = max(abs(x1 - x0), abs(y1 - y0)); [road.append(c) for c in ([x0 + (x1 - x0) * i // k, y0 + (y1 - y0) * i // k] for i in range(k + 1)) if c not in road]
+        shut = [c for c in road if not cells[c[1], c[0]]]
+        if shut: print('road cells that are not open:', shut); return None, 0.0, roadpx
+        return road, float(np.mean([share[y, x] >= 0.3 for x, y in road])), roadpx
     A = M['arrive']; p1 = path(A['portal'], A['village']); p2 = path(A['village'], A['dungeon'])
     if not p1 or not p2: return None, 0.0, roadpx
     road = []; [road.append(list(c)) for c in p1 + p2 if list(c) not in road]
@@ -139,6 +146,7 @@ def isle(isle_id, src, fix, out, marks=None):
         for x, y in M.get('open', []) + list(M['arrive'].values()): walk[y * 24 + 20:y * 24 + 30, x * 24 + 5:x * 24 + 19] = True      # her feet's strip in that cell, and a little round it
         for x, y in M.get('block', []): walk[y * 24 + 20:y * 24 + 30, x * 24 + 5:x * 24 + 19] = False
         for x0, y0, x1, y1 in M.get('blockRects', []): walk[y0 * 24:(y1 + 1) * 24 + 8, x0 * 24:(x1 + 1) * 24] = False   # a plateau top that reads as ground
+        for x0, y0, x1, y1 in M.get('blockPx', []): walk[y0 // 2:(y1 + 1) // 2, x0 // 2:(x1 + 1) // 2] = False    # one painted object, in px of the shifted 1920 px plate: stone standing on ground of its own colour
         A = M['arrive']; c0 = soles(walk, n); lab, _ = ndi.label(c0)
         ids = {k: int(lab[A[k][1], A[k][0]]) for k in ('portal', 'village', 'dungeon')}
         road, paved, roadpx = road_cells(work, c0, M, n) if len(set(ids.values())) == 1 and 0 not in ids.values() else (None, 0.0, None)
@@ -191,6 +199,7 @@ def qa_marks(work, walk, road, M, path):
     a = np.asarray(work.convert('RGB')).astype(np.float32); a[~walk] = a[~walk] * 0.55 + np.array([255, 40, 40]) * 0.45
     im = Image.fromarray(a.astype(np.uint8)).resize((1920, 1920), Image.NEAREST); dr = ImageDraw.Draw(im)
     for i in range(41): dr.line((i * 48, 0, i * 48, 1920), fill=(0, 0, 0)); dr.line((0, i * 48, 1920, i * 48), fill=(0, 0, 0))
+    for y, x in np.argwhere(soles(walk, 40)): dr.rectangle((x * 48 + 14, y * 48 + 48, x * 48 + 34, y * 48 + 53), fill=(0, 255, 0))     # the cells she can stand on: green bar at her soles
     for x, y in road: dr.ellipse((x * 48 + 18, y * 48 + 44, x * 48 + 30, y * 48 + 56), fill=(255, 230, 0), outline=(0, 0, 0))
     for k, col in (('portal', (0, 200, 255)), ('village', (255, 120, 0)), ('dungeon', (200, 0, 255))):
         x, y = M[k]; dr.rectangle((x * 48 + 2, y * 48 + 2, x * 48 + 46, y * 48 + 46), outline=col, width=4)
@@ -246,7 +255,15 @@ def village(vil, src, fix, out, marks=None):
     work = im.resize((Wd, Wd), Image.LANCZOS)                                                    # classify at world px (16 per cell)
     guide = np.asarray(Image.open(os.path.join(PKG, 'guides', vil + '-guide.png')).convert('RGB').resize((Wd, Wd), Image.NEAREST)).astype(int)
     lane = np.abs(guide - 214).sum(-1) < 30
-    walk = classify(work, ndi.binary_erosion(lane, iterations=6), ndi.binary_erosion(~lane, iterations=8), Image.open(fix) if fix else None)
+    ws, ss = ndi.binary_erosion(lane, iterations=6), ndi.binary_erosion(~lane, iterations=8)
+    if 'openRects' in M:                                                                          # the painter left the layout guide: colour samples by eye instead (cells, inclusive), and only paving inside groundRects is ground
+        def rects(key, m):
+            for x0, y0, x1, y1 in M.get(key, []): m[int(y0 * wpc):int(y1 * wpc), int(x0 * wpc):int(x1 * wpc)] = True
+            return m
+        ws, ss = rects('openRects', np.zeros((Wd, Wd), bool)), rects('solidRects', np.zeros((Wd, Wd), bool))
+    walk = classify(work, ws, ss, Image.open(fix) if fix else None)
+    if M.get('groundRects'):
+        walk &= rects('groundRects', np.zeros((Wd, Wd), bool)); hl, k = ndi.label(~walk); size = np.bincount(hl.ravel()); walk |= size[hl] < 40    # specks inside the paving are cobbles, not objects
     walk[:3] = False; walk[:, :3] = False; walk[:, -3:] = False                                    # one way out: the bottom edge only
     if base:                                                                                      # the crystal's stone base is solid: she saves standing in front of it
         yy, xx = np.mgrid[0:Wd, 0:Wd]; walk[((xx - base[0] * wpc) / (base[2] * wpc)) ** 2 + ((yy - (base[1] - 0.45) * wpc) / (0.55 * wpc)) ** 2 <= 1] = False

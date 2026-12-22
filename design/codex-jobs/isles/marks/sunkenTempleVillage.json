@@ -1,0 +1,49 @@
+{
+ "_comment": "Filled in by eye from village-sunkenTempleVillage-try3. No save crystal was painted, so the game's own save-point prop is set into the wide middle of the square, not in the lane; its base is solid. The scholar stands on the paving by the top right house, the healer in front of her porch. groundRects: the paving inside its mossy kerbs (kerbs, canals and walls are never ground); inside them the paint decides, so pots, benches and planters stay solid and door mats are ground.",
+ "saveCrystal": {
+  "sprite": "public/props/dqprop-save-point-128.png",
+  "baseCell": [20.0, 18.8],
+  "heightCells": 3.4
+ },
+ "savePoint": [20.0, 19.5],
+ "villager": [30.0, 12.4],
+ "healer": [7.4, 33.7],
+ "groundRects": [
+  [1.9, 10.3, 11.3, 12.0],
+  [28.9, 10.3, 38.2, 12.0],
+  [3.0, 11.5, 37.1, 13.3],
+  [14.7, 13.2, 25.2, 24.0],
+  [13.5, 16.0, 26.5, 24.0],
+  [3.9, 21.9, 36.2, 23.95],
+  [17.2, 23.9, 22.6, 40],
+  [3.6, 32.8, 37.2, 34.3],
+  [6.5, 34.2, 33.6, 35.0]
+ ],
+ "openRects": [
+  [15, 13, 18, 24],
+  [22.3, 14, 25, 23],
+  [17.4, 25, 22.2, 39],
+  [5, 12, 16, 13.1],
+  [24, 12, 36, 13.1],
+  [8, 34, 16, 34.8],
+  [24, 34, 33, 34.8],
+  [5.0, 10.4, 6.6, 10.9],
+  [8.2, 33.0, 9.8, 33.4],
+  [7.1, 22.0, 8.6, 22.5]
+ ],
+ "solidRects": [
+  [0, 0, 1, 39],
+  [38.6, 14, 40, 40],
+  [5, 15, 11, 18],
+  [29, 16, 35, 20],
+  [4, 25, 14, 32],
+  [25, 26, 36, 32],
+  [15.4, 26, 16.4, 32],
+  [9, 36, 13, 37.5],
+  [5.6, 21, 6.3, 21.8],
+  [6.9, 31.8, 7.3, 32.9],
+  [13.0, 18.5, 13.25, 22],
+  [11, 32, 12.8, 32.7],
+  [26, 32, 35, 32.9]
+ ]
+}
