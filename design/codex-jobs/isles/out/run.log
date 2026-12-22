@@ -41,3 +41,23 @@
 2026-12-22T09:08:55Z START village-sunkenTempleVillage try3
 2026-12-22T09:09:31Z END   village-sunkenTempleVillage try3 rc=0 secs=36 files=0
 2026-12-22T09:09:36Z START isle-twilightRealm try1
+2026-12-22T09:12:02Z END   isle-twilightRealm try1 rc=0 secs=146 files=0
+2026-12-22T09:12:02Z START isle-twilightRealm try2
+2026-12-22T09:12:41Z END   isle-twilightRealm try2 rc=0 secs=39 files=0
+2026-12-22T09:12:41Z START isle-twilightRealm try2
+2026-12-22T09:14:53Z END   isle-twilightRealm try2 rc=0 secs=132 files=0
+2026-12-22T09:14:53Z START isle-twilightRealm try3
+2026-12-22T09:15:38Z END   isle-twilightRealm try3 rc=0 secs=45 files=0
+2026-12-22T09:15:38Z START village-twilightVillage try1
+2026-12-22T09:18:05Z END   village-twilightVillage try1 rc=0 secs=147 files=0
+2026-12-22T09:18:05Z START village-twilightVillage try2
+2026-12-22T09:18:39Z END   village-twilightVillage try2 rc=0 secs=34 files=0
+2026-12-22T09:18:40Z START village-twilightVillage try2
+2026-12-22T09:20:45Z END   village-twilightVillage try2 rc=0 secs=125 files=0
+2026-12-22T09:20:45Z START village-twilightVillage try3
+2026-12-22T09:22:53Z END   village-twilightVillage try3 rc=0 secs=128 files=0
+2026-12-22T09:22:55Z START isle-stormreachIsles try3
+2026-12-22T09:23:44Z END   isle-stormreachIsles try3 rc=0 secs=49 files=0
+2026-12-22T09:23:45Z START village-stormreachVillage try3
+2026-12-22T09:25:57Z END   village-stormreachVillage try3 rc=0 secs=132 files=0
+2026-12-22T09:26:05Z START isle-sunkenTempleIsle try3
