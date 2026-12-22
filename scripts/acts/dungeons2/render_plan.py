@@ -534,9 +534,159 @@ def rail_routes(plan, chars):
     return out
 
 
+# ── painted track (owner 10 Dec: the Codex mine-track tiles, review2 job 6b, try2) ──────────────
+# The painted tiles are drawn at about a third of the game's gauge (rails 28 px either side of the
+# centre of a 376 px tile, i.e. 0.074 cell, against RAIL_OFF 0.19 that the cart module uses), so a
+# whole tile cannot be stamped without either breaking the gauge or making each sleeper 1.2 cells
+# long. Instead the tile's parts are stamped along the same route polylines as before: the three
+# painted sleepers of the straight tile, 3-sliced so their rail plates land on +-RAIL_OFF and their
+# ends on the old sleeper length, and the painted rail cross-section swept along both rail lines.
+RAIL_ART = os.environ.get("D2_RAIL_ART", os.path.join(C.ROOT, "design", "codex-jobs", "review2", "out",
+                                                     "mine-track", "mine-track-try2.png"))
+RAIL_TILE = (30, 204, 373, 376)        # straight tile in the try2 sheet (x, y, w, h)
+RAIL_TIES = ((40, 100), (162, 221), (283, 346))   # x ranges of the three sleepers in the tile
+RAIL_Y = (161.0, 217.0)                # rail centre rows in the tile (the tile's gauge)
+RAIL_ROWS = (150, 173)                 # one rail's painted cross-section, top edge to dark underside (rail 1)
+RAIL_XS = ((100, 156), (224, 282))     # tile columns clear of sleepers, to average the rail profile over
+RAIL_SAT = 0.35                        # rail colour saturation kept from the tile (1 = the tile's rust)
+TIE_GAIN = 1.18                        # the tile's sleepers are darker than the floor's lamp-lit wood reads at 48 px
+_rail_art = None
+
+
+def rail_art():
+    """(sleepers, profile) cut from the painted tile, or None when the sheet is missing.
+    sleepers: list of (rgba float32 HxWx4, y0, y1) in tile rows; profile: rows x 3 float32."""
+    global _rail_art
+    if _rail_art is not None:
+        return _rail_art or None
+    if not os.path.exists(RAIL_ART):
+        _rail_art = False
+        return None
+    x0, y0, w, h = RAIL_TILE
+    t = np.asarray(Image.open(RAIL_ART).convert("RGB").crop((x0, y0, x0 + w, y0 + h))).astype(np.float32)
+    dirt = np.median(np.concatenate([t[:60].reshape(-1, 3), t[-50:].reshape(-1, 3)]), 0)
+    ties = []
+    for a, b in RAIL_TIES:
+        c = t[:, a:b]
+        far = np.sqrt(((c - dirt) ** 2).sum(-1)) > 38.0           # sleeper, plates and rails, not dirt
+        far[int(RAIL_ROWS[0]) - 4:int(RAIL_Y[1]) + 14] = True        # the rails between the plates count as sleeper
+        far = ndimage.binary_opening(far, iterations=2)
+        lab, n = ndimage.label(far)
+        if n == 0:
+            continue
+        big = lab == (1 + int(np.argmax(ndimage.sum(far, lab, range(1, n + 1)))))
+        big = ndimage.binary_fill_holes(big)
+        rows = np.where(big.any(1))[0]
+        al = ndimage.gaussian_filter(big.astype(np.float32), 0.8)
+        ties.append((np.dstack([np.clip(c * TIE_GAIN, 0, 255), al * 255.0]).astype(np.float32), float(rows.min()), float(rows.max() + 1)))
+    cols = np.concatenate([np.arange(a, b) for a, b in RAIL_XS])
+    prof = t[RAIL_ROWS[0]:RAIL_ROWS[1]][:, cols].mean(1)
+    # at 48 px a cell the rail is ~5 px wide and the tile's rust averages to brown: keep its light
+    # profile (bright top, dark underside) but pull the hue most of the way back to steel
+    g = prof.mean(1, keepdims=True)
+    prof = g + (prof - g) * RAIL_SAT
+    _rail_art = (ties, prof) if ties else False
+    return _rail_art or None
+
+
+def _stamp_tie(lay, tie, q, tan, half, thick, px):
+    """Alpha-over one painted sleeper into `lay` (H x W x 4 float, straight alpha 0..255).
+    q: centre in cells, tan: track direction; the sleeper runs across the track, `half` cells
+    either side, `thick` cells along it. Tile rows map piecewise: end -> -half, rail 1 -> -RAIL_OFF,
+    rail 2 -> +RAIL_OFF, end -> +half (the plates stay on the rails, the ends stretch or shrink)."""
+    img, ya, yb = tie
+    th, tw = img.shape[:2]
+    tx, ty = tan; n = max(1e-6, (tx * tx + ty * ty) ** 0.5); tx, ty = tx / n, ty / n
+    nx, ny = -ty, tx
+    r = (half + thick) * px + 2
+    cx, cy = q[0] * px, q[1] * px
+    X0, X1 = int(max(0, np.floor(cx - r))), int(min(lay.shape[1], np.ceil(cx + r) + 1))
+    Y0, Y1 = int(max(0, np.floor(cy - r))), int(min(lay.shape[0], np.ceil(cy + r) + 1))
+    if X1 <= X0 or Y1 <= Y0:
+        return
+    X, Y = np.meshgrid(np.arange(X0, X1, dtype=np.float32) + 0.5, np.arange(Y0, Y1, dtype=np.float32) + 0.5)
+    dx, dy = (X - cx) / px, (Y - cy) / px
+    al_, pp = dx * tx + dy * ty, dx * nx + dy * ny             # along the track, across it (cells)
+    r1, r2 = RAIL_Y
+    mid = (r1 + r2) * 0.5
+    sy = np.where(pp < -RAIL_OFF, r1 - (-pp - RAIL_OFF) / max(1e-6, half - RAIL_OFF) * (r1 - ya),
+         np.where(pp > RAIL_OFF, r2 + (pp - RAIL_OFF) / max(1e-6, half - RAIL_OFF) * (yb - r2),
+                  mid + pp / RAIL_OFF * (r2 - mid)))
+    sx = (tw - 1) * 0.5 + al_ / (2.0 * thick) * tw
+    ok = (sy >= 0) & (sy <= th - 1) & (sx >= 0) & (sx <= tw - 1) & (np.abs(pp) <= half) & (np.abs(al_) <= thick)
+    if not ok.any():
+        return
+    src = np.stack([ndimage.map_coordinates(img[..., k], [sy, sx], order=1, mode="nearest") for k in range(4)], -1)
+    a = (src[..., 3] / 255.0) * ok
+    dst = lay[Y0:Y1, X0:X1]
+    da = dst[..., 3] / 255.0
+    oa = a + da * (1 - a)
+    rgb = (src[..., :3] * a[..., None] + dst[..., :3] * (da * (1 - a))[..., None]) / np.maximum(oa, 1e-6)[..., None]
+    lay[Y0:Y1, X0:X1] = np.dstack([rgb, oa * 255.0])
+
+
 def draw_rails(plan, cfg, px, W, H):
     """Rails as a master-size RGBA layer: (trestle timbers,) sleepers, then the two rails.
-    Returns (rgba float array, trestle-cell mask at cell resolution) or None."""
+    Painted (the Codex track tiles, see rail_art) when the sheet is there, else drawn in code.
+    Returns a float RGBA array or None."""
+    art = rail_art() if not os.environ.get("D2_CODE_RAILS") else None
+    if art is None:
+        return _draw_rails_code(plan, cfg, px, W, H)
+    chars = set(cfg.get("rails", ""))
+    routes = rail_routes(plan, chars) if chars else []
+    if not routes:
+        return None
+    ties, prof = art
+    tres = set(cfg.get("trestle", ""))
+    rows = plan["rows"]
+    P = lambda q: (q[0] * px, q[1] * px)
+
+    def offs(pts, off):
+        o = []
+        for i, q in enumerate(pts):
+            a, b = pts[max(0, i - 1)], pts[min(len(pts) - 1, i + 1)]
+            tx, ty = b[0] - a[0], b[1] - a[1]; n = max(1e-6, (tx * tx + ty * ty) ** 0.5)
+            o.append(P((q[0] - ty / n * off, q[1] + tx / n * off)))
+        return o
+
+    lw = lambda cells: max(1, int(round(px * cells)))
+    under = Image.new("RGBA", (W, H), (0, 0, 0, 0))            # trestle beams stay code-drawn (no painted
+    d = ImageDraw.Draw(under)                                  # tile at the game's gauge; they sit under the deck)
+    for (cell, pts) in routes:
+        if rows[cell[1]][cell[0]] in tres:
+            for off in (-0.33, 0.33):
+                d.line(offs(pts, off), fill=(30, 20, 14, 255), width=lw(0.16), joint="curve")
+                d.line(offs(pts, off), fill=(86, 58, 36, 255), width=lw(0.10), joint="curve")
+    lay = np.asarray(under).astype(np.float32).copy()
+    for (cell, pts) in routes:                                  # painted sleepers, 3 a cell as before
+        on_t = rows[cell[1]][cell[0]] in tres
+        n = len(pts)
+        for k in ((1, 4, 7) if n == 9 else (2, 5, 8)):
+            a, b = pts[k - 1], pts[k + 1]
+            tie = ties[(cell[0] * 7 + cell[1] * 13 + k * 5) % len(ties)]
+            _stamp_tie(lay, tie, pts[k], (b[0] - a[0], b[1] - a[1]), 0.42 if on_t else 0.38, 0.082, px)
+    # rails: the painted cross-section swept along both rail lines, one 1 px line per profile row
+    rl = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(rl)
+    width = 0.105                                               # cells, dark underside included (was 0.10)
+    nrow = len(prof)
+    for (cell, pts) in routes:
+        for off in (-RAIL_OFF, RAIL_OFF):
+            for i in range(nrow):
+                o = off + (i + 0.5 - nrow * 0.5) / nrow * width   # row 0 is the rail's top (north-lit) edge
+                c = tuple(int(v) for v in np.clip(prof[i], 0, 255)) + (255,)
+                d.line(offs(pts, o), fill=c, width=max(1, int(np.ceil(px * width / nrow)) + 1), joint="curve")
+    r = np.asarray(rl).astype(np.float32)
+    ra = r[..., 3:4] / 255.0
+    la = lay[..., 3:4] / 255.0
+    oa = ra + la * (1 - ra)
+    rgb = (r[..., :3] * ra + lay[..., :3] * la * (1 - ra)) / np.maximum(oa, 1e-6)
+    return np.concatenate([rgb, oa * 255.0], -1).astype(np.float32)
+
+
+def _draw_rails_code(plan, cfg, px, W, H):
+    """The code-drawn track (before 10 Dec), kept as the fallback when the painted sheet is missing
+    or D2_CODE_RAILS is set."""
     chars = set(cfg.get("rails", ""))
     routes = rail_routes(plan, chars) if chars else []
     if not routes:
