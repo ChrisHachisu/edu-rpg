@@ -79,8 +79,8 @@
    "nameKey": "npc.blacksmith.name",
    "sheet": "town/npc/ironkeep-blacksmith-4x3-64.png",
    "cell": [
-    11.2,
-    19.2
+    11.8,
+    19.3
    ],
    "cellNote2": "2026-12-22 (audit: hard to see): his brown clothes were lost against the trough and the sword rack. He stands at the west end of the forge street, on open cobbles, out of everyone's way.",
    "mapsTs": [
