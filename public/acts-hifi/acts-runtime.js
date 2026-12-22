@@ -853,7 +853,15 @@
     stats.questOnce = (stats.questOnce || 0) + cut;
     return out;
   }
+  // The bundle's healer price table has no row for Ravenhollow and Cinderwatch, so both fell back to 100 G: six times the
+  // town before. They get the price of the towns beside them.
+  function healPrices() {
+    var s = scene(), t = s && s.constructor && s.constructor.HEALER_PRICES; if (!t) return;
+    if (t.hauntedVillage === undefined) t.hauntedVillage = 15;
+    if (t.cinderwatch === undefined) t.cinderwatch = 25;
+  }
   function wrapQuests() {
+    healPrices();
     var m = qm(), d; if (!m || m.__actsQuests || typeof m.getAvailableQuests !== 'function' || typeof m.completeQuest !== 'function') return;
     // Two report towns the table has swapped (the Sage lives in Millbrook, Kiki does not).
     d = qdef('crystalCaveGate'); if (d && d.turnInMapId === 'greenhollow') d.turnInMapId = 'millbrook';
@@ -1385,6 +1393,13 @@
     'npc.villager2.act3': { en: 'I heard you beat a dragon in the mountains. Amazing!', ja: 'やまで ドラゴンを たおしたんだって！すごい！', kj: '山で ドラゴンを 倒したんだって！すごい！' },
     // The Sage asks for his stolen book and thanks her for it; the quest card spoke only of the Mosswarden. One monster name in Japanese (the battle's).
     'quest.owlsLesson.title': { ja: 'コケのばんにんの きょうい', kj: '苔の番人の 脅威' },
+    // the Red Dragon called every hero, a girl too, 小僧 (little boy)
+    'boss.taunt.dragon': { ja: 'おろかな こどもめ！わが ほのおで ちしきごと やきつくしてやろう！', kj: '愚かな こどもめ！わが 炎で 知識ごと 焼き尽くしてやろう！' },
+    // promised a treasure that never came; what she gets here is Luna's star map piece
+    'dungeon.oasisDepths.victory': {
+      en: 'The water is clear again. Something shines in the pool... You found a piece of the star map!',
+      ja: 'オアシスの みずが きれいに なった。みずの なかで なにかが ひかっている…ほしの ちずの かけらを みつけた！',
+      kj: 'オアシスの 水が きれいに なった。水の 中で 何かが 光っている…星の 地図の かけらを 見つけた！' },
     'quest.owlsLesson.desc': {
       en: "The Mosswarden in Whispering Woods Cave took Professor Sage's book. Defeat it and bring the book back!",
       ja: 'ささやきのもりの どうくつの コケのばんにんが セージせんせいの ほんを もっていった。たおして ほんを とりもどそう！',

@@ -1579,7 +1579,9 @@ window.__QOK_D4_UI__ = true;
         // UE-04 / UJ-12 (day 4): the title's line box was shorter than its glyphs (tails of "g" cut
         // flat) and the greeting sat 0 px under it at 10 px; both are set in ui-overhaul.css now.
         (shopTitle ? '<div class="nm" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(shopTitle) + '</div>' : '') +
-        '<div class="lv shop-greet">' + esc(Z('shop.welcome')) + '</div>' +
+        // 22 Dec 2026: "Bought Chain Mail!" was the list's last row, under the sticky Done button in every full shop: nobody saw it.
+        // What just happened stands in the greeting's place, always on screen.
+        (ss.message ? '<div class="lv shop-greet" role="status" style="color:var(--gold);font-weight:700;">' + esc(ss.message) + '</div>' : '<div class="lv shop-greet">' + esc(Z('shop.welcome')) + '</div>') +
       '</div>' +
       '<div class="coins">◎ ' + st.gold + '</div>' +
       '<button class="xbtn" data-act="shopLeave" aria-label="Close">✕</button></div>';
@@ -1625,7 +1627,6 @@ window.__QOK_D4_UI__ = true;
           '<div class="t"><div class="n">' + esc(Z(it.nameKey)) + '</div>' + cnt + '<div class="d">' + esc(statStr || Z(it.descriptionKey)) + '</div></div>' + price + '</div>';
       }
     }
-    if (ss.message) h += '<div class="msg span2" style="text-align:center;margin-top:4px;">' + esc(ss.message) + '</div>';
     h += '<button class="btn btn-gold mt6 span2" data-act="shopLeave" style="position:sticky;bottom:10px;z-index:3;flex:none;box-shadow:0 0 0 12px #13151c;">' + use('check') + esc(Z('shop.done')) + '</button>';
     h += '</div></div>';
     h += shopConfirmHtml(st, EQ);
@@ -3788,10 +3789,18 @@ window.__QOK_D4_UI__ = true;
       };
     }
   }
+  // A finished quest said only "Quest objectives complete!". The compass does not lead back to the person (owner, 3 Dec),
+  // so the list says who is waiting and where. A name or town missing from the tables = the old line.
+  function questReportLine(quest) {
+    var who = Z('npc.' + quest.turnInNpcId + '.name'), town = Z('map.' + quest.turnInMapId);
+    if (!quest.turnInNpcId || !quest.turnInMapId || !who || !town || who.charAt(0) === '[' || town.charAt(0) === '[') return '';
+    if (!isJa()) return 'Done! Go and tell ' + (/^(Soldier|Veteran|Archaeologist|Forgemaster)$/.test(who) ? 'the ' : '') + who + ' in ' + town + '.';
+    return (pstate() || {}).kanjiMode ? 'できた！ ' + town + 'の ' + who + 'に 話そう。' : 'できた！ ' + town + 'の ' + who + 'に はなそう。';
+  }
   function questProgressMarkup(quest, qm, st) {
     var progress = qm.getObjectiveProgress(quest.id, st) || [], next = null;
     for (var i = 0; i < progress.length; i++) if (progress[i].current < progress[i].target) { next = progress[i]; break; }
-    if (!next) return '<p class="qfq-objective qfq-ready">' + esc(Z('quest.objectivesComplete')) + '</p>';
+    if (!next) return '<p class="qfq-objective qfq-ready">' + esc(questReportLine(quest) || Z('quest.objectivesComplete')) + '</p>';
     var count = next.target > 1 ? '<span>' + Math.min(next.current, next.target) + ' / ' + next.target + '</span>' : '';
     return '<p class="qfq-objective">' + esc(Z(next.objective.descriptionKey)) + '</p>' + (count ? '<p class="qfq-progress">' + count + '</p>' : '');
   }
