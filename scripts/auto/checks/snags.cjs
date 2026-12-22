@@ -287,8 +287,11 @@ const STALL = 6;   // frames she may stand at a lip before the glide carries her
       const hb = s2.haz.filter(q => !q.ok), kinds = {}; for (const q of s2.haz) kinds[q.e.kind] = (kinds[q.e.kind] || 0) + 1;
       const hf = q => `${q.e.key} ${q.e.zone} (soles ${q.e.start.map(Math.round)}, push ${q.e.deg} deg): ${q.gi >= 0 ? 'in the zone at frame ' + q.gi : 'never in the zone'} with the glide (${q.bent} bent), ${q.ui >= 0 ? 'in it at frame ' + q.ui : 'never in it'} with the glide out; ends ${q.gEnd.map(v => v.toFixed(1))} against ${q.uEnd.map(v => v.toFixed(1))}`;
       const pil = s2.haz.find(q => q.e.pillar);
-      if (pil || !ONLY) F.ok(!!pil && pil.ok, 'safety (b), the Demon Barracks 1F pillar (north into its south face, near its east end): the glide does not slide her into the lit column', pil ? hf(pil) : 'not walked');
-      F.ok(hb.length === 0 && (ONLY || s2.haz.length >= 31), `safety (b): beside a trigger zone the walk with the glide reaches no zone the walk without it does not (${s2.haz.length} places: ${Object.keys(kinds).map(k => kinds[k] + ' ' + k).join(', ')})`,
+      // 22 Dec 2026: the re-planned Demon Barracks (two-wide corridors) has no pillars, so sites-s2.json may name no pillar place
+      const pilWant = (S2.hazard || []).some(e => e.pillar);
+      if (pilWant && (pil || !ONLY)) F.ok(!!pil && pil.ok, 'safety (b), the Demon Barracks 1F pillar (north into its south face, near its east end): the glide does not slide her into the lit column', pil ? hf(pil) : 'not walked');
+      else if (!pilWant) F.info('safety (b), the Demon Barracks 1F pillar', 'no pillar place in sites-s2.json (the 22 Dec barracks floors have no pillars)');
+      F.ok(hb.length === 0 && (ONLY || s2.haz.length >= (S2.hazard || []).length), `safety (b): beside a trigger zone the walk with the glide reaches no zone the walk without it does not (${s2.haz.length} places: ${Object.keys(kinds).map(k => kinds[k] + ' ' + k).join(', ')})`,
         hb.length ? `${hb.length} of ${s2.haz.length} reached one: ` + hb.slice(0, 5).map(hf).join(' | ') : `${s2.haz.length} places, none reached`);
       for (const act of Object.keys(S2.pushes).sort()) { const l = s2.push[act] || [], bad = l.filter(q => !q.ok), worst = l.reduce((a, q) => q.top > a.top ? q : a, { top: 0 });
         if (!l.length && ONLY) continue;

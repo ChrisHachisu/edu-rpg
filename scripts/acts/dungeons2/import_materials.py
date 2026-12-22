@@ -23,7 +23,13 @@ def main():
             im = Image.open(p).convert("RGB")
             if im.size != (SIZE, SIZE):
                 im.resize((SIZE, SIZE), Image.LANCZOS).save(p)
-        json.dump({"source": "codex", "sheet": sheet}, open(os.path.join(out, "source.json"), "w"))
+        tiles = C.DUNGEONS[did].get("tiles")              # painted tiles that replace quilted ones (review4 tomb v2)
+        if tiles:
+            for f in sorted(os.listdir(os.path.join(C.ROOT, tiles))):
+                if f.startswith("mat-") and f.endswith(".png"):
+                    shutil.copyfile(os.path.join(C.ROOT, tiles, f), os.path.join(out, f))
+                    print(f"{did}: {f} from {tiles}")
+        json.dump({"source": "codex", "sheet": sheet, "tiles": tiles}, open(os.path.join(out, "source.json"), "w"))
         print(f"{did}: imported {os.path.basename(sheet)}")
 
 

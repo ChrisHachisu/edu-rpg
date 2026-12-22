@@ -1639,15 +1639,11 @@
   [
    54,
    7
-  ],
-  [
-   54,
-   6
   ]
  ],
  "tests": {
   "exitReachable": true,
-  "routeSteps": 56,
+  "routeSteps": 55,
   "chests": 2,
   "guards": 4,
   "guardLanesMaxWidth": 2,
@@ -1700,7 +1696,7 @@
   "summary": "4 guards in 2-wide corridors with 8 alcoves; young proven (worst 21.1 s), mid proven (worst 19 s), high proven (worst 19 s)"
  },
  "pending": {
-  "note": "r6 planB 10 Dec 2026: two-wide guard corridors with alcoves; not installed",
+  "note": "r6 planB 10 Dec 2026: two-wide guard corridors with alcoves; INSTALLED 22 Dec (ship-install) as scripts/auto/feel/data/plans/",
   "style": "built"
  }
 }

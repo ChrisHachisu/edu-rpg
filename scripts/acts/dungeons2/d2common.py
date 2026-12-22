@@ -98,16 +98,20 @@ DUNGEONS = {
         keep_walls=True),                            # a maze: Act 1's neck pass may not open a plan wall (owner 7 Dec)
     # glyph-plates. Each plate zone is a blank stone slab let into the floor; glyphs are the module's.
     "desertTomb": dict(
-        act=3, sheet="mat-tomb", theme="desert tomb",
+        act=3, sheet="mat-desertTomb-v2", theme="desert tomb",   # review4 v2 try1 (floor flags + painted tiles below)
         # owner 7 Dec: "Walls need to be lighter and closer to the floor tile color". The wall is
         # graded to a pale sand just under the floor's value, its lighting falloff lifted
         # (wall_light), a firmer dark line where a wall top meets the floor (edge_dark) so it
         # still reads as wall. The unreachable rock behind stays dark (deep_tone): it frames the tomb.
         target={"floor": (186, 150, 96), "wall": (162, 128, 80)},
+        # owner 10 Dec: walls "more realistic, more depth": review4 v2 try1 painted face/top/rubble tiles
+        # (design/codex-jobs/review4/out/desertTomb-v2-built-tiles), copied over the quilted set.
         wall_light=0.25, face_dark=0.38, edge_dark=0.70, deep_tone=0.18,
+        tiles="design/codex-jobs/review4/out/desertTomb-v2-built-tiles",
         plate_zones=("glyphPlate",), top_accent=0.0, floor_calm=0.55, floor_soft=0.6),
     "banditHideout": dict(
-        act=3, sheet="mat-bandit-hideout", theme="bandit hideout",
+        # owner 10 Dec: "looks like a mine rather than a cave" -> review4 natural cave sheet (try2, Chris OK).
+        act=3, sheet="mat-banditHideout-cave", theme="bandit hideout",
         target={"floor": (130, 100, 66), "wall": (46, 33, 24)},
         top_accent=0.0, floor_calm=0.42, floor_soft=1.0),
     # cracked-walls. 'x' is a wall until the module breaks it (closed, painted as wall, a declared
