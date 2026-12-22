@@ -190,7 +190,8 @@ async function partField(S) {
   await page.waitForTimeout(1500);
   await S.shoot('overworld');
   await S.tap('#qfh-quest-toggle', 2500); await page.waitForTimeout(700); await S.shoot('quest-open'); await S.tap('#qfh-quest-toggle', 2500); await page.waitForTimeout(500);   // the Quests panel as the player opens it (four quests listed)
-  await S.tap('#qfh-map', 2500); await page.waitForTimeout(900); await S.shoot('minimap-folded'); await S.tap('#qfh-map', 2500); await page.waitForTimeout(600);
+  await S.tap('#qfh-map', 2500); await page.waitForTimeout(900); await S.shoot('minimap-folded'); if (!(await S.tap('#qok-amfull-x', 1200))) await page.keyboard.press('Escape');   // the map opens full screen now (automap)
+  await page.waitForTimeout(600);
   const names = ['status', 'items', 'equip', 'settings'];
   for (let i = 0; i < 4; i++) {
     await S.tap(`#fieldTabs [data-fi="${i}"]`); await page.waitForTimeout(1200);
