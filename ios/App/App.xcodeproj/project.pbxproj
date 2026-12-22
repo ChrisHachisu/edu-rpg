@@ -367,7 +367,7 @@
 				PROVISIONING_PROFILE_SPECIFIER = "app.chalkmap.questofknowledge AppStore";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
 		};
@@ -389,7 +389,7 @@
 				PROVISIONING_PROFILE_SPECIFIER = "app.chalkmap.questofknowledge AppStore 1791075292";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
 		};
