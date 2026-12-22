@@ -8455,6 +8455,13 @@
     return PROP_NAME[t]||null;
   }
   var specImgs={}, specMap=null;
+  // Left the dungeon: its object sprites live in the shared WorldMapScene and only the 'dng' branch of tick() ever
+  // hid them, so Storm Nest's save crystal stood on the grass at world px (1015,1291) until the next dungeon.
+  function dngSpecialDrop(){
+    var k;
+    if(specMap!==null){ for(k in specImgs){ try{ if(specImgs[k]) specImgs[k].destroy(); }catch(e){} } specImgs={}; specMap=null; }
+    if(a1dEntranceKey!==null){ for(k in a1dEntranceSpr){ try{ if(a1dEntranceSpr[k]) a1dEntranceSpr[k].destroy(); }catch(e){} } a1dEntranceSpr={}; a1dEntranceKey=null; }
+  }
   function dngSpecialObjects(scene){
     var map=scene.mapData, tg=scene.tileGrid; if(!map) return;
     // Act-1 floors on the BAKED layer: *-props.png already has chest/stairs/save/sign/boss painted
@@ -10055,6 +10062,7 @@
     // Guarded on kind==='ow', NOT kind!=='dng': sceneKind() returns null during map churn, and a
     // teardown on a transient null would make ensureDng rebuild the base canvas mid-dungeon.
     if (kind==='ow') destroyDng();                      // left a dungeon -> drop its base canvas + its fog
+    if (kind==='ow' || kind==='town') dngSpecialDrop(); // ... and its object sprites (crystal, stairs, chests): they stood on the overworld at the same world px (AUDIT 22 Dec)
     // The sea backdrop is screen-locked at depth 0.5, so left visible it would be a flat blue
     // sheet over a town or a dungeon floor. Hidden on ANY non-'ow' kind, re-shown by updateTerrain.
     // Guarded on a real kind, never a transient null, for the same reason destroyDng is.
