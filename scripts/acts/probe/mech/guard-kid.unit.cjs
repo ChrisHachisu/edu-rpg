@@ -12,13 +12,15 @@ const KIDS = { 1: { rt: 700, sd: 150, noise: 20 }, 3: { rt: 500, sd: 120, noise:
 const N = +(process.argv[2] || 12), SPEED = 260, DT = 1000 / 60, T = 48, D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 let seed = 11; const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const gauss = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+const DARK = {};                                                              // the cells no light ever reaches, once per floor
 function play(fid, who) {
   const H = U.load('guard-lanterns'), c = H.ctxFor(fid), k = KIDS[who], plan = c.rawPlan; H.standCell(c, ...plan.route[2]);
   H.win.__QOK_KIDTIME__ = { tier: () => (process.env.NO_NOTICE ? null : { 1: 'young', 3: 'mid', 6: 'high', careless: 'high' }[who]) }; H.mod.load(c);
   const S = c.state, M = S.M, lg = H.mod.logic, W = plan.width; S.clk = rnd() * M.period * S.ms; S.grace = 0;
   const goal = plan.assets.find(a => a.kind === 'stairsNext' || a.kind === 'boss'), solid = new Set(plan.assets.filter(a => a.kind !== 'guard').map(a => a.x + ',' + a.y));
-  const open = (x, y) => c.terrain(x, y) === '.' && !solid.has(x + ',' + y), dark = {};
-  for (let y = 0; y < plan.height; y++) for (let x = 0; x < W; x++) if (open(x, y)) { let e = false; for (let t = 0; t < M.period && !e; t++) e = lg.cellSeen(c, M, t, x, y); if (!e) dark[x + ',' + y] = 1; }
+  const open = (x, y) => c.terrain(x, y) === '.' && !solid.has(x + ',' + y), dark = DARK[fid] || {};
+  if (!DARK[fid]) for (let y = 0; y < plan.height; y++) for (let x = 0; x < W; x++) if (open(x, y)) { let e = false; for (let t = 0; t < M.period && !e; t++) e = lg.cellSeen(c, M, t, x, y); if (!e) dark[x + ',' + y] = 1; }
+  DARK[fid] = dark;
   const bfs = (from, hit, bad) => { const prev = new Map([[from.join(), null]]), q = [from]; for (let h = 0; h < q.length; h++) { const u = q[h]; if (hit(u)) { const o = []; let v = u; while (v) { o.push(v); v = prev.get(v.join()); } return o.reverse(); }
     for (const d of D4) { const n = [u[0] + d[0], u[1] + d[1]], key = n.join(); if (prev.has(key) || !open(n[0], n[1]) || (bad && bad[key])) continue; prev.set(key, u); q.push(n); } } return null; };
   const buf = []; let t = 0, caught = 0, dir = 0, want = 0, next = 0, mode = 'go', rt = k.rt, done = false, plod = null, hideT = 0;
@@ -44,7 +46,7 @@ function play(fid, who) {
   return { done, caught, secs: t / 1000, guards: M.guards.length };
 }
 let fail = 0;
-for (const who of (process.env.WHO || '1,3,6,careless').split(',')) for (const fid of U.floorsOf('demonBarracks')) {
+for (const who of (process.env.WHO || '1,3,6,careless').split(',')) for (const fid of U.floorsOf('demonBarracks').filter(f => !process.env.FLOORS || process.env.FLOORS.split(',').some(n => f.endsWith('-f' + n)))) {
   const r = Array.from({ length: N }, () => play(fid, who)), avg = f => r.reduce((a, b) => a + f(b), 0) / N, lost = r.filter(q => !q.done).length, c = avg(q => q.caught);
   const ok = who === 'careless' ? true : !lost && (who !== '1' || c <= r[0].guards / 2); if (!ok) fail++;
   console.log(`[${ok ? 'PASS' : 'FAIL'}] ${fid} ${who === 'careless' ? 'careless child (ignores the light)' : 'grade ' + who}: ${N} trials, caught ${c.toFixed(2)} times a floor (${r[0].guards} guards), free of any battle in ${r.filter(q => !q.caught).length}, ${Math.round(avg(q => q.secs))} s, never arrived ${lost}`);
