@@ -1,0 +1,12 @@
+2026-12-23T01:13:04Z START title-morning try1
+2026-12-23T01:20:52Z END   title-morning try1 rc=0 secs=468 files=0
+2026-12-23T01:20:52Z START title-morning try2
+2026-12-23T01:23:46Z END   title-morning try2 rc=0 secs=174 files=0
+2026-12-23T01:23:46Z START title-dusk try1
+2026-12-23T01:28:03Z END   title-dusk try1 rc=0 secs=257 files=0
+2026-12-23T01:28:03Z START title-dusk try2
+2026-12-23T01:35:21Z END   title-dusk try2 rc=0 secs=438 files=0
+2026-12-23T01:35:21Z START title-stars try1
+2026-12-23T01:41:30Z END   title-stars try1 rc=0 secs=369 files=0
+2026-12-23T01:41:30Z START title-stars try2
+2026-12-23T01:46:27Z END   title-stars try2 rc=0 secs=297 files=0
