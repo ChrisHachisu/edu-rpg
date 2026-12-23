@@ -1109,16 +1109,16 @@
   // The north of Act 4 (Ember Mines, Volcanic Forge) lies behind the Magma Tunnels, and the tunnels
   // behind the Magma Cloak the Sand Golem drops. The bundle's chain names neither step.
   function qVia(L) {
+    detour = null; if (L.mapId === 'desertTomb') return qDetour(L);     // sent back for the Magma Cloak from Act 4 (below): straight to the tomb
     if (L.act === 4 && (L.mapId === 'emberMines' || L.mapId === 'volcanicForge') && !bossDown('lavaWyrm') && DOOR.magmaTunnels) L = DOOR.magmaTunnels;
     if (L.mapId === 'magmaTunnels' && !bossDown('lavaWyrm') && !hasItem('flameCloak') && !bossDown('sandGolem') && DOOR.desertTomb) L = DOOR.desertTomb;
-    return qDetour(L);
+    return L;
   }
   // EVERY PLACE (owner, 23 Dec 2026). The desert quest names the tomb as soon as Luna has her map, so the needle never pointed at
   // the Ruins Camp or the Bandit Hideout. Both come first now; a player who beats the tomb without them is not sent back.
   var detour = null;
   function qDetour(L) {
-    detour = null;
-    if (L.mapId !== 'desertTomb' || bossDown('sandGolem')) return L;
+    if (bossDown('sandGolem')) return L;
     if (!flag('compass.visited.ruinsCamp') && DOOR.ruinsCamp) detour = 'ruinsCamp';
     else if (!bossDown('banditLord') && DOOR.banditHideout) detour = 'banditHideout';
     return detour ? DOOR[detour] : L;
