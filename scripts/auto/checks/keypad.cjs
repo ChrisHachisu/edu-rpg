@@ -80,10 +80,10 @@ const NAMED = [
   ['3', 1, 0, 'grade 3 Act 1, times tables (7 × 8): class 1',                            [18, 14], [27, 21], [27, 21], 4.5,   3],
   ['4', 2, 0, 'grade 4 Act 2, two-digit ÷ one-digit (92 ÷ 2): class 1.65',               [26, 20], [39, 30], [39, 30], 7.425, 4.95],
   ['4', 3, 2, 'grade 4 Act 3, two-digit × two-digit (21 × 13): at the cap',              [44, 33], [66, 50], [48, 36], 9,     6],
-  ['6', 1, 1, 'grade 6 Act 1, fraction × whole number (3/8 × 64): class 1',              [14, 11], [21, 17], [21, 17], 4.5,   3],
-  ['5', 4, 3, 'grade 5 Act 4, area of a triangle: class 1.65',                           [26, 20], [39, 30], [39, 30], 7.425, 4.95],
-  ['5', 5, 3, 'grade 5 Act 5, average of three numbers (69, 73, 74): at the cap',        [40, 30], [60, 45], [48, 36], 9,     6],
-];
+  ['6', 1, 1, 'grade 6 Act 1, fraction × whole number (3/8 × 64): class 1',              [21, 17], [32, 26], [32, 26], 4.5,   3],
+  ['5', 4, 3, 'grade 5 Act 4, area of a triangle: class 1.65',                           [40, 30], [60, 45], [60, 45], 7.425, 4.95],
+  ['5', 5, 3, 'grade 5 Act 5, average of three numbers (69, 73, 74): at the cap',        [60, 45], [90, 68], [72, 54], 9,     6],
+];   // grades 5 and 6: x1.5 on every timer since 23 Dec 2026 (BALANCE.time)
 async function timing(page) {
   const got = await page.evaluate(NAMED => {
     const b = window.__PHASER_GAME__.scene.getScene('BattleScene'), qm = window.__GAME_STATE__.quizManager, C = window.__QOK_CRITCLASS__;
@@ -117,11 +117,11 @@ async function timing(page) {
         ask(g, act, row); if (row === 12) b.quizQuestion = { gradeLevel: g, answers: [], questionText: { en: '' } };   // an old-bank question carries no qz2
         const q = b.quizQuestion;
         ls({}); const wK = windowS(); ls({ 'qok-keypad': '0' }); const wF = windowS(); if (wK < 4.5 - 1e-3 || wF < 3 - 1e-3 || wK > 9 + 1e-3 || wF > 6 + 1e-3) winBad.push([g, act, row, wK, wF]); if (wK > maxW) maxW = wK;
-        for (const tier of Object.keys(TIER)) for (let streak = 0; streak <= 9; streak += 3) { qm.consecutiveCorrect = streak; const fz = Math.max(5, Math.round(BASE[g] * TIER[tier] + Math.min(3, Math.floor(streak / 3))));
+        for (const tier of Object.keys(TIER)) for (let streak = 0; streak <= 9; streak += 3) { qm.consecutiveCorrect = streak; const cap = g === '5' || g === '6' ? 4.5 : 3, fz = Math.max(5, Math.round(BASE[g] * TIER[tier] + Math.min(3, Math.floor(streak / 3))));
           ls({}); const tk = qm.getTimerSeconds(tier); ls({ 'qok-keypad': '0' }); const tf = qm.getTimerSeconds(tier);
           ls({ 'qok-crit-class': '0' }); const ok = qm.getTimerSeconds(tier); ls({ 'qok-crit-class': '0', 'qok-keypad': '0' }); const of = qm.getTimerSeconds(tier);
           n++; if (tk > Math.round(fz * 1.5)) longer++; if (tk > maxT) maxT = tk;
-          if (tf < fz || tk < Math.round(fz * 1.5) || tf > fz * 3 + 1 || tk > Math.round((fz * 3 + 1) * 1.5)) bad.push([g, act, row, tier, streak, fz, tf, tk]);
+          if (tf < fz || tk < Math.round(fz * 1.5) || tf > fz * cap + 1 || tk > Math.round((fz * cap + 1) * 1.5)) bad.push([g, act, row, tier, streak, fz, tf, tk]);
           if (of !== fz || ok !== Math.round(fz * 1.5)) offBad.push([g, act, row, tier, streak, fz, of, ok]); }
         b.quizQuestion = q; }
       out.all = { n, longer, bad: bad.slice(0, 5), nBad: bad.length, offBad: offBad.slice(0, 5), nOffBad: offBad.length, winBad: winBad.slice(0, 5), nWinBad: winBad.length, maxT, maxW };

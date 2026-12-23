@@ -28,7 +28,9 @@ ALL=("check bag" "check quests" "check keypad" "check ui-hud" "check ui-japanese
   "check field-towns" "check ow-resume-teleport" "check dungeon-resume-floor" "check kid-timing" "check door-lips" "check snags"
   # Balance gate: the boss rows are judged with the morning's effort child (HONEST_CHILD=effort); B2's independent child keeps
   # 16 of 21 Demon King rows red by design, so its rows are printed by an information-only job that never fails the run.
-  "HONEST_CHILD=effort check balance" "info check balance gk g1 g2 g3 g4 g5 g6"
+  # 23 Dec 2026 (owner: ease grades 3 to 6 for the average-pace child): grades 3 to 6 are now judged with that child.
+  "HONEST_CHILD=effort BALANCE_NOGUESS=0 check balance gk g1 g2 zones" "BALANCE_NOGUESS=0 check balance g3 g4 g5 g6"
+  "check playtest-fixes"
   "check quiz-content" "check words" "check sound" "check automap"
   "check battle-stage" "check ui-polish" "FIELD_DPR=2 check town-looks" "check dungeon-looks-fd1" "check dungeon-looks-fd2" "jump"
   "probe logic" "probe towns" "probe hosted" "probe wind_gate" "probe mouths" "probe walk" "probe resume")
@@ -41,7 +43,7 @@ for job in "$@"; do
   while [ $# -gt 0 ] && [[ $1 == [A-Z_]*=* ]]; do envs+=("$1"); shift; done
   kind=$1; shift
   case $kind in
-    check) cmd="node scripts/auto/checks/$1.cjs"; name="check-$1"; shift;;
+    check) cmd="node scripts/auto/checks/$1.cjs"; name="check-$1${2:+-$2}"; shift;;
     probe) cmd="node scripts/acts/probe/$1.cjs"; name="probe-$1"; shift;;
     da) cmd="node scripts/acts/probe/dungeon_authored.cjs"; name="da-$1";;
     jump) cmd="sh scripts/auto/jump/check_all.sh 8 $LOG/jump"; name="jump";;

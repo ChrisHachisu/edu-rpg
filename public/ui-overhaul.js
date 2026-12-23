@@ -1705,14 +1705,16 @@ window.__QOK_D4_UI__ = true;
     if (!item || !item.buyPrice) return 1;
     return Math.max(1, Math.min(99, Math.floor(st.gold / item.buyPrice)));
   }
+  function shopSellMax(id) { var r = shopSellList().find(function (x) { return x.itemId === id; }); return r ? Math.max(1, r.quantity) : 1; }
   function shopConfirmHtml(st, EQ) {
     if (!shopConfirm) return '';
     var it = find(shopConfirm.id); if (!it) return '';
-    var isEq = EQ.indexOf(it.type) >= 0;
+    var sell = !!shopConfirm.sell, each = sell ? it.sellPrice : it.buyPrice;
+    var isEq = sell ? shopSellMax(it.id) < 2 : EQ.indexOf(it.type) >= 0;   // selling: the stepper only shows for a stack
     var qty = isEq ? 1 : Math.max(1, shopConfirm.qty);
-    var total = it.buyPrice * qty;
-    var over = total > st.gold;
-    var max = isEq ? 1 : shopConfirmMax(it, st);
+    var total = each * qty;
+    var over = !sell && total > st.gold;
+    var max = isEq ? 1 : sell ? shopSellMax(it.id) : shopConfirmMax(it, st);
     var ja = isJa();
     var qtyBlock = isEq ? '' :
       '<div class="qtyrow">' +
@@ -1722,14 +1724,14 @@ window.__QOK_D4_UI__ = true;
       '</div>';
     return '<div class="shopconf" data-act="shopCancel"><div class="card2" data-act="shopNoop">' +
       '<div class="scene-h">' + esc(Z(it.nameKey)) + '</div>' +
-      '<div class="d" style="text-align:center;margin-top:2px;">' + esc(it.buyPrice + ' G' + (isEq ? '' : ' ' + (ja ? 'ずつ' : 'each'))) + '</div>' +
+      '<div class="d" style="text-align:center;margin-top:2px;">' + esc(each + ' G' + (isEq ? '' : ' ' + (ja ? 'ずつ' : 'each'))) + '</div>' +
       qtyBlock +
       '<div class="totrow"><span>' + esc(ja ? J('ごうけい', '合計') : 'Total') + '</span>' +
         '<span class="tot' + (over ? ' over' : '') + '">' + total + ' G</span></div>' +
       '<div class="totrow" style="font-size:12px;opacity:.8;"><span>' + esc(ja ? J('しょじきん', '所持金') : 'Wallet') + '</span>' +
         '<span>' + st.gold + ' G</span></div>' +
       '<div class="btnrow">' +
-        '<button class="btn btn-em" data-act="shopConfirmBuy"' + (over ? ' disabled' : '') + '>' + use('check', 'ic') + esc(Z('shop.buy')) + '</button>' +
+        '<button class="btn btn-em" data-act="' + (sell ? 'shopConfirmSell' : 'shopConfirmBuy') + '"' + (over ? ' disabled' : '') + '>' + use('check', 'ic') + esc(Z(sell ? 'shop.sell' : 'shop.buy')) + '</button>' +
         '<button class="btn btn-slate" data-act="shopCancel">' + esc(ja ? 'やめる' : 'Cancel') + '</button>' +
       '</div></div></div>';
   }
@@ -2140,7 +2142,7 @@ window.__QOK_D4_UI__ = true;
     try {
       var cc = window.__QOK_CRITCLASS__, sc = window.__PHASER_GAME__ && window.__PHASER_GAME__.scene.getScene('BattleScene');
       var m = cc && sc && sc.quizQuestion ? (timer && cc.timerMult ? cc.timerMult(sc.quizQuestion) : cc.mult(sc.quizQuestion)) : 1;
-      return typeof m === 'number' && m >= 1 ? Math.min(timer ? 3 : 2, m) : 1;
+      return typeof m === 'number' && m >= 1 ? Math.min(timer ? 6 : 2, m) : 1;   // the timer's own caps are in the table (class 3, times the grade's factor)
     } catch (e) { return 1; }
   }
   function critMul() { return classMul(false); }
@@ -2360,6 +2362,29 @@ window.__QOK_D4_UI__ = true;
       qm.__qokKpTimer = true;
       qm.getTimerSeconds = function () { var sec = origTimer.apply(this, arguments), m = timerMul(); if (m !== 1) sec = Math.max(sec, Math.round(sec * m)); /* timer class first (never under the frozen value: m >= 1), then the keypad's 1.5x of that rounded time, so keypad time = round(1.5 x the four-button time) as check k6 expects. The bundle's speed bonus and sure defence are the first half of this timer, so they grow with it. */ return kpOn() ? Math.round(sec * 1.5) : sec; };
     }
+    // Quiz Timer off (play test, 23 Dec 2026): the bundle has no bar to read then and passed every answer on as the slowest
+    // possible, so the switch meant to help a slow child took away her critical hits, speed bonus and sure defence. With the
+    // timer off a right answer now always counts as in time, and a quick one can still be a critical hit.
+    if (!bs.__qokNoTimer && typeof bs.showQuiz === 'function' && typeof bs.confirmQuizAnswer === 'function') {
+      bs.__qokNoTimer = true;
+      var showQ = bs.showQuiz, confirmQ = bs.confirmQuizAnswer;
+      bs.showQuiz = function () { this.__qokQuizAt = Date.now(); this.__qokQuizSec = null; return showQ.apply(this, arguments); };
+      bs.confirmQuizAnswer = function () {
+        if (this.phase === 'playerQuiz' || this.phase === 'enemyQuiz') this.__qokQuizSec = Math.max(0, (Date.now() - this.__qokQuizAt) / 1000);
+        return confirmQ.apply(this, arguments);
+      };
+      if (typeof bs.confirmItemSelection === 'function') {
+        // A healing item at full HP was used up for "Recovered 0 HP!": say so and keep it, as the menu already does.
+        var useB = bs.confirmItemSelection;
+        bs.confirmItemSelection = function () {
+          try {
+            var pick = this.itemMenuItems[this.itemMenuIndex], it = pick && find(pick.getData('itemId')), pl = GS().player;
+            if (it && it.effect && it.effect.type === 'heal' && pl.state.hp >= pl.totalMaxHp) { showToast(Z('item.alreadyFull')); return; }
+          } catch (e) {}
+          return useB.apply(this, arguments);
+        };
+      }
+    }
     if (npIsOpen() && !((bs.phase === 'playerQuiz' || bs.phase === 'enemyQuiz') && bs.quizQuestion === _kp.q)) npClose(true);
     if (!bs.__qokHitPatched) {
       var orig = bs.handleCombatResult;
@@ -2389,7 +2414,13 @@ window.__QOK_D4_UI__ = true;
     if (!engine || engine.__qokWrongFinishPatched || typeof engine.resolvePlayerAttack !== 'function') return;
     var originalResolvePlayerAttack = engine.resolvePlayerAttack;
     engine.__qokWrongFinishPatched = true;
+    var timerOff = function () { var st = pstate(); return !!st && st.timerEnabled === false; };
+    var originalResolveEnemyAttack = engine.resolveEnemyAttack;
+    if (typeof originalResolveEnemyAttack === 'function') engine.resolveEnemyAttack = function (correct, timeRatio) {
+      return originalResolveEnemyAttack.call(this, correct, correct && timerOff() ? 1 : timeRatio);
+    };
     engine.resolvePlayerAttack = function (correct, timeRatio, elapsed3s) {
+      if (correct && timerOff()) { timeRatio = 1; if (typeof bs.__qokQuizSec === 'number') elapsed3s = bs.__qokQuizSec; }
       if (correct || !(this.monsterHp > 0)) {
         // Keypad: the frozen 3 s critical-hit window grows with the 1.5x quiz time (4.5 s). Typing an
         // answer costs about a second, so at 3 s a child who knows the answer could hardly ever land one.
@@ -3448,7 +3479,7 @@ window.__QOK_D4_UI__ = true;
       if (!shopConfirm) return;
       var qit = find(shopConfirm.id), qst = pstate();
       var step = parseInt(el.getAttribute('data-d'), 10) || 0;
-      var qmax = shopConfirmMax(qit, qst);
+      var qmax = shopConfirm.sell ? shopSellMax(shopConfirm.id) : shopConfirmMax(qit, qst);
       shopConfirm.qty = Math.max(1, Math.min(qmax, shopConfirm.qty + step));
     } else if (act === 'shopConfirmBuy') {
       if (!shopConfirm) return;
@@ -3466,7 +3497,18 @@ window.__QOK_D4_UI__ = true;
     } else if (act === 'shopNoop') {
       return;                                  // taps inside the card must not reach the backdrop
     } else if (act === 'shopSell') {
-      ss.mode = 'sell'; ss.listIndex = i; ss.sellItem();
+      // Play test, 23 Dec 2026: six quick taps sold four herbs. Selling asks first, like buying.
+      var srow = shopSellList()[i]; if (!srow) return;
+      ss.mode = 'sell'; ss.listIndex = i; ss.message = '';
+      shopConfirm = { id: srow.itemId, index: i, qty: 1, sell: true };
+    } else if (act === 'shopConfirmSell') {
+      if (!shopConfirm || !shopConfirm.sell) return;
+      var want = shopConfirm; shopConfirm = null;
+      for (var sn = 0; sn < want.qty; sn++) {   // one shipped sale per unit; the row is found again each time, so a sold-out stack stops
+        var at = shopSellList().findIndex(function (x) { return x.itemId === want.id; });
+        if (at < 0) break;
+        ss.mode = 'sell'; ss.listIndex = at; ss.sellItem();
+      }
     } else if (act === 'shopLeave') {
       ss.leave();
     }
@@ -3659,8 +3701,11 @@ window.__QOK_D4_UI__ = true;
       settingsQuitConfirm = true;
     } else if (act === 'menuSave') {
       var SV = window.__QOK_SAVES__, kj = !!(pstate() && pstate().kanjiMode), ja = isJa();
-      if (SV && SV.inTown() && SV.manualSave()) {
+      var town = !!(SV && SV.inTown());
+      if (town && SV.manualSave()) {
         showToast(ja ? 'セーブしました！' : 'Saved!');
+      } else if (town) {
+        showToast(T3('Could not save. The device may be full.', 'セーブできません でした。たんまつの あきが ないかも しれません。', 'セーブできませんでした。端末の空きがないかもしれません。'));
       } else {
         showToast(ja ? (kj ? '町の 中で セーブできます。' : 'まちの なかで セーブできます。') : 'You can save in a town.');
       }

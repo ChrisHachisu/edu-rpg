@@ -223,6 +223,8 @@ async function zones() {
     // 3 Dec 2026 (packet 1 c6): each Demon King row also names the HP share under which rage starts and the turns between charges
     // (hp / rage / charge / rageAt / chargeEvery); tables 27a to 27c keep the bundle's 0.3 and 4.
     const WANT = {
+      // 23 Dec 2026: grades 3 to 6 eased for the average-pace child (owner's pick after the build 105 play test)
+      '2026-12-23a': { dk: ['780/1.65/1.5/0.62/3', '900/1.7/1.5/0.7/3', '1100/1.75/1.6/0.65/3', '1080/1.5/1.6/0.45/3', '1120/1.5/1.6/0.45/3', '930/1.3/1.45/0.45/3', '920/1.3/1.45/0.45/3'], cg5: 0.02 },
       // grade 1 retuned 22 Dec 2026 (rage 1.65 -> 1.7, rageAt 0.6 -> 0.7)
       // 2026-11-27d: the owner's pick of 3 Dec 2026 (packet 1 c6, the Demon King beaten by about 1 child in 2 at every grade)
       '2026-11-27d': { dk: ['780/1.65/1.5/0.62/3', '900/1.7/1.5/0.7/3', '1100/1.75/1.6/0.65/3', '1200/1.5/1.6/0.45/3', '1300/1.55/1.6/0.65/3', '1100/1.3/1.45/0.6/3', '1250/1.3/1.45/0.6/3'], cg5: 0.02 },
@@ -238,7 +240,7 @@ async function zones() {
       } finally { console.warn = w; keys.forEach((k, i) => keep[i] == null ? localStorage.removeItem(k) : localStorage.setItem(k, keep[i])); } }, ls);
     const same2 = (got, v) => got.which === v && JSON.stringify(got.dk) === JSON.stringify(WANT[v].dk) && got.cg5 === WANT[v].cg5;
     let t = await readTable({});
-    rec(same2(t, '2026-11-27d'), 'no switch, quiz bank v2: table 2026-11-27d (packet 1 c6: the Demon King beaten by about 1 child in 2)', JSON.stringify(t));
+    rec(same2(t, '2026-12-23a'), 'no switch, quiz bank v2: table 2026-12-23a (grades 3 to 6 eased)', JSON.stringify(t));
     t = await readTable({ 'qok-balance': '27d' }); rec(same2(t, '2026-11-27d'), 'qok-balance=27d: table 2026-11-27d', JSON.stringify(t.dk));
     t = await readTable({ 'qok-balance': '27c' }); rec(same2(t, '2026-11-27c'), 'qok-balance=27c: the table of 28 Nov 2026 (Demon King won about 2 tries in 3; K and 1 with the gentler hits: rage 1.6, charge 1.5)', JSON.stringify(t.dk));
     t = await readTable({ 'qok-balance': '27b' }); rec(same2(t, '2026-11-27b'), 'qok-balance=27b: the table of the afternoon of 2026-11-27 (Demon King K and 1: rage 1.7, charge 1.6)', JSON.stringify(t.dk));
@@ -247,7 +249,7 @@ async function zones() {
     t = await readTable({ 'qok-quiz2': '0', 'qok-balance': '27c' }); rec(same2(t, '2026-11-27c'), 'qok-quiz2=0 with qok-balance=27c: the named table wins', JSON.stringify(t.dk));
     t = await readTable({ 'qok-balance': '0' }); rec(t.which === '0' && t.shipped, 'qok-balance=0: the shipped Demon King', JSON.stringify(t));
     t = await readTable({ 'qok-balance': '27c', 'qok-dk-k1': 'hard' }); rec(t.which === '2026-11-27c' && JSON.stringify(t.dk) === JSON.stringify(HARD), 'qok-balance=27c with qok-dk-k1=hard: grades K and 1 get rage 1.7 and charge 1.6 back, nothing else moves', JSON.stringify(t.dk));
-    t = await readTable({ 'qok-dk-k1': 'hard' }); rec(same2(t, '2026-11-27d'), 'qok-dk-k1=hard does nothing on table 2026-11-27d (it belongs to table 27c)', JSON.stringify(t.dk));
+    t = await readTable({ 'qok-dk-k1': 'hard' }); rec(same2(t, '2026-12-23a'), 'qok-dk-k1=hard does nothing on table 2026-12-23a (it belongs to table 27c)', JSON.stringify(t.dk));
     t = await readTable({ 'qok-dk-k1': 'hard', 'qok-balance': '27a' }); rec(same2(t, '2026-11-27a'), 'qok-dk-k1=hard does nothing on an older table', JSON.stringify(t.dk));
     await L.bootSave(page, seed({ mapId: 'overworld', x: 69, y: 256, floor: 1 }, fx.doors.g1.mosswarden.record.state), { settle: 1200, extra: { 'qok-balance': '0' } });
     const goff = await roll(page);

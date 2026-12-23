@@ -295,9 +295,10 @@
  *
  * 2. BALANCE (tuning, one table, switchable).  Every value below is "shipped -> tuned" in the comment.
  *    localStorage['qok-balance'] picks the table (day 4 B2: every earlier table stays in the file and can be chosen):
- *      (not set)  the current table, 2026-11-27d, when quiz bank v2 is live; table 2026-11-27a when the old
+ *      (not set)  the current table, 2026-12-23a, when quiz bank v2 is live; table 2026-11-27a when the old
  *                 bank is live (qok-quiz2=0): 27b, 27c and 27d were tuned for the longer answers of bank v2
- *      '27d'      the current table whatever the bank (3 Dec 2026, packet 1 c6: the Demon King beaten on the
+ *      '1223a'    the current table whatever the bank
+      '27d'      the table of builds 101 to 105, quiz timers of grades 5 and 6 included (3 Dec 2026, packet 1 c6: the Demon King beaten on the
  *                 first try by about 1 child in 2 at every grade)
  *      '27c'      the table of 28 Nov 2026 (Demon King won about 2 tries in 3)
  *      '27b'      the table of the afternoon of 2026-11-27 (bank v2, Demon King of grades K and 1 with the harder hits)
@@ -316,11 +317,17 @@
   'use strict';
   var CAP = 20;
   var BALANCE = {
-    version: '2026-11-27d',
+    version: '2026-12-23a',
+    // 23 Dec 2026 (owner's pick after the build 105 play test, "ease grades 3 to 6"): the gate child is now the AVERAGE-pace child of
+    // childmodel.cjs, who needs 17 to 20 s for a written sum. In grades 5 and 6 she was stopped by the Storm Harpy in Act 2.
+    //   time[grade]  every quiz timer of that grade, times this (on top of the question's own class)
+    //   ease[grade]  hp / atk factors for every boss without a row of its own for that grade (the engine's x1.3 comes after)
+    time: { '5': 1.5, '6': 1.5 },
+    ease: { '5': { hp: 0.88, atk: 0.87 }, '6': { hp: 0.88, atk: 0.87 } },
     bosses: {
       // regen 0.07 -> 0.03; grades 5-6: hp/atk/def x0.77 (cancels the x1.3 grade scale for the first boss only);
       // 2026-11-27 grade 5: x0.65 (the grades K-2 fight: 78/17/10; x0.77 won 61% for the grade 5 child, x0.65 won 92-100% from every hero seen)
-      mosswarden:         { regen: 0.03, grade: { '5': { scale: 0.65 }, '6': { scale: 0.77 } } },
+      mosswarden:         { regen: 0.03, grade: { '5': { scale: 0.65 }, '6': { scale: 0.65 } } },   // 23 Dec 2026: grade 6 0.77 -> 0.65
       magmaBeetleKing:    { charge: 1.5 },    // charge 1.8 -> 1.5
       flameTitan:         { charge: 1.35 },   // charge 1.8 -> 1.35
       warGeneralMalachar: { charge: 1.3 },    // charge 2 -> 1.3
@@ -360,8 +367,10 @@
       // (64 % of 402 tries on today's tree, 58 % of 402 on the tree of 3 Dec, one draw at 69 %); the row is now tuned to about 50 %.
       demonKing:          { hp: 1500, regen: 0.01, poison: 0.02, rage: 1.5, charge: 1.6, rageAt: 0.6, chargeEvery: 3, grade: {
         'k': { hp: 780, rage: 1.65, charge: 1.5, rageAt: 0.62 }, '1': { hp: 900, rage: 1.7, charge: 1.5, rageAt: 0.7 }, '2': { hp: 1100, rage: 1.75, charge: 1.6, rageAt: 0.65 },
-        '3': { hp: 1200, rageAt: 0.45 }, '4': { hp: 1300, rage: 1.55, rageAt: 0.65 },
-        '5': { hp: 1100, rage: 1.3, charge: 1.45 }, '6': { hp: 1250, rage: 1.3, charge: 1.45 } } }
+        // 23 Dec 2026, grades 3 to 6: atk 96 -> 88 / 88 / 83 / 83 and less HP, so the average-pace child of childmodel.cjs beats him
+        // on about one try in two (27d: 13 %, 8 %, 0 and 0 of 40); the quick child, who was the gate before, now wins more often.
+        '3': { hp: 1080, atk: 88, rageAt: 0.45 }, '4': { hp: 1120, atk: 88, rageAt: 0.45 },
+        '5': { hp: 930, atk: 83, rage: 1.3, charge: 1.45, rageAt: 0.45 }, '6': { hp: 920, atk: 83, rage: 1.3, charge: 1.45, rageAt: 0.45 } } }
     },
     // Ten dungeons roll a neighbour's monster table although the zone table holds one written for them.
     dungeonZones: {
@@ -390,6 +399,14 @@
 
   // Earlier tables, kept whole for the bosses that differ from the current one (a boss not named here has the current row).
   var OLDER = {
+    '2026-11-27d': {
+      mosswarden:         { regen: 0.03, grade: { '5': { scale: 0.65 }, '6': { scale: 0.77 } } },
+      celestialGuardian:  { regen: 0.03, grade: { '5': { regen: 0.02 } } },
+      demonKing:          { hp: 1500, regen: 0.01, poison: 0.02, rage: 1.5, charge: 1.6, rageAt: 0.6, chargeEvery: 3, grade: {
+        'k': { hp: 780, rage: 1.65, charge: 1.5, rageAt: 0.62 }, '1': { hp: 900, rage: 1.7, charge: 1.5, rageAt: 0.7 }, '2': { hp: 1100, rage: 1.75, charge: 1.6, rageAt: 0.65 },
+        '3': { hp: 1200, rageAt: 0.45 }, '4': { hp: 1300, rage: 1.55, rageAt: 0.65 },
+        '5': { hp: 1100, rage: 1.3, charge: 1.45 }, '6': { hp: 1250, rage: 1.3, charge: 1.45 } } }
+    },
     '2026-11-27c': {
       demonKing:          { hp: 1500, regen: 0.01, poison: 0.02, rage: 1.5, charge: 1.6, grade: {
         'k': { hp: 900, rage: 1.6, charge: 1.5 }, '1': { hp: 1050, rage: 1.6, charge: 1.5 }, '2': { hp: 1300, rage: 1.7, charge: 1.6 },
@@ -410,13 +427,16 @@
     }
   };
   var DK_K1_HARD = { 'k': { hp: 900, rage: 1.7, charge: 1.6 }, '1': { hp: 1050, rage: 1.7, charge: 1.6 } };   // qok-dk-k1=hard: the 27b rows, on table 27c
-  var NAMES = { '27a': '2026-11-27a', '27b': '2026-11-27b', '27c': '2026-11-27c', '27d': '2026-11-27d' };
+  var NAMES = { '1223a': '2026-12-23a', '27a': '2026-11-27a', '27b': '2026-11-27b', '27c': '2026-11-27c', '27d': '2026-11-27d' };
   function ls(k) { try { return global.localStorage.getItem(k); } catch (_) { return null; } }
   function oldBank() { try { var q = global.__QOK_QUIZ2__; return q && typeof q.on === 'function' ? !q.on() : ls('qok-quiz2') === '0'; } catch (_) { return false; } }
   // which table is live: '0' (shipped numbers) or a version name
   function which() { var v = ls('qok-balance'); if (v === '0') return '0'; if (NAMES[v]) return NAMES[v]; return oldBank() ? NAMES['27a'] : BALANCE.version; }
   function on() { return which() !== '0'; }
   function dkHard() { return ls('qok-dk-k1') === 'hard'; }
+  function current() { return which() === BALANCE.version; }
+  function easeOf(m, grade) { return current() && m && m.aiPattern === 'boss' && BALANCE.ease[String(grade)] || null; }
+  function timeOf(grade) { return current() && BALANCE.time[String(grade)] || 1; }
   function bossRow(id) { var w = which(), o = OLDER[w]; return w === '0' ? null : (o && o[id]) || BALANCE.bosses[id] || null; }
   function GS() { return global.__GAME_STATE__; }
   function scene(k) { try { return global.__PHASER_GAME__.scene.getScene(k); } catch (_) { return null; } }
@@ -426,14 +446,19 @@
 
   // ---------------------------------------------------------------- balance
   function tuned(m, grade) {
-    var t = m && bossRow(m.id);
-    if (!t) return m;
+    var t = m && bossRow(m.id), e = easeOf(m, grade);
+    if (!t && !e) return m;
+    t = t || {};
     var g = (t.grade && t.grade[String(grade)]) || {}, c = Object.assign({}, m);
     if (m.id === 'demonKing' && which() === NAMES['27c'] && dkHard() && DK_K1_HARD[String(grade)]) g = DK_K1_HARD[String(grade)];
     function pick(k) { return g[k] != null ? g[k] : t[k]; }
     if (pick('hp') != null) c.baseHp = pick('hp');
     if (pick('atk') != null) c.baseAtk = pick('atk');
     if (pick('def') != null) c.baseDef = pick('def');
+    if (e && g.scale == null && g.hp == null) {
+      c.baseHp = Math.max(1, Math.round(c.baseHp * e.hp));
+      c.baseAtk = Math.max(1, Math.round(c.baseAtk * e.atk));
+    }
     if (g.scale != null) {
       c.baseHp = Math.max(1, Math.round(c.baseHp * g.scale));
       c.baseAtk = Math.max(1, Math.round(c.baseAtk * g.scale));
@@ -672,7 +697,7 @@
       }
     } catch (e) { api.lastError = String(e && e.message || e); }
   }
-  var api = global.__QOK_BALANCE__ = { on: on, which: which, older: OLDER, dkHard: dkHard, table: BALANCE, tuned: tuned, fights: FIGHTS, fewer: fewer, zoneFor: zoneFor, starterZone: starterZone, canAdd: canAdd, isProtected: isProtected, cap: CAP, installed: done, lastError: null };
+  var api = global.__QOK_BALANCE__ = { on: on, which: which, older: OLDER, dkHard: dkHard, table: BALANCE, tuned: tuned, timeOf: timeOf, fights: FIGHTS, fewer: fewer, zoneFor: zoneFor, starterZone: starterZone, canAdd: canAdd, isProtected: isProtected, cap: CAP, installed: done, lastError: null };
   function loop() {
     tick();
     global.setTimeout(loop, done.player && done.world && done.battle && done.zone && done.steps ? 500 : 50);
@@ -727,7 +752,59 @@
   // the clamp does not trust the table: anything that is not a number from 1 up gives 1, anything over the cap gives the cap
   function clamp(v, cap) { return typeof v === 'number' && v >= 1 ? Math.min(cap, v) : 1; }
   function mult(q) { return clamp(raw(q), CRIT_CAP); }           // critical-hit window
-  function timerMult(q) { return clamp(raw(q), timerCap()); }    // quiz timer (and with it the speed-bonus and sure-defence halves)
+  // 23 Dec 2026: and the grade's own factor (BALANCE.time, grades 5 and 6), outside the class cap.
+  function gradeTime() { try { return on() && global.__QOK_BALANCE__.timeOf(global.__GAME_STATE__.quizManager.difficulty) || 1; } catch (_) { return 1; } }
+  function timerMult(q) { return clamp(raw(q), timerCap()) * gradeTime(); }    // quiz timer (and with it the speed-bonus and sure-defence halves)
   global.__QOK_CRITCLASS__ = { on: on, mult: mult, timerMult: timerMult, raw: raw, table: CLASS, neg: NEG, version: VERSION, critCap: CRIT_CAP, timerCap: timerCap };
 })(typeof window !== 'undefined' ? window : globalThis);
 // ==== end QOK balance + bag (autoloop 2026-11-23) ====
+
+/*
+ * Escape Crystal (23 Dec 2026, build 105 play test).  The bundle remembers the door she came in by in memory only
+ * (__dungeonEntryMap/X/Y on the game state).  Two bugs came from that:
+ *   - it survived a change of adventure, so a second child's crystal landed at the first child's dungeon: every load and every
+ *     new game now forgets it;
+ *   - after a restart it is empty and the bundle falls back to its own connection table, which for the Act 1 dungeons still
+ *     holds the OLD map (Misty Grotto: solid forest, she could never move again).  Act 1 doors now come from the world map's own
+ *     landmark table; the other dungeons' fallback is already their real door.
+ */
+(function installEscapeCrystalDoor(global) {
+  'use strict';
+  var KEYS = ['__dungeonEntryMap', '__dungeonEntryX', '__dungeonEntryY'];
+  function forget(gs) { KEYS.forEach(function (k) { delete gs[k]; }); }
+  function wrapLoads(gs) {
+    ['loadGame', 'loadAutoSave', 'newGame', 'newGamePlus'].forEach(function (k) {
+      var o = gs[k]; if (typeof o !== 'function') return;
+      gs[k] = function () { forget(gs); return o.apply(this, arguments); };
+    });
+    gs.__qokEscapeLoads = true;
+  }
+  function act1Door(mapId) {
+    var wm = global.__ACT1_WORLD_MAP__, l = (wm && wm.landmarks) || [];
+    for (var i = 0; i < l.length; i++) if (l[i].mapId === mapId) return l[i].exit;
+    return null;
+  }
+  function patchMenu(ms) {
+    var mp = Object.getPrototypeOf(ms), use = mp && mp.useItem;
+    if (typeof use !== 'function') return false;
+    mp.useItem = function () {
+      try {
+        var gs = global.__GAME_STATE__, door = act1Door(gs.player.state.position.mapId);
+        if (door && (!gs.__dungeonEntryMap || gs.__dungeonEntryX === undefined || gs.__dungeonEntryY === undefined)) {
+          gs.__dungeonEntryMap = 'overworld'; gs.__dungeonEntryX = door.x; gs.__dungeonEntryY = door.y;
+        }
+      } catch (_) {}
+      return use.apply(this, arguments);
+    };
+    return true;
+  }
+  var menu = false;
+  (function loop() {
+    try {
+      var gs = global.__GAME_STATE__; if (gs && !gs.__qokEscapeLoads) wrapLoads(gs);
+      if (!menu) { var ms = global.__PHASER_GAME__.scene.getScene('MenuScene'); menu = !!ms && patchMenu(ms); }
+      if (menu && gs) return;
+    } catch (_) {}
+    if (global.setTimeout) global.setTimeout(loop, 50);
+  })();
+})(typeof window !== 'undefined' ? window : globalThis);
