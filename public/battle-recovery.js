@@ -333,9 +333,10 @@
       warGeneralMalachar: { charge: 1.3 },    // charge 2 -> 1.3
       nullDevourer:       { rage: 1.5 },      // rage 1.8 -> 1.5
       stormSentinel:      { charge: 1.4 },    // charge 2 -> 1.4
-      frostMonarch:       { regen: 0.03 },    // regen 0.06 -> 0.03
+      frostMonarch:       { regen: 0.03, grade: { '5': { ease: { hp: 0.65, atk: 0.87 } }, '6': { ease: { hp: 0.65, atk: 0.87 } } } },   // 23 Dec 2026: never lost at grades 5 and 6, only long (13 to 15 rounds)
+         // regen 0.06 -> 0.03
       swordWraith:        { charge: 1.5 },    // charge 2 -> 1.5
-      celestialGuardian:  { regen: 0.03, grade: { '5': { regen: 0.02 } } },   // 2026-11-27b: the grade 5 child's median fight sat on the 12-round limit (12; 11 with 0.02)    // regen 0.06 -> 0.03
+      celestialGuardian:  { regen: 0.03, grade: { '5': { regen: 0.02, ease: { hp: 0.65, atk: 0.87 } }, '6': { ease: { hp: 0.65, atk: 0.87 } } } },   // 23 Dec 2026: ease as the Frost Monarch; 2026-11-27b: the grade 5 child's median fight sat on the 12-round limit (12; 11 with 0.02)    // regen 0.06 -> 0.03
       // hp 1875 -> 1500 (1400 grades 5-6); regen 0.03 -> 0.01;
       // rage 1.6 -> 1.5 (1.6 kept grades K-2, 1.3 grades 5-6); charge 2 -> 1.6 (1.5 grades K-2, 1.45 grades 5-6);
       // poison 0.05 -> 0.02 (a turn spent defending or healing no longer costs a twentieth of her HP);
@@ -367,10 +368,10 @@
       // (64 % of 402 tries on today's tree, 58 % of 402 on the tree of 3 Dec, one draw at 69 %); the row is now tuned to about 50 %.
       demonKing:          { hp: 1500, regen: 0.01, poison: 0.02, rage: 1.5, charge: 1.6, rageAt: 0.6, chargeEvery: 3, grade: {
         'k': { hp: 780, rage: 1.65, charge: 1.5, rageAt: 0.62 }, '1': { hp: 900, rage: 1.7, charge: 1.5, rageAt: 0.7 }, '2': { hp: 1100, rage: 1.75, charge: 1.6, rageAt: 0.65 },
-        // 23 Dec 2026, grades 3 to 6: atk 96 -> 88 / 88 / 83 / 83 and less HP, so the average-pace child of childmodel.cjs beats him
+        // 23 Dec 2026, grades 3 to 6: softer hits (atk 96 -> 92 / 95 / 91 / 91) and less HP, so the average-pace child of childmodel.cjs beats him
         // on about one try in two (27d: 13 %, 8 %, 0 and 0 of 40); the quick child, who was the gate before, now wins more often.
-        '3': { hp: 1080, atk: 88, rageAt: 0.45 }, '4': { hp: 1120, atk: 88, rageAt: 0.45 },
-        '5': { hp: 930, atk: 83, rage: 1.3, charge: 1.45, rageAt: 0.45 }, '6': { hp: 920, atk: 83, rage: 1.3, charge: 1.45, rageAt: 0.45 } } }
+        '3': { hp: 1050, atk: 92, rageAt: 0.45 }, '4': { hp: 950, atk: 95, rageAt: 0.45 },
+        '5': { hp: 660, atk: 91, rage: 1.3, charge: 1.45, rageAt: 0.45 }, '6': { hp: 720, atk: 91, rage: 1.3, charge: 1.45, rageAt: 0.45 } } }
     },
     // Ten dungeons roll a neighbour's monster table although the zone table holds one written for them.
     dungeonZones: {
@@ -400,6 +401,7 @@
   // Earlier tables, kept whole for the bosses that differ from the current one (a boss not named here has the current row).
   var OLDER = {
     '2026-11-27d': {
+      frostMonarch:       { regen: 0.03 },
       mosswarden:         { regen: 0.03, grade: { '5': { scale: 0.65 }, '6': { scale: 0.77 } } },
       celestialGuardian:  { regen: 0.03, grade: { '5': { regen: 0.02 } } },
       demonKing:          { hp: 1500, regen: 0.01, poison: 0.02, rage: 1.5, charge: 1.6, rageAt: 0.6, chargeEvery: 3, grade: {
@@ -455,6 +457,7 @@
     if (pick('hp') != null) c.baseHp = pick('hp');
     if (pick('atk') != null) c.baseAtk = pick('atk');
     if (pick('def') != null) c.baseDef = pick('def');
+    if (e && g.ease) e = g.ease;
     if (e && g.scale == null && g.hp == null) {
       c.baseHp = Math.max(1, Math.round(c.baseHp * e.hp));
       c.baseAtk = Math.max(1, Math.round(c.baseAtk * e.atk));

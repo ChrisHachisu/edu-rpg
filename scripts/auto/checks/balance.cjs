@@ -87,7 +87,9 @@ function wilson(k, n, z = 1.96) { if (!n) return [0, 1]; const p = k / n, d = 1 
 // second try"): 40-60 % at every grade. It was 55-80 % (the lead's, 2026-11-23). Table 2026-11-27d is tuned for it.
 function band(boss, profile) { return boss === 'demonKing' ? [0.40, 0.60] : boss === 'mosswarden' ? [0.85, 1] : [profile === 'g6' || profile === 'g5' ? 0.65 : 0.80, 1]; }
 const ROUND_CAP = { celestialGuardian: 12, frostMonarch: 12, demonKing: 25 };
-const HIT_CAP = 0.85, DK_SEC = 390, DK_ITEMS = 8;
+// 23 Dec 2026: grades 3 to 6 are gated with the average-pace child, who needs 14 to 21 s an answer (the quick child: 5 to 6 s), so her
+// won Demon King fights get up to 700 s (before the easing they ran 600 to 900 s).
+const HIT_CAP = 0.85, DK_SEC = /^g[3-6]$/.test(GROUP) && process.env.HONEST_CHILD !== 'effort' ? 700 : 390, DK_ITEMS = 8;
 
 // Day 4 B2 (review findings 1, 3, 7). What changed in this check, and why:
 //   * the child: the INDEPENDENT median child of scripts/auto/honest/childmodel.cjs (HONEST_CHILD, default 'median'): her thinking time and
@@ -224,7 +226,7 @@ async function zones() {
     // (hp / rage / charge / rageAt / chargeEvery); tables 27a to 27c keep the bundle's 0.3 and 4.
     const WANT = {
       // 23 Dec 2026: grades 3 to 6 eased for the average-pace child (owner's pick after the build 105 play test)
-      '2026-12-23a': { dk: ['780/1.65/1.5/0.62/3', '900/1.7/1.5/0.7/3', '1100/1.75/1.6/0.65/3', '1080/1.5/1.6/0.45/3', '1120/1.5/1.6/0.45/3', '930/1.3/1.45/0.45/3', '920/1.3/1.45/0.45/3'], cg5: 0.02 },
+      '2026-12-23a': { dk: ['780/1.65/1.5/0.62/3', '900/1.7/1.5/0.7/3', '1100/1.75/1.6/0.65/3', '1050/1.5/1.6/0.45/3', '950/1.5/1.6/0.45/3', '660/1.3/1.45/0.45/3', '720/1.3/1.45/0.45/3'], cg5: 0.02 },
       // grade 1 retuned 22 Dec 2026 (rage 1.65 -> 1.7, rageAt 0.6 -> 0.7)
       // 2026-11-27d: the owner's pick of 3 Dec 2026 (packet 1 c6, the Demon King beaten by about 1 child in 2 at every grade)
       '2026-11-27d': { dk: ['780/1.65/1.5/0.62/3', '900/1.7/1.5/0.7/3', '1100/1.75/1.6/0.65/3', '1200/1.5/1.6/0.45/3', '1300/1.55/1.6/0.65/3', '1100/1.3/1.45/0.6/3', '1250/1.3/1.45/0.6/3'], cg5: 0.02 },
