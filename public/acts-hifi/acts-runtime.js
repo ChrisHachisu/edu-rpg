@@ -1105,8 +1105,20 @@
   function qVia(L) {
     if (L.act === 4 && (L.mapId === 'emberMines' || L.mapId === 'volcanicForge') && !bossDown('lavaWyrm') && DOOR.magmaTunnels) L = DOOR.magmaTunnels;
     if (L.mapId === 'magmaTunnels' && !bossDown('lavaWyrm') && !hasItem('flameCloak') && !bossDown('sandGolem') && DOOR.desertTomb) L = DOOR.desertTomb;
-    return L;
+    return qDetour(L);
   }
+  // EVERY PLACE (owner, 23 Dec 2026). The desert quest names the tomb as soon as Luna has her map, so the needle never pointed at
+  // the Ruins Camp or the Bandit Hideout. Both come first now; a player who beats the tomb without them is not sent back.
+  var detour = null;
+  function qDetour(L) {
+    detour = null;
+    if (L.mapId !== 'desertTomb' || bossDown('sandGolem')) return L;
+    if (!flag('compass.visited.ruinsCamp') && DOOR.ruinsCamp) detour = 'ruinsCamp';
+    else if (!bossDown('banditLord') && DOOR.banditHideout) detour = 'banditHideout';
+    return detour ? DOOR[detour] : L;
+  }
+  // The quest list still says "The Desert Tomb" then, so it names the stop on the way (ui-overhaul.js questNextLine).
+  window.__QOK_NEXT_DETOUR__ = function () { var s = scene(); if (!s || typeof s.getCompassTarget !== 'function') return null; detour = null; try { s.getCompassTarget(); } catch (e) {} return detour; };
 
   // ---------------------------------------------------------------- hosted ("virtual") towns
   // Cinderwatch has no map in the frozen bundle. It is entered as its HOST town's engine map
@@ -1190,6 +1202,8 @@
   // W_TERMS give ONE name to a thing the bundle calls by several (docs: autoloop/day4/words/REPORT-T.md).
   // Both are checked by scripts/auto/checks/words.cjs. The kill switch (qok-multiact-hifi=0) removes them.
   var W_FIX = {
+    // Owner, 23 Dec 2026: "Wrong... The knowledge fades..." was a gloomy thing to tell a six-year-old. Also shown when time runs out.
+    'quiz.incorrect': { en: 'Not quite. You can do the next one!', ja: 'ざんねん！つぎは きっと できるよ！', kj: '残念！次は きっと できるよ！' },
     // STORY (22 Dec 2026): lines that sent a child the wrong way or told of things that have not happened yet. The needle
     // points at the next stop, not at north, and neither map nor compass shows inside a town. The three .act3 lines are
     // spoken from the fall of the Shadow Cave's dragon on, before the desert has been reached.
