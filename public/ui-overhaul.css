@@ -270,6 +270,12 @@
 #qok-ui .t-screen{ flex:1; width:100%; max-width:560px; margin:0 auto; display:flex; flex-direction:column; justify-content:space-between; align-items:center; text-align:center;
   padding:40px 24px calc(40px + env(safe-area-inset-bottom,0px)); }
 #qok-ui .t-head{ flex:0 0 auto; }
+/* painted title (23 Dec 2026): the picture fills the screen, darker behind the name and the buttons */
+#qok-ui .t-screen.art{ position:relative; max-width:none; }
+#qok-ui .t-screen.art > *{ position:relative; z-index:1; }
+#qok-ui .t-screen.art > .t-art{ position:absolute; inset:0; z-index:0; background-color:#071330; }
+#qok-ui .t-screen.art.on > .t-art{ background:linear-gradient(rgba(6,10,20,.55),rgba(6,10,20,0) 27%,rgba(6,10,20,0) 64%,rgba(6,10,20,.72)),url('acts-hifi/title/title-stars.webp') 22% 50%/cover no-repeat #071330; }
+#qok-ui .t-screen.art .title-name{ color:#fffaf0; text-shadow:0 2px 12px rgba(0,0,0,.7); } #qok-ui .t-screen.art .scene-s{ color:#f1ead8; text-shadow:0 1px 6px rgba(0,0,0,.8); }
 #qok-ui .t-hero{ flex:0 0 auto; width:min(56vw,236px); aspect-ratio:1; border-radius:28px; display:grid; place-items:center; background:radial-gradient(closest-side,#262832,#1a1b22); box-shadow:inset 0 0 0 1px var(--gold-line),0 14px 34px #0008; }
 #qok-ui .t-hero img, #qok-ui .t-hero svg{ width:78%; height:78%; image-rendering:pixelated; }
 #qok-ui .t-actions{ flex:0 0 auto; width:100%; max-width:380px; display:flex; flex-direction:column; gap:13px; align-items:center; }

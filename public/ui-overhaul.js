@@ -3046,6 +3046,14 @@ window.__QOK_D4_UI__ = true;
   // ============================================================
   //  TITLE / LANDING SCREEN (TitleScene mode==='title')
   // ============================================================
+  // PAINTED TITLE (owner's pick, 23 Dec 2026: "Starry night"). titleArt: 0 still loading (the night's own blue), 1 shown, -1 off or
+  // failed (the hero in her box, as before). Switch: localStorage qok-title-art=0.
+  var titleArt = 0, TITLE_ART = 'acts-hifi/title/title-stars.webp';
+  (function () {
+    var on = true; try { on = localStorage.getItem('qok-title-art') !== '0'; } catch (e) {}
+    if (!on) { titleArt = -1; return; }
+    var im = new Image(); im.onload = function () { titleArt = 1; }; im.onerror = function () { titleArt = -1; }; im.src = TITLE_ART;
+  })();
   function renderTitle() {
     var ts = getScene('TitleScene');
     if (!ts) return;
@@ -3055,13 +3063,13 @@ window.__QOK_D4_UI__ = true;
     var ja = isJa();
     var heroColor = (ts.colorOptions && ts.colorOptions[ts.colorIndex || 0]) || 'gray';
     // spread vertically: title group at top, big hero in the middle, action buttons in the bottom thumb zone
-    var h = '<div class="t-screen">' +
+    var h = '<div class="t-screen' + (titleArt < 0 ? '' : ' art' + (titleArt ? ' on' : '')) + '">' + (titleArt < 0 ? '' : '<div class="t-art" aria-hidden="true"></div>') +
         '<div class="t-head">' +
           (ja ? '<div class="title-kicker">✦ &nbsp;Quest of Knowledge&nbsp; ✦</div>' : '') +   // the English name over the Japanese one; in English it said the same title twice (AUDIT 22 Dec)
           '<div class="title-name">' + esc(Z('title.gameName')) + '</div>' +
           '<div class="scene-s">' + esc(Z('title.subtitle')) + '</div>' +
         '</div>' +
-        '<div class="t-hero">' + heroImg(160, heroColor) + '</div>' +
+        (titleArt < 0 ? '<div class="t-hero">' + heroImg(160, heroColor) + '</div>' : '') +
         '<div class="t-actions">' +
           (SV ? '<button class="btn btn-gold" data-act="titleSlots" style="width:100%;font-size:18px;">' + use('arrow', 'ic') + esc(ja ? J('はじめる', '始める') : 'Start') + '</button>' :
           '<button class="btn btn-gold" data-act="titleNew" style="width:100%;font-size:18px;">' + use('arrow', 'ic') + esc(Z('title.newGame')) + '</button>' +
@@ -3090,7 +3098,7 @@ window.__QOK_D4_UI__ = true;
           '<button class="btn btn-slate" data-act="titleNewCancel">' + esc(tNo) + '</button>' +
         '</div></div></div>';
     }
-    var sig = 'title|' + ja + '|k' + kanji() + '|' + hasSave + '|' + heroColor + '|' + (ts.ngPlus ? 1 : 0) + '|c' + (titleConfirm ? 1 : 0);
+    var sig = 'title|' + ja + '|k' + kanji() + '|' + hasSave + '|' + heroColor + '|' + (ts.ngPlus ? 1 : 0) + '|c' + (titleConfirm ? 1 : 0) + '|a' + titleArt;
     activate('title', false);
     paint(h, sig);
   }
@@ -4641,6 +4649,47 @@ window.__QOK_D4_UI__ = true;
     out.sort(function (a, b) { return a.floor - b.floor; });
     return out;
   }
+  // PLACE NAMES (owner, 23 Dec 2026): every place she has seen carries its name on the full-screen world map, and the next stop a gold
+  // label. Greedy: the next stop first, then towns, then caves; a name with no free room beside its pin is left out.
+  var amNamesDrawn = [];
+  // When a name found no room, the round is run again with that place chosen earlier (at most three rounds, the fullest one is drawn).
+  function amNames(ctx, e, X, Y, sc, vw, y0, y1, hx, hy) {
+    amNamesDrawn = []; if (!window.__QOK_PLACE_AT__) return;
+    var next = null, list = [], pins = [[hx - 8, hy - 8, 16, 16]], i, k, round, best = null; try { next = window.__QOK_NEXT_PLACE__ && window.__QOK_NEXT_PLACE__(); } catch (err) {}
+    for (i = 0; i < MM_MARKS.length; i++) {
+      var mk = MM_MARKS[i], id = MM_KINDS[mk[0]] !== 'signpost' && amSeen(e, mk[1], mk[2]) ? window.__QOK_PLACE_AT__(mk[1], mk[2]) : null; if (!id) continue;
+      var nm = Z('map.' + id); if (!nm || nm === 'map.' + id || nm.charAt(0) === '[') continue;
+      var px = X + (mk[1] + .5) * sc, py = Y + (mk[2] + .5) * sc, town = mk[0] < 2;
+      pins.push([px - 5, py - 5, 10, 10]); list.push({ id: id, t: String(nm).replace(/\s+/g, isJa() ? '' : ' '), x: px, y: py, town: town, rank: id === next ? 0 : town ? 1 : 2 });
+    }
+    ctx.save(); ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    for (round = 0; round < 3; round++) {
+     list.sort(function (a, b) { return (a.rank && Math.max(.5, a.rank - (a.up || 0))) - (b.rank && Math.max(.5, b.rank - (b.up || 0))); });
+     var taken = pins.slice(), seen = {}, out = [];
+     for (i = 0; i < list.length; i++) {
+      var L = list[i]; if (seen[L.id]) continue;                          // a cave with two mouths is named once
+      var px2 = L.rank === 0 ? 12.5 : L.town ? 11.5 : 10.5; ctx.font = '700 ' + px2 + 'px "Zen Maru Gothic",system-ui,sans-serif';
+      var w = Math.ceil(ctx.measureText(L.t).width) + (L.rank === 0 ? 12 : 2), h = L.rank === 0 ? 18 : 13, g = 7, cx = Math.max(4, Math.min(vw - 4 - w, L.x - w / 2));
+      var at = [[L.x + g, L.y - h / 2], [L.x - g - w, L.y - h / 2], [cx, L.y + g], [cx, L.y - g - h], [L.x + 3, L.y + 5], [L.x + 3, L.y - 5 - h], [L.x - w - 3, L.y + 5], [L.x - w - 3, L.y - 5 - h], [L.x + g, L.y + 1], [L.x + g, L.y - h - 1], [L.x - g - w, L.y + 1], [L.x - g - w, L.y - h - 1], [cx, L.y + g + 5], [cx, L.y - g - h - 5]];
+      for (k = 0; k < at.length; k++) {
+        var B = [at[k][0], at[k][1], w, h]; if (B[0] < 4 || B[0] + w > vw - 4 || B[1] < y0 || B[1] + h > y1) continue;
+        if (taken.some(function (q) { return q[0] < B[0] + B[2] + 1 && q[0] + q[2] + 1 > B[0] && q[1] < B[1] + B[3] && q[1] + q[3] > B[1]; })) continue;
+        taken.push(B); seen[L.id] = 1; out.push({ id: L.id, text: L.t, next: L.rank === 0, town: L.town, font: ctx.font, box: B });
+        break;
+      }
+     }
+     if (!best || out.length > best.length) best = out;
+     var left = list.filter(function (q) { return !seen[q.id]; }); if (!left.length) break;
+     left.forEach(function (q) { q.up = (q.up || 0) + 1.5; });                // before the towns, after the next stop
+    }
+    best.forEach(function (n) {
+      var B = n.box, h = B[3]; ctx.font = n.font;
+      if (n.next) { ctx.fillStyle = '#c9a961'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(B[0], B[1], B[2], h, 9); else ctx.rect(B[0], B[1], B[2], h); ctx.fill(); ctx.fillStyle = '#15161c'; ctx.fillText(n.text, B[0] + 6, B[1] + h / 2 + .5); }
+      else { ctx.lineWidth = 3.2; ctx.strokeStyle = 'rgba(10,11,15,.88)'; ctx.strokeText(n.text, B[0] + 1, B[1] + h / 2); ctx.fillStyle = n.town ? '#f4ead0' : '#d9d5ca'; ctx.fillText(n.text, B[0] + 1, B[1] + h / 2); }
+    });
+    amNamesDrawn = best;
+    ctx.restore();
+  }
   function amDrawFull(wm) {
     if (!amFullEl || !amFull) return;
     var k = amKind(wm), dng = k === 'dng', view = amView || amFullKey, e = dng ? amPeek(view) : amEntryFor(wm);
@@ -4695,10 +4744,12 @@ window.__QOK_D4_UI__ = true;
     }
     ctx.strokeStyle = 'rgba(201,169,97,.35)'; ctx.lineWidth = 1; ctx.strokeRect(X - .5, Y - .5, W * sc + 1, H * sc + 1);
     mmHero(ctx, X + (wm.heroTileX + .5) * sc, Y + (wm.heroTileY + .5) * sc);
-    if (baked) amPinsOverHero(ctx, e, X, Y, sc, 0, 0, X + (wm.heroTileX + .5) * sc, Y + (wm.heroTileY + .5) * sc);
+    if (baked) { var hX = X + (wm.heroTileX + .5) * sc, hY = Y + (wm.heroTileY + .5) * sc;
+      amPinsOverHero(ctx, e, X, Y, sc, 0, 0, hX, hY); amNames(ctx, e, X, Y, sc, vw, top - 6, Y + H * sc + 14, hX, hY); }
   }
   // Verification surface (scripts/auto/checks/automap.cjs) and the save layer's flush hook.
   window.__QOK_AUTOMAP__ = {
+    names: function () { return amNamesDrawn; },
     off: function () { return AM_OFF; },
     flush: function () { if (!AM_OFF) amFlush(); },
     mode: function () { var wm = getScene('WorldMapScene'); return amFull ? 'full' : (wm && wm.minimapCollapsed ? 'icon' : 'corner'); },

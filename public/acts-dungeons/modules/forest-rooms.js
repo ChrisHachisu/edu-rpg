@@ -65,6 +65,60 @@
     var U={x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.max(a.x+a.w,b.x+b.w)-Math.min(a.x,b.x),h:Math.max(a.y+a.h,b.y+b.h)-Math.min(a.y,b.y)};
     hole(U,ALPHA); g.fillStyle(DARK,ALPHA*f); g.fillRect(a.x,a.y,a.w,a.h);   // the room she left closes behind her
   }
+  /* A LIVELIER FOREST (owner, 23 Dec 2026). Mist drifts over the paths, leaves fall, and eyes open in the trees and shut when she
+     comes near. The Phantom Stag shows her the way: it stands at the next turns of the right path, watches her, fades when she is
+     close and waits further on, up to its own clearing. Looks only: nothing here blocks, hurts or is saved. qok-forest-life=0: off. */
+  var LIFE=true; try{ LIFE=localStorage.getItem('qok-forest-life')!=='0'; }catch(e){}
+  var AHEAD=4, NEAR=TILE*2.2;                              // the stag waits at a turn at least AHEAD cells on, and fades inside NEAR px
+  function wayTo(rows,fx,fy,tx,ty){                         // the shortest path in cells, from her to (tx,ty); rows are the plan's own
+    var H=rows.length,W=rows[0].length,free=function(x,y){ return y>=0&&y<H&&x>=0&&x<W&&rows[y].charAt(x)!=='#'; };
+    if(!free(fx,fy)) return null;
+    var prev={},q=[[tx,ty]],k,c,i,D4=[[1,0],[-1,0],[0,1],[0,-1]]; prev[tx+','+ty]=0;
+    for(i=0;i<q.length;i++){ c=q[i]; if(c[0]===fx&&c[1]===fy) break;
+      for(k=0;k<4;k++){ var nx=c[0]+D4[k][0],ny=c[1]+D4[k][1],n=nx+','+ny; if(prev[n]===undefined&&free(nx,ny)){ prev[n]=c; q.push([nx,ny]); } } }
+    if(prev[fx+','+fy]===undefined) return null;
+    var out=[],at=[fx,fy]; while(at){ out.push(at); at=prev[at[0]+','+at[1]]; } return out;
+  }
+  function turnAhead(way){                                  // the first turn of the way that is AHEAD cells on
+    for(var i=AHEAD;i<way.length-1;i++) if((way[i+1][0]-way[i][0])!==(way[i][0]-way[i-1][0])) return i;
+    return -1;
+  }
+  function soft(ctx,key,r,rgb){ return K.tex(ctx.scene,key,r*2,r*2,function(g){ var h=g.createRadialGradient(r,r,0,r,r,r);
+    h.addColorStop(0,'rgba('+rgb+',.55)'); h.addColorStop(.5,'rgba('+rgb+',.22)'); h.addColorStop(1,'rgba('+rgb+',0)'); g.fillStyle=h; g.fillRect(0,0,r*2,r*2); }); }
+  function lifeLoad(ctx,st){
+    var L=st.life={mist:[],leaf:[],eyes:[],t:0,stag:null,glow:null,at:null,want:0,cell:''}, i, sc=ctx.scene;
+    var b=null; try{ (ctx.plan.assets||[]).forEach(function(a){ if(a.kind==='boss') b=a; }); }catch(e){} L.boss=b;
+    var mk=soft(ctx,'qok-hf-mist',128,'176,196,204'), gk=soft(ctx,'qok-hf-glow',96,'120,205,255');
+    for(i=0;i<5;i++) L.mist.push({o:K.img(ctx,mk,-999,-999,38).setAlpha(0),x:Math.random(),y:Math.random(),v:.010+Math.random()*.016,s:1.1+Math.random()*.9,p:Math.random()*6});
+    var lk=K.tex(sc,'qok-hf-leaf',10,8,function(g){ g.fillStyle='#8a4f1d'; g.beginPath(); g.ellipse(5,4,4.6,2.6,.5,0,7); g.fill(); g.fillStyle='#d28a3a'; g.beginPath(); g.ellipse(5,3.4,3.4,1.5,.5,0,7); g.fill(); });
+    for(i=0;i<12;i++) L.leaf.push({o:K.img(ctx,lk,-999,-999,37),x:Math.random(),y:Math.random(),v:.05+Math.random()*.05,p:Math.random()*6});
+    var ek=K.tex(sc,'qok-hf-eyes',22,10,function(g){ [[5,5],[17,5]].forEach(function(c){ g.fillStyle='rgba(255,196,60,.35)'; g.beginPath(); g.arc(c[0],c[1],5,0,7); g.fill(); g.fillStyle='#ffd76a'; g.beginPath(); g.ellipse(c[0],c[1],2.8,2.2,0,0,7); g.fill(); g.fillStyle='#2a1604'; g.fillRect(c[0]-.6,c[1]-2,1.3,4); }); });
+    for(i=0;i<5;i++) L.eyes.push({o:K.img(ctx,ek,-999,-999,36).setAlpha(0),till:0,x:0,y:0});
+    var im=new Image(); im.onload=function(){ try{ if(!sc.textures.exists('qok-hf-stag')){ var t=sc.textures.createCanvas('qok-hf-stag',256,241), g=t.getContext(); g.imageSmoothingQuality='high'; g.drawImage(im,0,0,256,241); t.refresh(); }
+      if(st.life!==L||!st.dark||!st.dark.scene) return;
+      L.glow=K.img(ctx,gk,-999,-999,34).setAlpha(0); L.stag=K.img(ctx,'qok-hf-stag',-999,-999,35).setAlpha(0).setScale(.46).setOrigin(.5,.94); }catch(e){} };
+    im.src='assets/monsters-hd/monster-phantomStag.webp';
+  }
+  function lifeTick(ctx,st,s,dt){
+    var L=st.life, v=ctx.scene.cameras.main.worldView, rows=ctx.plan.rows, i, q, a; if(!L||!rows) return; dt=Math.min(dt,100); L.t+=dt/1000;
+    var m=140;
+    for(i=0;i<L.mist.length;i++){ q=L.mist[i]; q.x+=q.v*dt/1000*2; if(q.x>1) q.x-=1; q.o.setScale(q.s*1.3,q.s*.62).setAlpha(.42+.18*Math.sin(L.t*.5+q.p));
+      var wx=v.width+m*4, wy=v.height+m*2; a=((q.x*wx-v.x*1.0)%wx+wx)%wx; var b=((q.y*wy-v.y*1.0)%wy+wy)%wy; q.o.setPosition(v.x-m*2+a,v.y-m+b); }
+    for(i=0;i<L.leaf.length;i++){ q=L.leaf[i]; q.y+=q.v*dt/1000; if(q.y>1) q.y-=1; var lw=v.width+40, lh=v.height+40;
+      a=(((q.x*lw+Math.sin(L.t*1.1+q.p)*22-v.x)%lw)+lw)%lw; b=((q.y*lh-v.y)%lh+lh)%lh; q.o.setPosition(v.x-20+a,v.y-20+b).setRotation(Math.sin(L.t*1.7+q.p)*1.2); }
+    for(i=0;i<L.eyes.length;i++){ q=L.eyes[i]; var far=Math.hypot(q.x-s.x,q.y-s.y);
+      if(L.t>q.till||far>v.height){ if(q.o.alpha<=.02){ var cx=Math.floor((v.x+Math.random()*v.width)/TILE), cy=Math.floor((v.y+Math.random()*v.height)/TILE);
+          if(rows[cy]&&rows[cy].charAt(cx)==='#'&&Math.hypot(cx*TILE+24-s.x,cy*TILE+24-s.y)>TILE*3){ q.x=cx*TILE+24; q.y=cy*TILE+22; q.till=L.t+3+Math.random()*4; q.o.setPosition(q.x,q.y); } } }
+      var on=L.t<q.till&&far>TILE*2.4, blink=Math.sin(L.t*1.3+i*2)>.97; q.o.setAlpha(Math.max(0,Math.min(1,q.o.alpha+(on?.05:-.12)))); q.o.scaleY=blink?.15:1; }
+    if(!L.stag) return;
+    var down=!L.boss||!!ctx.flags()['boss.'+L.boss.id+'.defeated'];
+    if(!L.at&&!down&&L.stag.alpha<=.02&&L.t>L.want){ var way=wayTo(rows,s.tx,s.ty,L.boss.x,L.boss.y), n=way?turnAhead(way):-1; if(n>0) L.at=way[n]; else L.want=L.t+1; }
+    var show=0;
+    if(L.at){ var gx=L.at[0]*TILE+24, gy=L.at[1]*TILE+40, d=Math.hypot(gx-s.x,gy-s.y); L.stag.setPosition(gx,gy+Math.sin(L.t*1.6)*3); L.glow.setPosition(gx,gy-46);
+      if(d<NEAR||down){ L.at=null; L.want=L.t+.5; } else { show=1;
+        if(((L.look=(L.look||0)+dt)>1500)){ L.look=0; var w2=wayTo(rows,s.tx,s.ty,L.boss.x,L.boss.y); if(w2&&!w2.some(function(c){ return L.at&&c[0]===L.at[0]&&c[1]===L.at[1]; })) { L.at=null; L.want=L.t+.4; } } } }   // she went another way: wait on her new path
+    L.stag.setAlpha(Math.max(0,Math.min(.86,L.stag.alpha+(show?dt/700:-dt/420)))); L.glow.setAlpha(L.stag.alpha*(.9+.1*Math.sin(L.t*2.2))).setScale(1.25);
+  }
   K.ready(function(K,D){ D.register('forest-rooms',{
     load:function(ctx){
       var st=ctx.state, P=ctx.mechanic.params||{}, rt=P.roomTiles||[20,15];
@@ -72,9 +126,11 @@
       st.list=Array.isArray(P.rooms)&&P.rooms.length ? P.rooms.map(function(r){ return {id:r.id.slice(), x0:r.rect[0], y0:r.rect[1], x1:r.rect[2], y1:r.rect[3]}; }) : null;
       st.room=null; st.slide=null; st.rooms=0;
       st.dark=ctx.own(ctx.scene.add.graphics().setDepth(40));
+      if(LIFE) try{ lifeLoad(ctx,st); }catch(e){ st.life=null; }
     },
     tick:function(ctx,dt){
       var st=ctx.state, s=K.soles(ctx); if(!s||!st.dark) return;
+      if(st.life) try{ lifeTick(ctx,st,s,dt); }catch(e){ st.lifeErr=String(e); st.life=null; }
       if(!st.room){ st.room=roomAt(st,s.x,s.y); shade(st,rect(st,st.room)); return; }   // arrival, or Continue: the room she stands in
       if(st.slide){ st.slide.t+=Math.min(dt,100); var f=Math.min(1,st.slide.t/SLIDE);
         shade(st,rect(st,st.slide.from),rect(st,st.room),f);

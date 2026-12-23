@@ -1066,6 +1066,12 @@
     for (id in DOOR) if (DOOR[id].at[0] === t.ox && DOOR[id].at[1] === t.oy) return id;
     return null;
   };
+  // The map a landmark cell leads to (the names on the full-screen world map). A hosted town answers with its own id.
+  window.__QOK_PLACE_AT__ = function (x, y) {
+    var a1 = (window.__ACT1_WORLD_MAP__ || {}).compass || {}, id, L = ENTRY[x + ',' + y];
+    for (id in a1) if (a1[id].x === x && a1[id].y === y) return id;
+    return L ? (L.virtual || L.mapId) : null;
+  };
   function doorAt(mapId) { var L = DOOR[mapId]; return L ? { ox: L.at[0], oy: L.at[1], __acts: true } : null; }
   function qCompass(s, orig) {
     var p = pstate(), m = qm();

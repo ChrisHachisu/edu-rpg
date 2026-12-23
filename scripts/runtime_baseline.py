@@ -186,7 +186,7 @@ ACT1_OVERLAY_FILES = {
     # the control-orientation setting, into the frame. First override of this file since the
     # v1.17.1 baseline was frozen, which is why it had no entry before.
     "ui-overhaul.js": (
-        405810, "2e8e884815cb83470f88decaefa83ca4b9ee05fff55ac97cd8cd47bde4f4e4e8"),
+        410436, "0b0d39656f53fe2efd96d6b73fe2324d072db94b0b4784bec4d1dfe179c73340"),
     # 2026-08-06, owner pick: "Charcoal & Gold Leaf" (direction 4 of
     # design/ui-overhaul/chic-style-board.html). The same gold as before -- the pixel art, the
     # dungeon plates and the town screens were all approved against it -- spent differently:
@@ -196,7 +196,7 @@ ACT1_OVERLAY_FILES = {
     # bundled rather than fetched; the short version is that it never reached the phone at all.
     # Like ui-overhaul.js above, first override of this file since the baseline was frozen.
     "ui-overhaul.css": (
-        110273, "e59de23f1ea9deb00f8ec55acee8351e13c0b3b8c063400e50c62a08ab425bd6"),
+        110987, "8f60e089a4bc6a68085d78fecd7dceaae8cbc4eabc5cb5ce1b3917925f896f22"),
 }
 # 2026-08-06, owner-picked ("Charcoal & Gold Leaf", direction 4 of
 # design/ui-overhaul/chic-style-board.html): the chrome the theme needs on disk rather than

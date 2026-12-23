@@ -38,6 +38,10 @@ const acts = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/acts-hifi/manife
     let s = await R.st(), v = await view();
     R.rec(`one floor of ${P.width}x${P.height} with the forest-rooms module; no stairs, no fog, the bundle's five-floor maze is off`, s.map === ID && s.floor === 1 && s.w === P.width && s.h === P.height && s.d2.mechanic === 'forest-rooms' && s.d2.module && v.stairs === 0 && !v.legacy.fog && !v.legacy.hunter, { s: [s.x, s.y], v });
     R.rec('she starts in the room of the south mouth and the camera is held inside it', v.room.join() === roomOf([Math.floor(s.sx / 48), Math.floor(s.sy / 48)]).join() && v.inside, v);
+    // A LIVELIER FOREST (23 Dec 2026): the Stag waits ahead on her way, on plain ground, and is gone once it is beaten
+    const life = () => R.ev(() => { const l = window.__A.mstate().life; return l && { at: l.at, alpha: l.stag ? +l.stag.alpha.toFixed(2) : null, mist: l.mist.length, leaves: l.leaf.length, eyes: l.eyes.length }; });
+    await page.waitForTimeout(1500); const lf = await life();
+    R.rec('mist, leaves and eyes are there, and the Phantom Stag stands at a turn ahead on the path', !!lf && !!lf.at && lf.alpha > 0.5 && P.rows[lf.at[1]][lf.at[0]] === '.' && lf.mist > 0 && lf.leaves > 0 && lf.eyes > 0, lf);
     await R.shot('arrive-south-room');
     // room by room to a cell of the wanted room; a screenshot in the middle of the first slide
     let shotSlide = false;
@@ -66,6 +70,7 @@ const acts = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/acts-hifi/manife
         await L.walkCells(page, [[LM2.at[0], LM2.at[1]]], { maxMs: 25000 }); await page.waitForTimeout(1200); await R.pilot(); const okS = await R.settle(); await L.noEncounters(page); const s2 = await R.st(), v4 = s2.map === ID ? await view() : null;
         R.rec('back in by the north door: she lands inside the north mouth, in its own room, not at the south door', okS && s2.map === ID && s2.floor === 1 && land && Math.abs(s2.x - land.x) <= 1 && Math.abs(s2.y - land.y) <= 2 && v4.inside && v4.room.join() === roomOf([m2.x, m2.y]).join(), { at: [s2.x, s2.y], land, v4 });
         await R.shot('north-door-arrival');
+        if (s2.map === ID) { await page.waitForTimeout(1500); const l2 = await life(); R.rec('the Stag beaten: it no longer shows itself on the paths', !!l2 && !l2.at && !(l2.alpha > 0.02), l2); }
         if (s2.map === ID) { const g5 = await R.go({ centre: [m1.x, m1.y] }, { hold: 1200 }); await page.waitForTimeout(2500); p = await L.pos(page);
           R.rec('right through the forest and out by the south mouth, back at the remapped exit', p.map === 'overworld' && p.x === R.LM.exit[0] && p.y === R.LM.exit[1], { g5, p }); await R.shot('exit-south'); } } }
   } catch (e) { R.rec('probe crashed', false, String(e && e.stack || e).slice(0, 600)); await R.shot('crash').catch(() => {}); }
