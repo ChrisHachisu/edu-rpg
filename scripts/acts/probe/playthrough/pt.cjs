@@ -219,7 +219,7 @@ SEGS.a3 = async () => {
   await compassIs('Oasis Depths', 'Oasis Depths');
   await dungeonAuthored('oasisDepths', 'Oasis Depths', 'mech/sluice-wheels.cjs');
   await town('Oasis Haven', async () => { await S.talk('luna', { want: s => has(s, 'lunasMap') }); });
-  await compassIs('the Desert Tomb', 'Desert Tomb');
+  await compassIs('the Bandit Hideout, on the way to the Desert Tomb', 'Bandit Hideout');     // acts-runtime.js qDetour
   await dungeonAuthored('desertTomb', 'Desert Tomb', 'mech/glyph-plates.cjs');
   S.rec('the Sand Golem left the Flame Cloak', (await S.st()).inv.includes('flameCloak'), (await S.st()).inv);
   await town('Oasis Haven', async () => { await S.talk('archaeologist', { want: s => s.active.includes('ancientRelic') }); });
