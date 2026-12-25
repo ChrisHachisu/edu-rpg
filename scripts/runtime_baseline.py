@@ -41,12 +41,15 @@ EXPECTED_FILE_COUNT = 257
 # and hand-edited, so this constant, BUNDLE_SIZE/BUNDLE_SHA256, the manifest, the preserved
 # baseline COPY of the bundle, repin.sh's md5 tripwire and eight other provenance points all
 # move together -- they are one identity chain, not independent numbers.
-EXPECTED_TOTAL_BYTES = 42_683_079
+# 2026-12-22: slime, darkKnight and crystalHydra in assets/monsters-hd/ repainted as whole figures (they were
+# cut off in a straight line): the baseline copies, the manifest rows and this total moved together,
+# written by scripts/auto/battle/install_monster_art.py --restamp.
+EXPECTED_TOTAL_BYTES = 42_727_619
 ACT1_OVERLAY_FILES = {
     # 2026-09-21: additive loss/retry guard. It restores the live player after
     # defeat without changing the frozen bundle and polls until its hooks exist.
     "battle-recovery.js": (
-        40327, "dc463964fd542ea8153d9023d66fe5ef29c5a15adcc285ac3fb05f6875670d41"),
+        48391, "9b7a9ec05ff3360f0331e3acf3e0197ec7137cf2f1f59949e98f4d46ef4cf415"),
     # 2026-08-03, owner: "make the game controllable with the keypad ... use the joy stick type
     # keypad on the port sapphire screen". The 4-way d-pad held exactly ONE arrow key at a time
     # (setDir released the previous), so a diagonal was impossible and a corner boundary could
@@ -121,7 +124,7 @@ ACT1_OVERLAY_FILES = {
     # other 12 settle one cell north once; largest rescue nudge 28 px against a 96 px bound).
     # Updated 2026-10-03 for the approved scoped forest+mountain visible-terrain union.
     "dq-tiles.js": (
-        771323, "ceadb50023925c073157d55aa50343c47e6666147e6b27ceb2199c06a3c2202f"),
+        796981, "1d662920fd979e574d4e21bd3512b418145c00ece9f2c24fe1f7de2e8f637bcc"),
     # 2026-08-07: THE OVERWORLD'S COLLISION SHAPE, baked -- the overworld's answer to the dungeons'
     # `<floor>-walk.png` above, and as much a shipped authority as they are. Deriving it at runtime
     # was correct and unaffordable: owmBuild() evaluated waterField/mountainField per pixel over a
@@ -172,7 +175,7 @@ ACT1_OVERLAY_FILES = {
     # still green, because staging and git are two different lists.
     "assets/hero/hero-male-walk.png": (60643, "86aafcab82888b32d187b7f440c3d74cc5b5e570f07d56307e4a72beff03c3ff"),
     "act1-world-map.js": (
-        54927, "c43e15f879096782f2de7d93a4c9fee9dc92f6072b8ee5d38aec0cd087ce09ec"),
+        54944, "1c5f460cae9eca495833b944a8abe6d9ca86b4a0062cf595b3737aafc301486d"),
     # 2026-08-06, from device: the Port Sapphire movement stick was anchored bottom-LEFT and its
     # lower half sat behind the field tab bar, where the overworld and every dungeon put the same
     # control bottom-right and fully visible. The town runs in a same-origin IFRAME
@@ -183,7 +186,7 @@ ACT1_OVERLAY_FILES = {
     # the control-orientation setting, into the frame. First override of this file since the
     # v1.17.1 baseline was frozen, which is why it had no entry before.
     "ui-overhaul.js": (
-        345149, "c43c1f4e9b3f4b2cdbcfbf3867999b2676e7a12b21296f4088fa32e657b34069"),
+        414038, "f296db8fdafcf445ff5ee2ef1c30142d3e9a61219fa336173a2e23ee78af1329"),
     # 2026-08-06, owner pick: "Charcoal & Gold Leaf" (direction 4 of
     # design/ui-overhaul/chic-style-board.html). The same gold as before -- the pixel art, the
     # dungeon plates and the town screens were all approved against it -- spent differently:
@@ -193,7 +196,7 @@ ACT1_OVERLAY_FILES = {
     # bundled rather than fetched; the short version is that it never reached the phone at all.
     # Like ui-overhaul.js above, first override of this file since the baseline was frozen.
     "ui-overhaul.css": (
-        97939, "99e17d1812741ddb084fc392807ffd3dd63870129a77b8e3f31ede4f55bb10e0"),
+        111084, "77258684fefe416eda0f3b00e0ff5787ee405b4b306c46dfbb9c853ce2f6448d"),
 }
 # 2026-08-06, owner-picked ("Charcoal & Gold Leaf", direction 4 of
 # design/ui-overhaul/chic-style-board.html): the chrome the theme needs on disk rather than
@@ -471,11 +474,11 @@ ACT1_TOWN_FILES = {
     # Selected male town protagonist, using the existing approved sheet.
     "act1-hifi/hero-g3/hero-act1-male-walk-8x3-64-g3.png": (125699, "02162ba11fec942c3524fd0c528f66be8ee86e7bb574c196dbeb93b99f37b90b"),
     "act1-hifi/town.html": (
-        73204, "bf114f19280f41e2d9e917d96683921a01fe2301f6de4b68febf7e4abceb5a35"),
+        77590, "b946599e793b5d97830559d726de2ddb9baf7a2e56373156774fa47516f36180"),
     "act1-hifi/town/portSapphire-town.json": (
-        13579, "530cc5f02f4d6b84b3170e9c3e76e4456351ab18c7b011ce241de23a391dfcac"),
+        13609, "c1db832fe6788c3647d6f36858a7a1c34ab94b4659825f6d4b4308551d7467de"),
     "act1-hifi/town/portSapphire-walkable.json": (
-        26439, "5bffa523782a65736de9ac4ce70a6047385f9ce69f10c48e175ecba5593bf590"),
+        27251, "154c4d3c448b70ae99ecbc148f7a14256d14fa7af2cd5610fbbe0f20d6b29360"),
     "act1-hifi/town/portSapphire-screen.png": (
         8721920, "d883904e7cd7301af82099dc04cb968bf6e30017948f8f62de04902bbe91e4f9"),
     # 2026-08-14, owner-authorised ("draw over the hero AND be passable"): the overhead-prop
@@ -517,9 +520,9 @@ ACT1_TOWN_FILES = {
     # can see: it reports "0 updated", leaves the zeros in place, and the very next step fails with
     # "Act 1 town identity mismatch" pointing at the file you just added. Cost 2026-08-21.
     "act1-hifi/town/greenhollow-town.json": (
-        16181, "bad058745e6bbe5959e73c16b62fb5ecdb55e6d55b580063cb234ec83580aec7"),
+        16211, "537a601616c154ab9fe98c047cefb04af7cfbeec7c6048dba863d475ab8c5253"),
     "act1-hifi/town/greenhollow-walkable.json": (
-        37034, "2a5fcb42919627e99d1de21972c895452584b4181b781398d300822c6a4a16cb"),
+        28764, "08ae5449963544420a3b48d03bb183f2d33c90fcebe85dbad52491c266397810"),
     "act1-hifi/town/npc/greenhollow-elder-4x3-64.png": (
         83896, "93b763cebc3c419e5ef7d8e3368507bf604445133e4bcd37b6106881561293f7"),
     "act1-hifi/town/npc/greenhollow-fisherman-4x3-64.png": (
@@ -552,11 +555,11 @@ ACT1_TOWN_FILES = {
     "act1-hifi/town/npc/millbrook-sage-4x3-64.png": (
         75065, "84d718b211333b17a09859dcace6c58d8ae4b7645a4c0504e4ab3c34066b49d8"),
     "act1-hifi/town/greenhollow-walkable.json": (
-        37034, "2a5fcb42919627e99d1de21972c895452584b4181b781398d300822c6a4a16cb"),
+        28764, "08ae5449963544420a3b48d03bb183f2d33c90fcebe85dbad52491c266397810"),
     "act1-hifi/town/millbrook-walkable.json": (
-        39256, "7e43d448441c4d19fe36eed22d55970f65a29a9a98f51237812e9623473aab53"),
+        40068, "f584b024bdd044e10a48e357767d628fc3fc76a999bae69e7424edc4e8788760"),
     "act1-hifi/town/millbrook-town.json": (
-        12510, "37012eb9d4ebe3ae1f0d0eb08a9d32b75704b2e8ce3474c2306ecf661bcf5924"),
+        12527, "8ed9a1ecf10d5a178bdbca77ad38bbf3c2adb1881fd5741b4b251069878dbd92"),
     # 2026-08-21: the two plates the note above was waiting for. Both are the four-tile bake,
     # exposure-matched per tile and quilted on a minimum-error cut by scripts/stitch_plate.py.
     # Placeholder zeros; `npm run repin` fills the real size/hash in -- and the FILES ARE ON DISK

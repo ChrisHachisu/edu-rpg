@@ -1,0 +1,16 @@
+{
+ "_comment": "Filled in BY EYE from the accepted painting (isle-frostfallPeaks-try3), on a 40x40 cell grid drawn over the SHIFTED plate (tools: install_isles.py grid). Cells are [x,y]; rects are [x0,y0,x1,y1] inclusive. The game takes these cells, not the bundle's.",
+ "shiftPx": [24, 10],
+ "portal": [21, 34],
+ "village": [11, 16],
+ "dungeon": [30, 6],
+ "arrive": {"portal": [21, 34], "village": [11, 17], "dungeon": [30, 7]},
+ "roadSeeds": [[11, 20], [11, 28], [18, 17], [26, 17], [30, 12], [15, 34]],
+ "open": [[20, 34], [22, 34], [20, 35], [21, 35], [22, 35], [21, 33], [30, 7], [30, 8], [11, 17]],
+ "block": [[11, 33], [11, 34], [30, 17]],
+ "blockRects": [[30, 19, 35, 22], [9, 6, 10, 7]],
+ "openRects": [[13, 11, 17, 12], [23, 9, 28, 11], [32, 10, 34, 16], [5, 19, 9, 22], [13, 20, 15, 31], [22, 19, 23, 21], [8, 26, 9, 30], [13, 36, 17, 36], [24, 33, 25, 35]],
+ "solidRects": [[0, 0, 39, 0], [0, 39, 39, 39], [0, 0, 0, 39], [39, 0, 39, 39], [1, 24, 2, 30], [36, 22, 38, 28],
+                [3, 6, 8, 12], [15, 2, 22, 8], [26, 22, 33, 30], [19, 11, 23, 13], [17, 21, 21, 24], [15, 29, 18, 31],
+                [8, 13, 14, 15], [28, 3, 32, 5], [20, 25, 21, 26]]
+}

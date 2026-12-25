@@ -29,6 +29,15 @@
   function owPhysical(v){ return v*OW_SCALE; }
   function owCanonical(v){ return v/OW_SCALE; }
   function owCellCenter(v){ return (v+0.5)*OW_TILE; }
+  // PORTAL ISLES (STORY, 22 Dec 2026). Only the real overworld is compressed to OW_SCALE. The four Act 5 portal isles
+  // (frostfallPeaks, stormreachIsles, sunkenTempleIsle, twilightRealm) are the bundle's own 40x40 maps at full 48 px cells, but
+  // they share this file's 'ow' branch, so their ground, trees and props were drawn at 0.7 over a map drawn at 1.0: the
+  // road and the dungeon's mouth were hidden under grass that belonged somewhere else. Every layer an isle uses takes its
+  // scale from here.
+  function owScaleOf(scene){ return scene&&scene.currentMapId&&scene.currentMapId!=='overworld'?1:OW_SCALE; }
+  function owTileOf(scene){ return TILE*owScaleOf(scene); }
+  // One cheap cue per isle, so that the frost peaks do not look like the sky isles.
+  var ISLE_TINT={ stormreachIsles:0xc4cfe6, frostfallPeaks:0xd6f0ff, sunkenTempleIsle:0xf0dca8, twilightRealm:0xb8a0e0 };
 
   /* THE DIAGNOSTICS IN THIS FILE WERE UNREACHABLE ON THE ONLY SURFACE THAT MATTERS. Roughly
      twenty branches here log under window.__DQ_DEBUG__, and inside the real app there is no URL
@@ -3691,10 +3700,10 @@
   }
   function a1aDestroySea(){ if(seaState&&seaState.img){ try{ seaState.img.destroy(); }catch(e){} } seaState=null; }
 
-  function ensureTerrain(scene){
+  function ensureTerrain(scene){ var OWT=owTileOf(scene);
     var cam=scene.cameras.main;
-    var winW=Math.ceil(cam.worldView.width/OW_TILE)+2*MARGIN, winH=Math.ceil(cam.worldView.height/OW_TILE)+2*MARGIN;
-    if (terrainState && terrainState.scene===scene && terrainState.winW===winW && terrainState.winH===winH && terrainState.image && terrainState.image.scene) return;
+    var winW=Math.ceil(cam.worldView.width/OWT)+2*MARGIN, winH=Math.ceil(cam.worldView.height/OWT)+2*MARGIN;
+    if (terrainState && terrainState.scene===scene && terrainState.winW===winW && terrainState.winH===winH && terrainState.owt===OWT && terrainState.image && terrainState.image.scene) return;
     if (terrainState && terrainState.image){ try{ terrainState.image.destroy(); }catch(e){} }
     if (terrainState && terrainState.cimg){ try{ terrainState.cimg.destroy(); }catch(e){} }
     if (terrainState) a1aDropPlateWaterBacking(terrainState,scene);
@@ -3702,8 +3711,9 @@
     if (scene.textures.exists(key)) scene.textures.remove(key);
     var ct=scene.textures.createCanvas(key, winW*N, winH*N);
     try{ ct.setFilter(NEAREST); }catch(e){}
-    var img=scene.add.image(0,0,key).setOrigin(0,0).setDepth(1).setScale(SC*OW_SCALE);
+    var img=scene.add.image(0,0,key).setOrigin(0,0).setDepth(1).setScale(SC*OWT/TILE);
     try{ img.texture.setFilter(NEAREST); }catch(e){}
+    if(ISLE_TINT[scene.currentMapId]) img.setTint(ISLE_TINT[scene.currentMapId]);
     // canopy: same window, depth 9.5 -> BELOW the hero (10). ~~"depth 11 -> ABOVE the hero (10),
     // so the treeline overdraws the player"~~ retired 2026-08-15 on the owner's report that she
     // vanishes inside the forest; the sprite-mode table above carries the reasoning. Kept in step
@@ -3712,15 +3722,15 @@
     if (scene.textures.exists(ckey)) scene.textures.remove(ckey);
     var cct=scene.textures.createCanvas(ckey, winW*N, winH*N);
     try{ cct.setFilter(NEAREST); }catch(e){}
-    var cimg=scene.add.image(0,0,ckey).setOrigin(0,0).setDepth(9.5).setScale(SC*OW_SCALE);
+    var cimg=scene.add.image(0,0,ckey).setOrigin(0,0).setDepth(9.5).setScale(SC*OWT/TILE);
     try{ cimg.texture.setFilter(NEAREST); }catch(e){}
-    terrainState={ scene:scene, winW:winW, winH:winH, ct:ct, image:img, cct:cct, cimg:cimg,lastWaterKey:'',lastWin:'' };
+    terrainState={ scene:scene, winW:winW, winH:winH, ct:ct, image:img, cct:cct, cimg:cimg,lastWaterKey:'',lastWin:'',owt:OWT };
   }
-  function updateTerrain(scene,force){
+  function updateTerrain(scene,force){ var OWT=owTileOf(scene);
     if (!terrainState || terrainState.scene!==scene) return;
     var map=scene.mapData; if(!map||!map.length) return;
     var cam=scene.cameras.main, wv=cam.worldView, W=map[0].length, H=map.length, winW=terrainState.winW, winH=terrainState.winH;
-    var X0=windowStart(wv.x,winW,W,OW_TILE), Y0=windowStart(wv.y,winH,H,OW_TILE);
+    var X0=windowStart(wv.x,winW,W,OWT), Y0=windowStart(wv.y,winH,H,OWT);
     // re-show BEFORE the window-cache early-return: a single transient non-'ow' tick hides the
     // canopy, and if the hero is standing still the window key never changes, so a re-show placed
     // after this line would not run again until the window snapped to a new 12-cell boundary.
@@ -3749,8 +3759,8 @@
     // the edge the canvas is drawn exactly as before. window.__A1_VIEW_INSIDE__=false disables.
     if(!fullPlateWindow&&window.__A1_VIEW_INSIDE__!==false&&a1aPlateOwns(scene)&&a1aSpriteMode()){
       var _pb=a1aPlateBounds(),_g=3;
-      if(_pb&&wv.x/OW_TILE-_g>=_pb[0]&&wv.y/OW_TILE-_g>=_pb[1]
-         &&(wv.x+wv.width)/OW_TILE+_g<=_pb[2]+1&&(wv.y+wv.height)/OW_TILE+_g<=_pb[3]+1) fullPlateWindow=true;
+      if(_pb&&wv.x/OWT-_g>=_pb[0]&&wv.y/OWT-_g>=_pb[1]
+         &&(wv.x+wv.width)/OWT+_g<=_pb[2]+1&&(wv.y+wv.height)/OWT+_g<=_pb[3]+1) fullPlateWindow=true;
       else key+='_edge';
     }
     // ACTS 2-5: the same shortcut when the camera view (plus the 3-cell guard) lies wholly on cells
@@ -3758,7 +3768,7 @@
     // can be seen there, and outside Act 1 it used to be re-splatted and re-uploaded on every step.
     var actsHv=window.__QOK_ACTS__;
     if(!fullPlateWindow&&actsHv&&a1aPlateOwns(scene)&&a1aSpriteMode()
-       &&actsHv.viewCovered(wv.x/OW_TILE-3,wv.y/OW_TILE-3,(wv.x+wv.width)/OW_TILE+3,(wv.y+wv.height)/OW_TILE+3)){
+       &&actsHv.viewCovered(wv.x/OWT-3,wv.y/OWT-3,(wv.x+wv.width)/OWT+3,(wv.y+wv.height)/OWT+3)){
       fullPlateWindow=true; key+='_acts';
     }
     var legacyPlateClip=fullPlateWindow?null:a1aLegacyPlateClip(scene,X0,Y0,winW,winH);
@@ -3779,7 +3789,7 @@
     if (fullPlateWindow){
       var rs=costTime('rects',function(){ return a1aRects(X0,Y0,winW,winH); })||[];
       A1A.lastRects=rs; A1A.lastFull=!!rs.full;
-      terrainState.image.setPosition(X0*OW_TILE, Y0*OW_TILE).setVisible(false);
+      terrainState.image.setPosition(X0*OWT, Y0*OWT).setVisible(false);
       A1A.drew=a1aSpriteMode()?costTime('place',function(){ return a1aPlaceSprites(scene,rs); }):false;
       if (terrainState.cimg && terrainState.cimg.visible) terrainState.cimg.setVisible(false);
       return;
@@ -3796,18 +3806,18 @@
       // which is precisely the case where it used to carry nothing but the baked art.
       var full=A1A.lastFull;
       if(!full) terrainState.ct.refresh();
-      terrainState.image.setPosition(X0*OW_TILE, Y0*OW_TILE).setVisible(!full);
+      terrainState.image.setPosition(X0*OWT, Y0*OWT).setVisible(!full);
       A1A.drew=a1aPlaceSprites(scene, A1A.lastRects||[]);
       if (terrainState.cimg && terrainState.cimg.visible) terrainState.cimg.setVisible(false);
       return;
     }
     terrainState.ct.refresh();
-    terrainState.image.setPosition(X0*OW_TILE, Y0*OW_TILE).setVisible(true);
+    terrainState.image.setPosition(X0*OWT, Y0*OWT).setVisible(true);
     if (terrainState.cimg){
       var drew=a1aCanopy(terrainState.cct.context, X0, Y0, winW, winH);
       if (drew || A1A.drew) terrainState.cct.refresh();   // outside Act 1 there is nothing to upload
       A1A.drew=drew;
-      terrainState.cimg.setPosition(X0*OW_TILE, Y0*OW_TILE).setVisible(drew);
+      terrainState.cimg.setPosition(X0*OWT, Y0*OWT).setVisible(drew);
     }
   }
   function a1aHideCanopy(){ if(terrainState&&terrainState.cimg){ try{ terrainState.cimg.setVisible(false); }catch(e){} }
@@ -3817,16 +3827,17 @@
   function ensureOverlay(scene){
     if (overlayState && overlayState.scene===scene && overlayState.container && overlayState.container.scene) return;
     if (overlayState && overlayState.container){ try{ overlayState.container.destroy(); }catch(e){} }
-    var c=scene.add.container(0,0); c.setDepth(5).setScale(OW_SCALE);
+    var c=scene.add.container(0,0); c.setDepth(5);
     overlayState={ scene:scene, container:c, lastKey:'' };
   }
-  function rebuildOverlay(scene,force){
+  function rebuildOverlay(scene,force){ var OWT=owTileOf(scene);
     if (!overlayState || overlayState.scene!==scene) return;
+    overlayState.container.setScale(owScaleOf(scene));
     var map=scene.mapData; if(!map||!map.length) return;
     var cam=scene.cameras.main, wv=cam.worldView, W=map[0].length, H=map.length, M=MARGIN;
-    var winW=Math.ceil(wv.width/OW_TILE)+2*M, winH=Math.ceil(wv.height/OW_TILE)+2*M;
-    var x0=windowStart(wv.x,winW,W,OW_TILE), x1=Math.min(W-1,x0+winW-1);
-    var y0=windowStart(wv.y,winH,H,OW_TILE), y1=Math.min(H-1,y0+winH-1);
+    var winW=Math.ceil(wv.width/OWT)+2*M, winH=Math.ceil(wv.height/OWT)+2*M;
+    var x0=windowStart(wv.x,winW,W,OWT), x1=Math.min(W-1,x0+winW-1);
+    var y0=windowStart(wv.y,winH,H,OWT), y1=Math.min(H-1,y0+winH-1);
     var key=x0+'_'+x1+'_'+y0+'_'+y1; if(!force && key===overlayState.lastKey) return; overlayState.lastKey=key;
     var c=overlayState.container; c.removeAll(true);
     var objs=[];
@@ -3994,13 +4005,13 @@
     if(!img){ img=scene.add.image(0,0,texture).setDepth(depth); owImgs[key]=img; }
     return img;
   }
-  function owSpecialObjects(scene){
+  function owSpecialObjects(scene){ var OWT=owTileOf(scene);
     var map=scene.mapData, tg=scene.tileGrid; if(!map||!tg) return;
     if(window.__DQ_DEBUG__){ var d=window.__OW_DBG__=(window.__OW_DBG__||{calls:0,land:0,tex:0,imgs:0}); d.calls++; }
     if (owMap!==scene.currentMapId){ destroyOwProps(); owMap=scene.currentMapId; preloadOwProps(scene); } // preload all prop textures on map entry via Phaser loader
     var cam=scene.cameras.main, W=map[0].length, H=map.length;
-    var X0=Math.max(0,Math.floor(cam.scrollX/OW_TILE)-3), X1=Math.min(W-1,Math.ceil((cam.scrollX+cam.width)/OW_TILE)+3);
-    var Y0=Math.max(0,Math.floor(cam.scrollY/OW_TILE)-3), Y1=Math.min(H-1,Math.ceil((cam.scrollY+cam.height)/OW_TILE)+3);
+    var X0=Math.max(0,Math.floor(cam.scrollX/OWT)-3), X1=Math.min(W-1,Math.ceil((cam.scrollX+cam.width)/OWT)+3);
+    var Y0=Math.max(0,Math.floor(cam.scrollY/OWT)-3), Y1=Math.min(H-1,Math.ceil((cam.scrollY+cam.height)/OWT)+3);
     var seen={};
     for (var ty=Y0;ty<=Y1;ty++){ var mrow=map[ty]; if(!mrow)continue; for (var tx=X0;tx<=X1;tx++){ var t=mrow[tx], name=OW_PROP[t]; if(!name)continue;
       if(window.__OW_DBG__)window.__OW_DBG__.land++;
@@ -4011,7 +4022,7 @@
       if(window.__OW_DBG__)window.__OW_DBG__.tex++;
       var key=tx+'_'+ty, img=owPropImage(scene,key,tk,6);
       if(img.texture.key!==tk) img.setTexture(tk);
-      var sc=OW_PROP_SCALE[name]||1.5; img.setOrigin(0.5,1).setPosition(owCellCenter(tx), (ty+1)*OW_TILE).setDisplaySize(TILE*sc,TILE*sc); // anchor compresses; approved sprite size stays fixed
+      var sc=OW_PROP_SCALE[name]||1.5; img.setOrigin(0.5,1).setPosition((tx+0.5)*OWT, (ty+1)*OWT).setDisplaySize(TILE*sc,TILE*sc); // anchor compresses; approved sprite size stays fixed
       if(!img.visible)img.setVisible(true); seen[key]=1; } }
     a1aLandmarks(scene,map,X0,X1,Y0,Y1,seen);
     // ---- CULL OFF-SCREEN, AND ACTUALLY DESTROY THE FAR ONES ----------------------------------
@@ -4031,7 +4042,7 @@
     // later is an add.image, not a load. Destroying inside the same pass that hides keeps this O(n)
     // rather than adding a second sweep.
     var OW_KEEP_R = 48;                                   // tiles from the camera centre; ~4x the window half-width
-    var ccx = (cam.scrollX + cam.width / 2) / OW_TILE, ccy = (cam.scrollY + cam.height / 2) / OW_TILE;
+    var ccx = (cam.scrollX + cam.width / 2) / OWT, ccy = (cam.scrollY + cam.height / 2) / OWT;
     var vis = 0;
     for (var k2 in owImgs){
       var im2 = owImgs[k2]; if(!im2) { delete owImgs[k2]; continue; }
@@ -4657,7 +4668,7 @@
   var A2D=null, a2dAsked=false, a2dMods={}, a2dCtx=null, a2dVia=null;
   var A2D_OFF=(function(){ try{ return localStorage.getItem('qok-dungeons2')==='0' || /[?&]dungeons2=0/.test(location.search); }catch(e){ return false; } })();
   var A2D_SMOKE=(function(){ try{ return localStorage.getItem('qok-dungeons2-smoke')==='1' || /[?&]d2smoke=1/.test(location.search); }catch(e){ return false; } })();
-  var A2D_ASC={save:1.3,chest:1.12,chestOpen:1.12,sign:1.1};               // live prop size, in authored cells (as the Act 1 bake seats them)
+  var A2D_ASC={save:1.3,chest:1.12,chestOpen:1.12,signSlab:1.0};               // live prop size, in authored cells (as the Act 1 bake seats them)
   function a2dIs(id){ return A1D_MAPS[id]===2; }
   /* A1D2 (11 Dec, owner: "update all dungeons to the approved new version"): the five Act 1 dungeons
      run on this system too when the manifest carries them with act:1. Kill switch: localStorage
@@ -4672,6 +4683,48 @@
     for(i=0;i<cs.length;i++) for(k in cs[i]) if(k.indexOf(pre)===0) delete cs[i][k];
     a1dEcKey=null; a1dMouthKey=null; a1dKey=null; a1dChanged=true;
   }
+  /* A1D2 SAVE MIGRATION (A1FIX 22 Dec). Chest flags (chest.<id>.f<N>.<x>.<y>, the bundle's tryOpenTreasure) and
+     Misty's torch flags (a1mech.torch.<id>.f<N>.<x>.<y>, a1-light.js) are keyed by cell, and the new floors put
+     their chests and torches on other cells: an old save would find its opened chests closed (free treasure again)
+     and its torch count off. Once per save and dungeon, on the first entry on the new floors (so before any new
+     chest could be opened), every flag of that dungeon is an old one. Per floor:
+       chests  - a dungeon whose boss is beaten: every chest of the new floor is opened;
+                 otherwise as many as the old flags of that floor (capped), a new chest on an old flagged cell first,
+                 then the ones nearest the floor's way in;
+       torches - the old flags of the floor are replaced by the same number on the new torches (all, boss beaten).
+     The old chest flags stay (the kill switch qok-a1d2=0 still shows the old floors as they were). Marker:
+     a1d2.migrated.<id>. Probe hook: window.__QOK_A1D2_MIGRATE__(id). */
+  function a1d2Migrate(id){
+    if(!A1D_ACT1[id] || !a2dIs(id) || !A2D) return null;
+    var st=null; try{ st=window.__GAME_STATE__.player.state; }catch(e){}
+    if(!st) return null; if(!st.storyFlags) st.storyFlags={};
+    var F=st.storyFlags, mark='a1d2.migrated.'+id; if(F[mark]) return null;
+    var d=(A2D.dungeons||{})[id]||{}, done=!!(d.bossId && F['boss.'+d.bossId+'.defeated']), out={id:id,boss:done,floors:{}};
+    function old(pre){ var r=[], k, m; for(k in F){ if(!F[k]||k.indexOf(pre)!==0) continue; m=/^(\d+)\.(\d+)$/.exec(k.slice(pre.length)); if(m) r.push(k); } return r; }
+    function pick(list,flagOf,oldKeys,want,land){
+      var on={}, n=0, i; oldKeys.forEach(function(k){ on[k]=1; });
+      list=list.slice().sort(function(a,b){ var ka=on[flagOf(a)]?0:1, kb=on[flagOf(b)]?0:1; if(ka!==kb) return ka-kb;
+        return (Math.abs(a.x-land.x)+Math.abs(a.y-land.y))-(Math.abs(b.x-land.x)+Math.abs(b.y-land.y)); });
+      var got=[]; for(i=0;i<list.length&&n<want;i++){ F[flagOf(list[i])]=true; got.push([list[i].x,list[i].y]); n++; } return got; }
+    for(var n=1;n<=(d.floors||9);n++){
+      var fl=(A2D.floors||{})[id+'-f'+n]; if(!fl) continue;
+      var ld=(fl.land&&(fl.land.fromPrev||fl.land.mouth||fl.land.entrance))||{x:0,y:0};
+      var chests=(fl.assets||[]).filter(function(a){ return a.kind==='chest'; });
+      var cpre='chest.'+id+'.f'+n+'.', oc=old(cpre);
+      var cw=done?chests.length:Math.min(chests.length,oc.length);
+      var cg=cw?pick(chests,function(a){ return cpre+a.x+'.'+a.y; },oc,cw,ld):[];
+      var torches=(fl.mech||[]).concat(fl.assets||[]).filter(function(a){ return a.kind==='torch'; });
+      var tpre='a1mech.torch.'+id+'.f'+n+'.', ot=old(tpre), tg=[];
+      if(torches.length&&(ot.length||done)){
+        var tw=done?torches.length:Math.min(torches.length,ot.length), keep={};
+        torches.forEach(function(a){ keep[tpre+a.x+'.'+a.y]=1; });
+        ot.forEach(function(k){ if(!keep[k]) delete F[k]; });          // an old torch cell counts toward this floor's light
+        tg=pick(torches,function(a){ return tpre+a.x+'.'+a.y; },ot.filter(function(k){ return keep[k]; }),tw,ld); }
+      if(oc.length||ot.length||cg.length||tg.length) out.floors[n]={oldChests:oc.length,chests:cg,oldTorches:ot.length,torches:tg};
+    }
+    F[mark]=true; return out;
+  }
+  window.__QOK_A1D2_MIGRATE__=function(id){ return a1d2Migrate(id); };
   function a2dUrl(key,name,ext){
     var id=String(key).replace(/-f\d+$/,'');
     return a2dIs(id) ? 'acts-dungeons/'+id+'/'+key+'-'+name+'.'+ext : null;
@@ -4734,12 +4787,24 @@
   // On an authored floor that scan can name the wrong object (a second mouth, a dead boss's exit,
   // the cell above a staircase that is rock), so the way she came in is recorded here and the
   // floor's own baked landing is applied on the next dungeon tick, under the transition's black.
+  // PORTAL ISLES (AUDIT 22 Dec 2026). The four Act 5 relic portals lead to 40x40 'portal-overworld' maps and villages that
+  // never got painted art: code-drawn grass over raw engine tiles, the same green wood for Frostfall, Twilight and the sea
+  // temple. OFF by default, Chris decides: localStorage qok-isle-skip='1' sends her from the portal straight into its
+  // painted dungeon, and out of the dungeon's mouth back to the portal (the cell is the bundle's own; acts-runtime maps it).
+  var A2D_ISLE={ stormreachIsles:['stormreachSpire',40,50], frostfallPeaks:['frostfallCavern',130,40], sunkenTempleIsle:['sunkenTempleDungeon',50,130], twilightRealm:['twilightDungeon',120,140] };
+  function a2dIsleSkip(scene,x){
+    try{ var I=x&&A2D_ISLE[x.targetMap]; if(!I || localStorage.getItem('qok-isle-skip')!=='1' || !a2dIs(I[0])) return x;
+      if(scene.currentMapId==='overworld') return {targetMap:I[0],toX:25,toY:10};
+      if(scene.currentMapId===I[0]) return {targetMap:'overworld',toX:I[1],toY:I[2]};
+    }catch(e){} return x;
+  }
   function a2dWrapTransition(scene){
     if(!scene || scene.__a2dPT || typeof scene.performTransition!=='function') return;
     var orig=scene.performTransition; scene.__a2dPT=true;
     scene.performTransition=function(x){
+      x=a2dIsleSkip(this,x);
       try{ a2dVia={to:x&&x.targetMap, from:this.currentMapId, floor:(x&&x.toFloor)||1, t:Date.now()}; }catch(e){}
-      return orig.apply(this,arguments);
+      return orig.call(this,x);
     };
   }
   function a2dArrive(scene,keyNow){
@@ -5127,6 +5192,7 @@
     if(a2dSeal.key) a2dSealTick(scene);
     if(!c.mod){ var m=a2dMods[c.mechanic.id]; if(!m) return;                // a module script that landed after the floor did
       c.mod=m; if(m.load) try{ m.load(c); }catch(e){} }
+    if(A1M_CRYSTAL.open) return;                                            // the crystal's menu holds her, so the floor holds too (MECH 22 Dec: Stormreach's bolts struck her while she read it, and the box hid the menu)
     if(c.mod.tick) c.mod.tick(c,delta);
   }
   window.__QOK_DNG2__={ version:1,
@@ -5279,6 +5345,7 @@
     a2dWrapTransition(scene); a2dWrapMechanics(scene); a2dWrapHud(scene); a2dWrapGlyphIntro(scene);
     scene.loadMap=function(id){
       try{ if(a1d2Want(id) && !A2D) a2dFetch(true); }catch(e){}            // A1D2: never build an Act 1 floor from the old data by racing the manifest
+      try{ if(a1d2Want(id)){ a2dMerge(); a1d2Migrate(id); } }catch(e){}      // A1D2: an old save's chest/torch flags onto the new floors, once (before the floor reads them)
       try{ a2dLeave(this,id); }catch(e){}
       // The frozen transition path sets currentMapId to the source map until this
       // call. A save restore loads a map whose id is already current, so this is a
@@ -5540,9 +5607,17 @@
            return;
          }
          if(mm && scene.hero){
-           if(!a1dArriving && !scene.__a1dEntryDegraded && a1mFree(scene,mm,scene.hero.x,scene.hero.y)){
+           // A1MECH tide: standing in the rising water is legal ground here; the tide's own nudge (a1-tide.js step) carries
+           // her to dry sand. Judging it with the tide on threw her back to the mouth whenever dry sand was over 2 cells away.
+           if(!a1dArriving && !scene.__a1dEntryDegraded && a1tFreeDry(scene,mm,scene.hero.x,scene.hero.y)){
              a1dArriving=false; scene.__a1dEntryWaiting=false; scene.__a1dEntryWaitFrames=0; return;
            }
+           /* A1MECH tide (A1FIX 22 Dec): standing in the risen water is the tide's to fix -- its nudge carries her to
+              dry sand. This guard's own unstick pulled her back toward the rock every 80 ms and, past 2 cells, threw
+              her to the floor's landing (Coastal Reef f1 lagoon, about 3 runs in 4). */
+           if(!a1dArriving && !scene.__a1dEntryDegraded && !mm.ow && window.__QOK_A1TIDE__ &&
+              window.__QOK_A1TIDE__.wet(scene,scene.hero.x,scene.hero.y+a1mFootDy(scene,mm)) &&
+              a1tFreeDry(scene,mm,scene.hero.x,scene.hero.y)) return;
          }
          // The nudge is for RECOVERY only; on arrival it is what skipped coastalReef's entrance.
          if(mm && scene.hero && !a1dArriving && !scene.__a1dEntryDegraded){
@@ -5776,11 +5851,12 @@
   }
   function a1mMaskFor(key){
     if(a1mMasks[key]!==undefined) return a1mMasks[key];
-    if(!a1mReq[key]){ a1mReq[key]=true;
+    if(!a1mReq[key]){ var tok=a1mReq[key]={};                                // this request's own token: a load that a1d2Purge superseded must not land (see a1dArtFor, STALE LOADS)
       var im=new Image();
-      im.onload=function(){ try{ a1mMasks[key]=a1mBuild(im)||null; }catch(e){ a1mMasks[key]=null;
+      im.onload=function(){ if(a1mReq[key]!==tok) return;
+        try{ a1mMasks[key]=a1mBuild(im)||null; }catch(e){ a1mMasks[key]=null;
         if(window.__DQ_DEBUG__) console.log('a1 mask build '+e); } };
-      im.onerror=function(){ a1mMasks[key]=null; };                          // no mask -> engine steps
+      im.onerror=function(){ if(a1mReq[key]!==tok) return; a1mMasks[key]=null; };   // no mask -> engine steps
       im.src=a2dUrl(key,'walk','png')||('act1-dungeon-art/'+key+'-walk.png');
     }
     return undefined;                                                        // still loading
@@ -7552,7 +7628,7 @@
         var flb=a1dFloorFor(scene), bossFloor=(flb&&flb.totalFloors)||1;
         if(bossFloor>1 && typeof scene.confirmWarpOption==='function'){
           scene.warpFloors=[bossFloor]; scene.warpOverlayIndex=0;
-          scene.confirmWarpOption();
+          scene.confirmWarpOption(); a2dWarpLanding(scene);
         }
         return;
       }
@@ -7622,10 +7698,41 @@
       }
       if(action==='warp'){                                          // floor-1 hub -> a specific activated floor/boss
         scene.warpFloors=payload.floors; scene.warpOverlayIndex=payload.index;
-        if(typeof scene.confirmWarpOption==='function') scene.confirmWarpOption();
+        if(typeof scene.confirmWarpOption==='function'){ scene.confirmWarpOption(); a2dWarpLanding(scene); }
         return;
       }
     }catch(e){ if(window.__DQ_DEBUG__) console.log('a1 crystal choose '+e); }
+  }
+  /* A2D CRYSTAL WARP LANDING (A1FIX 22 Dec for Act 1; MECH 22 Dec for every authored dungeon). confirmWarpOption()
+     drops her one row SOUTH of the target floor's crystal. On several floors that row is rock (Misty/Crystal B5F,
+     Frozen Lake f5, Iron Mine f3, Shadow Cave f5, Twilight f6): the rescue guard then wedged her between the crystal and
+     the rock lip. After the bundle's own fade-out listener (same pattern as the entrance landing above) she is put on
+     the first plain floor cell beside the crystal (S, W, E, N, then the corners), facing it. A cell with open floor
+     below it wins, because her soles hang below the cell centre; where every one has rock below, her soles (not her
+     middle) go on the cell's centre. A floor without a crystal uses its own arrival spot. The spot is handed to
+     a2dArrive, the same way a staircase landing is, so it also survives the wait for the floor's mask. */
+  function a2dWarpSpot(scene,fl){
+    var sv=(fl.assets||[]).filter(function(a){ return a.kind==='save'; })[0], land=fl.land||{};
+    if(!sv) return land.fromPrev||land.mouth||null;
+    var rows=fl.terrain||fl.rows, busy={}; (fl.assets||[]).concat(fl.mech||[]).forEach(function(a){ if(a.x!==undefined) busy[a.x+','+a.y]=1; });
+    function floor(x,y){ var r=rows[y]; return !!r && r.charAt(x)==='.' && !busy[x+','+y]; }
+    var R=[[0,1,3],[-1,0,2],[1,0,1],[0,-1,0],[-1,1,2],[1,1,1],[-1,-1,2],[1,-1,1]], pass, i;   // dx,dy,heroDir to face the crystal (0 down 1 left 2 right 3 up)
+    for(pass=0;pass<2;pass++) for(i=0;i<R.length;i++){ var x=sv.x+R[i][0], y=sv.y+R[i][1];
+      if(!floor(x,y) || (pass===0 && !floor(x,y+1))) continue;
+      return pass===0 ? {x:x,y:y,dir:R[i][2]} : {x:x,y:y,dir:R[i][2],px:x*TILE+TILE/2,py:y*TILE+TILE/2-a1mFootDy(scene)}; }
+    return land.fromPrev||null;
+  }
+  function a2dWarpLanding(scene){
+    var id=scene.currentMapId; if(!a2dIs(id) || !scene.cameras || !scene.cameras.main) return;
+    scene.cameras.main.once('camerafadeoutcomplete', function(){
+      try{
+        if(scene.currentMapId!==id) return;
+        var fl=a1dFloorFor(scene), s=fl&&a2dWarpSpot(scene,fl); if(!s) return;
+        scene.heroTileX=s.x; scene.heroTileY=s.y; scene.heroDir=s.dir||0;
+        scene.updatePosition(); scene.createHero(); scene.updateCamera();
+        scene.__a2dLanding={key:id+'-f'+(scene.currentFloor||1),spot:s};
+      }catch(e){ if(window.__DQ_DEBUG__) console.log('a2d warp landing '+e); }
+    });
   }
   /* SAVE SLOTS (owner-locked 2026-11-04): crystals no longer save. The 'save' action keeps its
      heal and its warp/activation flags (ui-overhaul.js turns the save into an auto save outside a
@@ -8182,11 +8289,20 @@
   var a1dArt={}, a1dArtReq={}, a1dLayer={};
   function a1dArtFor(key){
     if(a1dArt[key]!==undefined) return a1dArt[key];
-    if(!a1dArtReq[key]){ a1dArtReq[key]=true;
+    if(!a1dArtReq[key]){ var tok=a1dArtReq[key]={};                         // this request's own token (see STALE LOADS below)
       var tryLayer=function(names){
+        if(a1dArtReq[key]!==tok) return;                                    // superseded: a newer request owns this key
         if(!names.length){ a1dArt[key]=null; return; }                      // no render at all -> procedural, permanently
         var im=new Image();
-        im.onload=function(){ a1dArt[key]=im; a1dLayer[key]=names[0]; a1dChanged=true; };
+        // STALE LOADS (17 Dec, Studio check of 9825320e): a save resumed inside an Act 1 dungeon asks
+        // for this floor at script load, BEFORE the manifest says the dungeon runs on the new system
+        // -- so the old bake's <key>-props.png (3.5..16 MB) is in flight when a1d2Purge drops the
+        // caches and the new <key>-material.webp (under 1 MB) is asked for. The webp lands first, the
+        // old PNG lands last, and "last writer wins" put the OLD floor picture and the 'props' layer
+        // over the NEW floor's tiles: every live prop hidden (no sign slab, no chests, no crystal)
+        // and the old floor's painted chests in the wrong cells (Coastal Reef f1: one at (29,24),
+        // right above the new sign). A request that is no longer the key's current one is dropped.
+        im.onload=function(){ if(a1dArtReq[key]!==tok) return; a1dArt[key]=im; a1dLayer[key]=names[0]; a1dChanged=true; };
         im.onerror=function(){ tryLayer(names.slice(1)); };
         im.src=a2dUrl(key,names[0],'webp')||('act1-dungeon-art/'+key+'-'+names[0]+'.png');
       };
@@ -8246,7 +8362,7 @@
   }
   // Act-1 dungeon asset library (the art the floors were composed from), drawn live over the
   // material layer. Torches carry no engine tile, but no in-scope dungeon uses them.
-  var A1D_ASSET={6:'stairsUp',9:'stairsDown',4:'chest',8:'chestOpen',7:'boss',14:'save',18:'sign'};
+  var A1D_ASSET={6:'stairsUp',9:'stairsDown',4:'chest',8:'chestOpen',7:'boss',14:'save',18:'signSlab'};   // 18: the free-standing slab (asset-signSlab.png, owner pick 14 Dec); asset-sign.png is the old bake's wall plate
   function a1dAssetName(t,scene,tx,ty){
     if(a2dIs(scene.currentMapId)) return a2dAssetName(t,scene,tx,ty);
     if(t===6 && (scene.currentFloor||1)===1) return 'mouth';               // tile 6 is the cave mouth on floor 1
@@ -8384,6 +8500,13 @@
     return PROP_NAME[t]||null;
   }
   var specImgs={}, specMap=null;
+  // Left the dungeon: its object sprites live in the shared WorldMapScene and only the 'dng' branch of tick() ever
+  // hid them, so Storm Nest's save crystal stood on the grass at world px (1015,1291) until the next dungeon.
+  function dngSpecialDrop(){
+    var k;
+    if(specMap!==null){ for(k in specImgs){ try{ if(specImgs[k]) specImgs[k].destroy(); }catch(e){} } specImgs={}; specMap=null; }
+    if(a1dEntranceKey!==null){ for(k in a1dEntranceSpr){ try{ if(a1dEntranceSpr[k]) a1dEntranceSpr[k].destroy(); }catch(e){} } a1dEntranceSpr={}; a1dEntranceKey=null; }
+  }
   function dngSpecialObjects(scene){
     var map=scene.mapData, tg=scene.tileGrid; if(!map) return;
     // Act-1 floors on the BAKED layer: *-props.png already has chest/stairs/save/sign/boss painted
@@ -8399,7 +8522,14 @@
     var X0=Math.max(0,Math.floor(cam.scrollX/TILE)-2), X1=Math.min(W-1,Math.ceil((cam.scrollX+cam.width)/TILE)+2);
     var Y0=Math.max(0,Math.floor(cam.scrollY/TILE)-2), Y1=Math.min(H-1,Math.ceil((cam.scrollY+cam.height)/TILE)+2);
     var seen={};
-    for (var ty=Y0;ty<=Y1;ty++){ var mrow=map[ty]; if(!mrow)continue; for (var tx=X0;tx<=X1;tx++){ var t=mrow[tx]; if(!RESKIN_SPECIAL[t])continue;
+    for (var ty=Y0;ty<=Y1;ty++){ var mrow=map[ty]; if(!mrow)continue; for (var tx=X0;tx<=X1;tx++){ var t=mrow[tx];
+      // The sign (18) is not a reskin special: the procedural pass mounts it on the wall (drawDungeon 6b) and the
+      // old Act 1 bake paints it into *-props.png. A material-layer floor has neither -- its picture carries only
+      // the sign's contact shadow -- so there the sign is a live prop like the chest and the save crystal:
+      // a free-standing grey slab (asset-signSlab.png, 62 px tall, bottom-centre on the sign's cell).
+      // (Chris 14 Dec, build 101: Sunken Cellar's tablet could be read but not seen; he ruled out a plate
+      // lying on the floor and picked the plain standing slab from three mock-ups.)
+      if(!RESKIN_SPECIAL[t] && !(t===18 && a1layer==='material'))continue;
       var es=tg&&tg[ty]&&tg[ty][tx]; if(es&&es.visible)es.setVisible(false);                    // hide engine sprite (under our base)
       var key=tx+'_'+ty; seen[key]=1;
       var an=(a1layer==='material')?a1dAssetName(t,scene,tx,ty):null;       // material layer: the floor's own asset art, live
@@ -8407,7 +8537,12 @@
       var pn=an?null:propNameFor(t,map,tx,ty);
       var tk = an ? a1dAssetTex(scene,an) : (pn ? ensurePropTex(scene,pn) : ensureSpecialTex(scene,t)); // Codex PNG prop, else code-drawn (lava/spike)
       if(!tk) continue;                                                                                    // PNG still loading → place next tick
-      var img=specImgs[key]; if(!img){ img=scene.add.image(0,0,tk).setDepth(3); specImgs[key]=img; }
+      var img=specImgs[key];
+      // Same rule as a1dBossSort: Game Over Retry (and a save loaded on the same map) replaces the
+      // WorldMapScene without a map change, so this cache can hold the OLD scene's destroyed Images.
+      // A dead Image is truthy and takes setVisible without complaint, so every live prop stayed invisible.
+      if(img && img.scene!==scene){ try{ img.destroy(); }catch(e){} img=null; delete specImgs[key]; }
+      if(!img){ img=scene.add.image(0,0,tk).setDepth(3); specImgs[key]=img; }
       if(img.texture.key!==tk) img.setTexture(tk);
       if(an){ var asc=(an==='boss')?2.2:a2dAssetScale(scene,an);            // boss is 2.2 cells (locked); the rest sit at authored size
         img.setOrigin(0.5,1).setPosition(tx*TILE+TILE/2,ty*TILE+TILE).setDisplaySize(img.width*asc,img.height*asc);
@@ -9404,6 +9539,7 @@
       var p=pr(lo,hi,lo,hi,function(a,b){ return a!==b; }), a=p[0], b=p[1], q;
       if(coin()){ q=Q('Which is bigger: '+a+' or '+b+'?',a+'と '+b+'、おおきいのは？',null,Math.max(a,b),'counting'); q.d=[Math.min(a,b)]; }
       else { q=Q('Which is smaller: '+a+' or '+b+'?',a+'と '+b+'、ちいさいのは？',null,Math.min(a,b),'counting'); q.d=[Math.max(a,b)]; }
+      q.pick=[a,b];   // a pick-one question: the battle shows the two numbers as buttons, not the keypad (owner 2026-12-09)
       return q; }; }
 
     // ---- words that several grades share ----
@@ -9765,7 +9901,7 @@
     function kanjiMode(){ try{ var gs=window.__GAME_STATE__; return !!(gs&&gs.player&&gs.player.state&&gs.player.state.kanjiMode); }catch(e){ return false; } }
     function build(c,grade,tier,act,rowi){
       return { questionText:{en:c.en,ja:kanjiMode()?c.kj:c.ja}, answers:choices(c.a,!!c.neg,c.d), category:c.c, gradeLevel:grade, difficultyTier:tier,
-               qz2:{act:act,row:rowi,kana:c.ja,kanji:c.kj} };   // row: which plan row (kind) made it; -1 look-ahead at negatives, -2 unknown. Read only: the balance block's critical-hit class (qok-crit-class) keys on grade, act, row
+               qz2:{act:act,row:rowi,kana:c.ja,kanji:c.kj}, pick:c.pick?c.pick.slice():undefined };   // row: which plan row (kind) made it; -1 look-ahead at negatives, -2 unknown. Read only: the balance block's critical-hit class (qok-crit-class) keys on grade, act, row
     }
     var texts=[], answers=[];
     function count(list,v,window){ var n=0; for(var i=Math.max(0,list.length-window);i<list.length;i++) if(list[i]===v) n++; return n; }
@@ -9983,6 +10119,7 @@
     // Guarded on kind==='ow', NOT kind!=='dng': sceneKind() returns null during map churn, and a
     // teardown on a transient null would make ensureDng rebuild the base canvas mid-dungeon.
     if (kind==='ow') destroyDng();                      // left a dungeon -> drop its base canvas + its fog
+    if (kind==='ow' || kind==='town') dngSpecialDrop(); // ... and its object sprites (crystal, stairs, chests): they stood on the overworld at the same world px (AUDIT 22 Dec)
     // The sea backdrop is screen-locked at depth 0.5, so left visible it would be a flat blue
     // sheet over a town or a dungeon floor. Hidden on ANY non-'ow' kind, re-shown by updateTerrain.
     // Guarded on a real kind, never a transient null, for the same reason destroyDng is.
@@ -9992,6 +10129,10 @@
     // owns the ground, so nothing showed that the dungeon branch never drops it. A portal isle has no baked art:
     // its pines and mountains stayed drawn over an authored dungeon entered from it until the next fresh load.
     if (kind==='dng' && a2dIs(scene.currentMapId) && overlayState && overlayState.container){ try{ overlayState.container.destroy(); }catch(e){} overlayState=null; }
+    // POLISH (22 Dec 2026): and the isle's ground itself. `dqterrain` stayed where the isle's window was, so a strip of
+    // green isle showed past the edge of the dungeon entered from it. Dropped the way entering a town drops it.
+    if (kind==='dng' && a2dIs(scene.currentMapId) && terrainState){ try{ terrainState.image.destroy(); }catch(e){} try{ if(terrainState.cimg) terrainState.cimg.destroy(); }catch(e){}
+      try{ a1aDropPlateWaterBacking(terrainState,scene); a1aDropAllGpu(); }catch(e){} terrainState=null; lastReskinMapId=null; }
     if (kind!=='ow' && !SHIP_TOWN_DNG_RESKIN){
       // Overworld-only ship: tear down any stale overworld terrain/overlay so it can't linger over the engine's
       // native town/dungeon art, then bail — towns + dungeons render exactly as the base game does (unchanged).
@@ -10093,7 +10234,10 @@
   // screen is still up: the art key comes from the save the player is about to resume.
   a1dFetch();
   try{ var _sv=JSON.parse(localStorage.getItem('edu-rpg-save')||'null'), _p=_sv&&_sv.player&&_sv.player.position;
-       if(_p&&A1D_MAPS[_p.mapId]){ var _k=_p.mapId+'-f'+(_p.floor||1); a1dArtFor(_k); a1mMaskFor(_k); } }catch(e){}
+       // An Act 1 dungeon that runs on the new system waits for the manifest: a2dMerge makes this same
+       // early ask for the NEW picture the moment it lands. Asking here would fetch and decode the old
+       // bake (up to 16 MB) only to throw it away (see a1dArtFor, STALE LOADS).
+       if(_p&&A1D_MAPS[_p.mapId]&&!(a1d2Want(_p.mapId)&&!A2D)){ var _k=_p.mapId+'-f'+(_p.floor||1); a1dArtFor(_k); a1mMaskFor(_k); } }catch(e){}
   // The OVERWORLD half of the same argument, and it had been left out. a1aFetch() was reachable
   // from exactly one place -- the kind==='ow' branch of tick() -- so the manifest was not even
   // REQUESTED until WorldMapScene was already active on the overworld, and the first chunk was

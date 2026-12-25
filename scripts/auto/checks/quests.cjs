@@ -201,8 +201,11 @@ G.act1 = async () => {
   await S.travel('portSapphire'); await S.enterTown('portSapphire');
   r = await talkFor('drake', 'started', 'drakeCargo', 'Drake');
   S.rec('Port Sapphire: Drake gives Drake\'s Lost Cargo', r.started.includes('drakeCargo'), r.started);
-  await S.progress('visit', 'coastalReef');
-  q0 = await S.q(); r = await talkFor('drake', 'finished', 'drakeCargo', 'Drake, reef visited (simulated)'); q = await S.q();
+  // STORY (22 Dec 2026): stepping in at the door is not the errand; the reef's boss is
+  await S.progress('visit', 'coastalReef'); await S.page.waitForTimeout(600);
+  S.rec('stepping into the Coastal Reef and out again does not finish Drake\'s errand', ((await S.q()).prog.drakeCargo || {}).coastalReef === 0, (await S.q()).prog.drakeCargo);
+  await S.boss('coralTitan'); await S.page.waitForTimeout(600);
+  q0 = await S.q(); r = await talkFor('drake', 'finished', 'drakeCargo', 'Drake, Coral Titan beaten (simulated)'); q = await S.q();
   S.rec('Drake takes the report: 50 gold and a hi-potion', q.done.includes('drakeCargo') && q.gold === q0.gold + 50 && q.own.hiPotion === q0.own.hiPotion + 1, { gold: [q0.gold, q.gold], hiPotion: q.own.hiPotion });
   await S.settle(4); await S.heard();
   r = await S.talk('drake', { label: 'Drake before the Shadow Dragon' });
@@ -297,9 +300,11 @@ G.act3 = async () => {
   S.rec('the archaeologist gives The Ancient Relic once the Golem is down', r.started.includes('ancientRelic'), r.started);
   await S.leaveTown(); c = await S.compass();
   S.rec('compass with The Ancient Relic taken: the Scorched Ruins', same(c, door('scorchedRuins')), c);
-  await S.progress('visit', 'scorchedRuins');
+  await S.progress('visit', 'scorchedRuins'); await S.page.waitForTimeout(600);
+  S.rec('stepping into the Scorched Ruins and out again does not finish The Ancient Relic', ((await S.q()).prog.ancientRelic || {}).scorchedRuins === 0, (await S.q()).prog.ancientRelic);
+  await S.boss('ashenGuardian'); await S.page.waitForTimeout(600);
   await back('oasisHaven');
-  r = await talkFor('archaeologist', 'finished', 'ancientRelic', 'the archaeologist, ruins visited (simulated)'); q = await S.q();
+  r = await talkFor('archaeologist', 'finished', 'ancientRelic', 'the archaeologist, Ashen Guardian beaten (simulated)'); q = await S.q();
   S.rec('the archaeologist takes the report: the Ancient Amulet', q.done.includes('ancientRelic') && q.own.ancientAmulet === 1, { done: q.done, amulet: q.own.ancientAmulet });
 };
 
@@ -340,7 +345,7 @@ G.act4a = async () => {
   S.rec('The Magma Path (nobody gives it; the Forgemaster\'s errand not done) starts and ends at the Lava Wyrm\'s fall', q.done.includes('magmaPath'), { done: q.done, active: q.active });
   S.rec('its reward inside the dungeon comes in the game\'s message box; one Magma Blade only (the Wyrm drops it), the spare paid as 400 gold (plus the fight\'s own gold)', q.own.magmaBlade === 1 && q.gold >= q0.gold + 400 && q.xp > q0.xp && f.lines.some(t => /\+300 EXP\s+\+400 G/.test(t)), { magmaBlade: q.own.magmaBlade, gold: [q0.gold, q.gold], shown: f.lines.map(t => t.slice(0, 120)) });
   // the Forgemaster's report
-  await S.progress('visit', 'emberMines');
+  await S.progress('visit', 'emberMines'); await S.boss('magmaBeetleKing'); await S.page.waitForTimeout(600);
   await S.travel('Ember\'s Rest'); c = await S.compass();
   S.rec('compass with the Ember Mines visited (simulated): Ember\'s Rest', same(c, door('Ember\'s Rest')), c);
   await S.enterTown('Ember\'s Rest');
@@ -386,7 +391,9 @@ G.act5a = async () => {
   await S.open(base({ ...exitOf('lastBastion'), flags: flagsOf('mosswarden', 'serpent', 'stormHarpy', 'dragon', 'sandSerpentQueen', 'sandGolem', 'lavaWyrm', 'crystalHydra', 'flameTitan'), completedQuests: done,
     activeQuests: ['kikisChallenge', 'kikisRescue'], progress: { kikisChallenge: { kiki: 1, crab: 2 }, kikisRescue: { hauntedForest: 1 } } }));
   let c = await S.compass();
-  S.rec('Act 5 with the Act 1 crab hunt and Kiki\'s Shadow both open: the compass points at Haven\'s Edge, where Kiki is (not back to Act 1)', same(c, door('havensEdge')), c);
+  S.rec('Act 5 with the Act 1 crab hunt and Kiki\'s Shadow both open, Last Bastion not visited yet: the compass points at Last Bastion first (not past it, not back to Act 1)', same(c, door('lastBastion')), c);
+  c = await S.ev(() => { const f = window.__GAME_STATE__.player.state.storyFlags, k = 'compass.visited.lastBastion', w = window.__PHASER_GAME__.scene.getScene('WorldMapScene'), had = f[k]; f[k] = true; try { const t = w.getCompassTarget(); return t ? { ox: t.ox, oy: t.oy } : null; } finally { if (had === undefined) delete f[k]; else f[k] = had; } });
+  S.rec('... and once she has been to Last Bastion it points at Haven\'s Edge, where Kiki is (not back to Act 1)', same(c, door('havensEdge')), c);
   await S.settle(3); let q = await S.q(); c = await compassWithout(['kikisRescue', 'kikisChallenge']);
   S.rec('Act 5 before Last Bastion (Kiki\'s quests set aside): the compass points at Last Bastion, and The Four Relics has not started (packet 1 c1)', same(c, door('lastBastion')) && !q.active.includes('portalRelics'), { compass: c, active: q.active });
   await S.enterTown('lastBastion'); await S.settle(4); q = await S.q(); let h = await S.heard();

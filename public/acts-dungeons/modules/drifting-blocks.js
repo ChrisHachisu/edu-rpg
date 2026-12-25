@@ -144,6 +144,7 @@
     tick: function (ctx, dt) {
       if (!ready(ctx)) return;
       var S = ctx.state, K = S.K, s = K.soles(ctx), on = s ? blockUnder(S.gates, s.x, s.y) : null, y0 = on ? on.y0 : 0, i;
+      if (!on) K.hintOnce(ctx, 'd2.hint.blocks', dt);
       S.tick = K.clock(ctx, dt, S.period, S.ms);
       for (i = 0; i < S.gates.length; i++) { place(S.gates[i], S.tick); S.gates[i].joins = joins(S.gates[i]); }
       if (on && on.y0 !== y0) { var h = ctx.hero(); if (h) { ctx.place(h.x, h.y + (on.y0 - y0)); try { ctx.scene.updateCamera(); } catch (e) {} } }   // she rides it

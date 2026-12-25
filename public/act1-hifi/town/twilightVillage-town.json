@@ -1,0 +1,121 @@
+{
+ "_comment": "twilightVillage: installed by scripts/acts/install_isles.py from village-twilightVillage-try1.png. People borrow hauntedVillage sheets until the village has its own.",
+ "id": "twilightVillage",
+ "nameKey": "map.twilightVillage",
+ "screen": "town/twilightVillage-screen.png",
+ "walkable": "town/twilightVillage-walkable.json",
+ "cells": 40,
+ "artPxPerCell": 30,
+ "worldPxPerCell": 16,
+ "startCell": [
+  20.0,
+  36.0
+ ],
+ "savePoint": [
+  20.0,
+  25.0
+ ],
+ "exit": {
+  "cell": [
+   20.0,
+   39.5
+  ],
+  "targetMapId": "twilightRealm",
+  "toX": 10,
+  "toY": 21,
+  "axis": "south",
+  "note": "the road cell south of the isle village tile (10,20)"
+ },
+ "shopId": "twilightVillage",
+ "shopCounter": [
+  31.2,
+  31.4
+ ],
+ "npcs": [
+  {
+   "id": "healer",
+   "dialogueKey": "npc.healer",
+   "nameKey": "npc.healer.name",
+   "sheet": "town/npc/hauntedVillage-healer-4x3-64.png",
+   "cell": [
+    8.9,
+    31.1
+   ],
+   "mapsTs": [
+    3,
+    12
+   ],
+   "name": "Healer"
+  },
+  {
+   "id": "shadowWatcher",
+   "dialogueKey": "npc.shadowWatcher",
+   "nameKey": "npc.shadowWatcher.name",
+   "sheet": "town/npc/hauntedVillage-hauntedElder-4x3-64.png",
+   "cell": [
+    30.0,
+    11.8
+   ],
+   "mapsTs": [
+    12,
+    5
+   ],
+   "name": "Shadow Watcher"
+  },
+  {
+   "id": "shopkeeper",
+   "dialogueKey": "npc.shopkeeper",
+   "nameKey": "npc.shopkeeper.name",
+   "sheet": "town/npc/hauntedVillage-shopkeeper-4x3-64.png",
+   "cell": [
+    31.2,
+    29.95
+   ],
+   "mapsTs": [
+    12,
+    12
+   ],
+   "name": "Shopkeeper"
+  }
+ ],
+ "doors": [
+  {
+   "id": "healer",
+   "cell": [
+    8.9,
+    31.1
+   ]
+  },
+  {
+   "id": "shop",
+   "cell": [
+    31.2,
+    31.4
+   ]
+  }
+ ],
+ "occluders": [
+  {
+   "id": "shop-counter",
+   "baseY": 30.0,
+   "polygon": [
+    [
+     30.0,
+     29.55
+    ],
+    [
+     32.4,
+     29.55
+    ],
+    [
+     32.4,
+     30.6
+    ],
+    [
+     30.0,
+     30.6
+    ]
+   ]
+  }
+ ]
+}

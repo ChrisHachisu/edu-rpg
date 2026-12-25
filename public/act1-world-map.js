@@ -442,5 +442,5 @@
     wrapScene(scene);
     return ensurePlate(scene,true);
   }
-  window.__ACT1_WORLD_MAP__={ revision:REVISION, sourceSha256:SOURCE_SHA256, plateSha256:PLATE_SHA256, bounds:BOUNDS.slice(), landmarks:LANDMARKS, forestBlock:FOREST_BLOCK, bridgeDecks:BRIDGE_DECKS, harborCells:HARBOR_CELLS, gate:GATE, landmarkBlockers:LANDMARK_BLOCKERS, seedWalkableAt:seedWalkableAt, apply:apply, ensurePlate:ensurePlate, armWrappers:armWrappers, armTimer:armTimer, state:state };
+  window.__ACT1_WORLD_MAP__={ revision:REVISION, compass:COMPASS, sourceSha256:SOURCE_SHA256, plateSha256:PLATE_SHA256, bounds:BOUNDS.slice(), landmarks:LANDMARKS, forestBlock:FOREST_BLOCK, bridgeDecks:BRIDGE_DECKS, harborCells:HARBOR_CELLS, gate:GATE, landmarkBlockers:LANDMARK_BLOCKERS, seedWalkableAt:seedWalkableAt, apply:apply, ensurePlate:ensurePlate, armWrappers:armWrappers, armTimer:armTimer, state:state };
 })();

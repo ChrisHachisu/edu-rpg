@@ -127,6 +127,8 @@ for (const f of files) {
   const [ah, an] = r.alcovesWithAHiddenCell.split('/').map(Number); if (ah !== an || an === 0) { console.log(`${fid}: FAIL an alcove has no cell out of every cone`); allPass = false; }
   if (WRITE) {
     const p = r.plan, y = r.tiers.young; const route = []; for (const i of (y.route ? y.route.cells : [])) { const q = [i % p.width, Math.floor(i / p.width)]; const l = route[route.length - 1]; if (!l || l[0] !== q[0] || l[1] !== q[1]) route.push(q); }
+    const bo = p.assets.find(a => a.kind === 'boss'), e = route[route.length - 1];   // the route ends beside the boss, not on its (blocked) cell
+    if (bo && e && e[0] === bo.x && e[1] === bo.y) route.pop();
     p.route = route;
     p.zones = (p.zones || []).filter(z => z.kind !== 'everSeen').concat([{ kind: 'everSeen', cells: r.ever }]);
     const tiers = {}; for (const k in r.tiers) { const { route: _r, ...rest } = r.tiers[k]; tiers[k] = rest; }

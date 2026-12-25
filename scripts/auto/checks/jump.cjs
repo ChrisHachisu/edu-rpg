@@ -32,7 +32,7 @@ else if (OF > 1) { const n = Math.ceil(ALL.length / OF); pts = ALL.slice((GROUP 
 
 // walkable ground, from the same data the game draws (dungeon rows, overworld reach)
 const reach = (() => { const R = MAN.reach, g = R.rows.map(r => { const a = []; for (const p of r.split(',')) { const [v, n] = p.split(':'); for (let i = 0; i < +n; i++) a.push(+v); } return a; }); return (x, y) => !!(g[y] && g[y][x] === 1); })();
-function floorRows(id, n) { const k = `${id}-f${n}`; const f = A1F[k] || DMAN.floors[k]; return f ? f.rows : null; }
+function floorRows(id, n) { const k = `${id}-f${n}`; const f = DMAN.floors[k] || A1F[k]; return f ? f.rows : null; }
 function walkableCell(pos) {
   if (pos.mapId === 'overworld') return reach(pos.x, pos.y) ? true : null;      // Act 1 has its own walk bake: null = not judged from data
   const rows = floorRows(pos.mapId, pos.floor); if (!rows) return null;
@@ -139,7 +139,7 @@ async function jumpOne(page, o, p, first) {
     const wk = walkableCell(pt.pos); if (wk !== null) rec(`${name}: cell is walkable (reach)`, wk);
   } else {
     rec(`${name}: ${pt.pos.mapId} floor ${pt.pos.floor} cell ${pt.pos.x},${pt.pos.y}`, s.floor === (pt.pos.floor || 1) && s.x === pt.pos.x && s.y === pt.pos.y, { at: [s.map, s.floor, s.x, s.y] });
-    const wk = walkableCell(pt.pos); if (wk !== null && !ENGINE[pt.pos.mapId]) rec(`${name}: cell is walkable (floor rows)`, wk);
+    const wk = walkableCell(pt.pos); if (wk !== null && (DMAN.dungeons[pt.pos.mapId] || !ENGINE[pt.pos.mapId])) rec(`${name}: cell is walkable (floor rows)`, wk);
     const tile = await page.evaluate(() => { const w = window.__PHASER_GAME__.scene.getScene('WorldMapScene'); const r = w.mapData && w.mapData[w.heroTileY]; return r ? r[w.heroTileX] : null; });
     if (pt.kind === 'floor' || pt.kind === 'boss') rec(`${name}: the engine's own map is open ground there`, tile !== null && ![1, 4, 5, 7, 14, 18, 23, 28].includes(tile), { tile });     // dq-tiles.js A1D_BLOCK (canMove's dungeon branch)
   }
@@ -149,6 +149,12 @@ async function jumpOne(page, o, p, first) {
   const qSame = JSON.stringify(s2.active) === JSON.stringify(s.active) && JSON.stringify(s2.done) === JSON.stringify(s.done);
   const qDelta = s2.qs && before.qs ? { starts: s2.qs.starts - before.qs.starts, ends: s2.qs.ends - before.qs.ends } : null;
   rec(`${name}: no quest card or quest change on arrival`, !s2.card && qSame && (!qDelta || (qDelta.starts === 0 && qDelta.ends === 0)), { card: s2.card, qDelta, active: s2.active, activeAfter: s.active });
+  // a floor with a rule of its own says it once on arrival (kit-b.js hintOnce, 22 Dec 2026): read it and close it, as a player does
+  const said = async () => page.evaluate(() => { const w = window.__PHASER_GAME__.scene.getScene('WorldMapScene'); return !!(w && w.showingMessage); }).catch(() => false);
+  if (!p.town && await said()) {
+    let k = 0; while (k < 10 && await said()) { await page.keyboard.press('z'); await page.waitForTimeout(300); k++; }
+    rec(`${name}: the floor's rule message closes`, k < 10, { presses: k });
+  }
   const st = await step(page, p.town && pos.hifiTown, pt.kind === 'boss');      // no step back toward a boss
   rec(`${name}: hero can take a step`, st.ok, st);
   const slots1 = await slotsSnap(page);

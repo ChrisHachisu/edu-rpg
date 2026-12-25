@@ -98,6 +98,21 @@
           else if (g === 'back') { const b = pts[Math.max(0, this.i - 2)], bx = b[0] - s[0], by = b[1] - s[1], bl = Math.hypot(bx, by) || 1; this.backs = (this.backs || 0) + 1; stick(bx / bl, by / bl); }
           return; }
         if (this.mode === 'end') { stick(0, 0); return { why: 'arrived', ms: K.t - this.t0, waited: this.waited, stops: this.stops, rts: this.rtUsed, backs: this.backs || 0, acts: this.acts || 0 }; }
+        // 22 Dec 2026: a mechanic with places to hide (adapter.hide, Demon Barracks). When she sees the light near her or on her way
+        // she turns to the nearest dark corner she can see (an alcove, a room), stays there until her way looks dark, then walks on from
+        // where she is. Before this she stood in the open corridor and at most stepped back along her route: no child does that.
+        if (opts.hide) { const h = this.h || (this.h = { on: false, path: null, still: 0, cell: null });
+          if (this.rt === undefined) this.rt = reaction();
+          const me = [Math.floor(s[0] / T), Math.floor(s[1] / T)], vis = perceived(this.rt), look = opts.hide.look(vis, me, pts, this.i);
+          if (!h.on && look.scare) { h.on = true; h.still = 0; h.cell = null; this.stops++; this.rtUsed.push(Math.round(this.rt)); }
+          if (h.on) {
+            if (look.dark && !look.scare) { h.still += dt; if (h.still > 400) { h.on = false; this.anchor = null; this.rt = reaction(); const np = replan(me, opts.hide.goal, opts.hide.solid); if (np) { pts = np.map(c => [c[0] * T + 24, c[1] * T + 24]); this.i = Math.min(1, pts.length - 1); } } }
+            else h.still = 0;
+            if (h.on) { this.waited += dt; const k = me.join();
+              if (k !== h.cell) { h.cell = k; h.path = look.dark ? [me] : opts.hide.path(vis, me, camView()) || [me]; }
+              const q = h.path[1] || h.path[0], ex = q[0] * T + 24 - s[0], ey = q[1] * T + 24 - s[1], el = Math.hypot(ex, ey);
+              if (h.path.length <= 1 && el < 12) stick(0, 0); else { const a = Math.atan2(ey, ex) + heading(dt); stick(Math.cos(a), Math.sin(a)); this.backs = (this.backs || 0) + dt / 1000; }
+              return; } } }
         // advance along the polyline
         while (this.i < pts.length - 1) { const a = pts[this.i]; if (Math.hypot(a[0] - s[0], a[1] - s[1]) < tolPt) this.i++; else {
           // passed it? (projection beyond the point toward the next one)

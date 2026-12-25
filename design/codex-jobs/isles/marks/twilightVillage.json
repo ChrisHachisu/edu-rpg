@@ -1,0 +1,11 @@
+{
+ "_comment": "Filled in by eye from village-twilightVillage-try1, in cells of the 40x40 grid. No save crystal is painted: the game's own save-point prop is set into the square above the save spot. The people stand at the painted doors and the stall.",
+ "saveCrystal": {"sprite": "public/props/dqprop-save-point-128.png", "baseCell": [20.0, 24.3], "heightCells": 3.4},
+ "healer": [8.9, 31.1],
+ "shopkeeper": [31.2, 29.95],
+ "counterBand": [30.0, 29.55, 32.4, 30.6],
+ "shopSpot": [31.2, 31.4],
+ "villager": [30.0, 11.8],
+ "openRects": [[14.6, 18, 25.4, 26.2], [17.4, 11, 22.4, 40], [3.2, 11.3, 36.8, 13], [3.2, 31, 36.8, 33.5]],
+ "solidRects": [[3.2, 3, 11, 10], [15.5, 2, 26, 9.5], [29.5, 3, 36.5, 10], [3.2, 14, 11.5, 21], [28, 14.5, 37, 21], [3, 23, 13.5, 30], [26, 23, 37, 30], [0, 0, 40, 2], [0, 0, 2.5, 40], [37.5, 0, 40, 40], [3, 34.5, 16.5, 40], [23.5, 34.5, 40, 40], [12.5, 14, 16.5, 17], [23.5, 14, 27, 17], [14.5, 27, 16.8, 30], [23.2, 27, 25, 30]]
+}

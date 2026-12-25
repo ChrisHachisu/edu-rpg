@@ -22,7 +22,10 @@ const W = WORLD.build(), T = W.tables;
 const J = f => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'));
 
 // ---------------------------------------------------------------- the median run
-const runs = fs.readdirSync(HONEST).filter(d => new RegExp(`^${PROFILE}-r\\d+$`).test(d)).map(d => {
+// --cells: the floors changed, the heroes did not: only the floor, boss-door and painted-isle door points of the existing file are written again (no honest runs needed)
+// --quests: a quest rule (QAFTER) changed, the heroes did not: only quests that now start by themselves are added to the existing records
+const QUESTS = process.argv.includes('--quests'), CELLS = QUESTS || process.argv.includes('--cells');
+const runs = CELLS ? [{ d: 'none', ev: [], done: true, exp: 0 }] : fs.readdirSync(HONEST).filter(d => new RegExp(`^${PROFILE}-r\\d+$`).test(d)).map(d => {
   const ev = fs.readFileSync(path.join(HONEST, d, 'events.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
   let ck = null; try { ck = JSON.parse(fs.readFileSync(path.join(HONEST, d, 'ckpt.json'), 'utf8')); } catch (e) {}
   const last = ev.length ? ev[ev.length - 1].after || {} : {};
@@ -43,6 +46,7 @@ const TOWERS = { stormNest: 1, stormreachSpire: 1, demonCastle: 1 };      // flo
 // (calibrate.cjs -> engine-cells.json), not from the authored floors it does not use.
 const ENGINE = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'engine-cells.json'), 'utf8')).dungeons; } catch (e) { return {}; } })();
 function floorsOf(id) {
+  const d2 = DMAN.dungeons[id]; if (d2 && d2.enabled !== false && d2.authoredFloors && d2.authoredFloors.length) return d2.authoredFloors.map(n => ({ n, f: DMAN.floors[`${id}-f${n}`] }));   // since the Act 1 rebuild (22 Dec 2026) Act 1's floors, Crystal Cave included, are here too; the two sources below are the old floors
   if (ENGINE[id]) return Object.keys(ENGINE[id].floors).map(Number).sort((a, b) => a - b).map(n => ({ n, engine: ENGINE[id].floors[n] }));
   if (A1IDS.includes(id)) return Object.keys(A1F).filter(k => A1F[k].dungeonId === id).sort((a, b) => A1F[a].floor - A1F[b].floor).map(k => ({ n: A1F[k].floor, f: A1F[k] }));
   const d = DMAN.dungeons[id]; return d ? d.authoredFloors.map(n => ({ n, f: DMAN.floors[`${id}-f${n}`] })) : [];
@@ -81,9 +85,33 @@ function bossCell(f) {
   return c[0] || nearestWalk(f, b.x, b.y + 3) || nearestWalk(f, b.x, b.y + 2);
 }
 
+const ISLES = J('public/acts-hifi/isles/isles.json').isles;   // the painted portal isles (scripts/acts/install_isles.py)
+if (CELLS && !QUESTS) {
+  const old = JSON.parse(fs.readFileSync(OUT, 'utf8')); let n = 0, bad = 0;
+    const move = (p, c) => { if (p.pos.x === c[0] && p.pos.y === c[1]) return; console.log(`${p.id}: ${p.pos.x},${p.pos.y} -> ${c}`); p.pos.x = c[0]; p.pos.y = c[1]; n++; };
+  for (const a of old.acts) for (const pl of a.places) for (const p of pl.points) {      // a painted portal isle has its own doors, its painted village its own gate
+    const isle = ISLES[p.pos.mapId], tf = path.join(ROOT, 'public/act1-hifi/town', p.pos.mapId + '-town.json');
+    if (p.kind === 'entrance' && isle && isle.arrive) move(p, isle.arrive.dungeon);
+    if (p.kind === 'gate' && Object.values(ISLES).some(i => i.villageMap === p.pos.mapId) && fs.existsSync(tf)) move(p, JSON.parse(fs.readFileSync(tf, 'utf8')).startCell); }
+  for (const a of old.acts) for (const pl of a.places) { if (pl.kind !== 'dungeon') continue; const fl = floorsOf(pl.id), was = {}, half = Math.ceil(fl.length / 2);
+    pl.points.forEach(p => { was[p.id] = p; }); const ent = pl.points.find(p => p.kind === 'entrance'), boss = pl.points.find(p => p.kind === 'boss'), pts = [ent], last = fl[fl.length - 1];
+    if (!ent || !fl.length) { console.log('no entrance point or no floors: ' + pl.id); bad++; continue; }
+    const rB = boss ? boss.r : ent.r, tower = !!TOWERS[pl.id];
+    for (const { n: k, f, engine } of fl) pts.push({ id: `${pl.id}:f${k}`, kind: 'floor', floor: k, tower: tower || undefined, single: fl.length === 1 || undefined, r: k <= half ? ent.r : rB, c: engine ? engine.land : landing(f), n: k });
+    if (boss) pts.push({ id: pl.id + ':boss', kind: 'boss', r: rB, c: last.engine ? last.engine.boss : bossCell(last.f), n: last.n });
+    for (const p of pts) { if (p === ent) continue; const o = was[p.id]; if (!p.c) { console.log('no cell for ' + p.id); bad++; continue; }
+      p.pos = { mapId: pl.id, x: p.c[0], y: p.c[1], floor: p.n }; delete p.c; delete p.n;
+      if (!o || JSON.stringify(o.pos) !== JSON.stringify(p.pos) || o.r !== p.r) { console.log(`${p.id}: ${o ? `${o.pos.x},${o.pos.y} floor ${o.pos.floor} r${o.r}` : 'new'} -> ${p.pos.x},${p.pos.y} floor ${p.pos.floor} r${p.r}`); n++; } }
+    for (const k in was) if (!pts.some(p => p.id === k)) { console.log(k + ': gone'); n++; }
+    pl.points = pts; }
+  if (!bad) { old.cells = new Date().toISOString(); fs.writeFileSync(OUT, JSON.stringify(old)); }
+  console.log(`${n} points changed, ${bad} problems${bad ? ': nothing written' : ''}`); process.exit(bad ? 1 : 0);
+}
+
 // ---------------------------------------------------------------- doors
 const A1DOORS = {}; { const m = /var LANDMARKS = (\[.*?\]);/.exec(fs.readFileSync(path.join(ROOT, 'public/act1-world-map.js'), 'utf8')); for (const l of JSON.parse(m[1])) A1DOORS[l.mapId] = [l.exit.x, l.exit.y]; }
 function doorExit(name) { const l = MAN.landmarks.find(x => x.name === name); if (l) return l.exit; if (A1DOORS[name]) return A1DOORS[name]; throw new Error('no door ' + name); }
+const isleDoor = i => (ISLES[i] && ISLES[i].arrive ? ISLES[i].arrive.dungeon : [25, 11]);
 const ISLE_EXIT = { stormreachSpire: 'stormreachIsles', frostfallCavern: 'frostfallPeaks', sunkenTempleDungeon: 'sunkenTempleIsle', twilightDungeon: 'twilightRealm' };
 // A town record keeps the hero's cell in the PAINTED town (act1-hifi/adapter.js townSavePosition: 65-cell grid) and
 // Continue resumes there, so the gate is the town's own arrival cell (startCell). A town with no painted plate (the
@@ -147,12 +175,15 @@ function progress(p, S, id) {
 const ready = (p, id) => T.quests[id].objectives.every(o => (p.questProgress[id][o.targetId] || 0) >= (o.count || 1));
 // acts-runtime.js QAFTER (owner's packet 1 pick c1, 3 Dec 2026): The Four Relics starts once The Volcanic Forge is done
 // and she has been to Last Bastion, in place of the table's prerequisites.
-const QAFTER = { portalRelics: { quests: ['volcanicGate'], visit: 'lastBastion', flag: 'compass.visited.lastBastion' } };
+// KID6 (22 Dec 2026): Act 4's two main quests stand in the log from Ember's Rest and from Cinderwatch.
+const QAFTER = { portalRelics: { quests: ['volcanicGate'], visit: 'lastBastion', flag: 'compass.visited.lastBastion' },
+  magmaPath: { quests: ['desertGate'], flag: 'compass.visited.embersRest' }, volcanicGate: { quests: ['magmaPath'], flag: 'compass.visited.cinderwatch', or: 'lunasProphecy' } };
 function wants(p, id, S) {
   const q = T.quests[id]; if (p.activeQuests.includes(id) || p.completedQuests.includes(id)) return false;
   const aft = QAFTER[id];
   const pre = (aft ? aft.quests : (q.prerequisites || [])).every(x => p.completedQuests.includes(x) || p.storyFlags[x])
     && (!aft || !!p.storyFlags[aft.flag] || !!(S && S.visited && S.visited.has(aft.visit)));
+  if (aft && aft.or && p.completedQuests.includes(aft.or)) return true;
   return pre || q.objectives.some(o => o.type === 'defeat' && p.storyFlags[`boss.${o.targetId}.defeated`]);
 }
 function settleQuests(p, S) {
@@ -170,6 +201,14 @@ function settleQuests(p, S) {
   }
 }
 function finish(p, id) { p.activeQuests = p.activeQuests.filter(x => x !== id); if (!p.completedQuests.includes(id)) p.completedQuests.push(id); delete p.questProgress[id]; }
+
+if (QUESTS) {
+  const old = JSON.parse(fs.readFileSync(OUT, 'utf8')), S = { visited: new Set() }; let n = 0;
+  old.records.forEach((p, i) => { for (const id of AUTO) { if (!T.quests[id] || !wants(p, id, S)) continue;
+    p.activeQuests.push(id); progress(p, S, id); if (AUTO_END[id] && ready(p, id)) finish(p, id); console.log(`record ${i}: + ${id}`); n++; } });
+  if (n) fs.writeFileSync(OUT, JSON.stringify(old));
+  console.log(`${n} quests added`); process.exit(0);
+}
 
 // ---------------------------------------------------------------- points
 const records = [], recIx = new Map();
@@ -200,7 +239,7 @@ function dungeonPoints(s, id, doorName) {
   const rA = rec(fromStatus(arrive, s.n, { notBoss: [boss] })), rB = rec(fromStatus(atDoor, s.n, { notBoss: [boss] }));
   const pts = [], tower = !!TOWERS[id];
   const isle = ISLE_EXIT[id];
-  pts.push({ id: id + ':entrance', kind: 'entrance', r: rA, pos: isle ? { mapId: isle, x: 25, y: 11, floor: 1 } : (() => { const x = doorExit(doorName); return { mapId: 'overworld', x: x[0], y: x[1], floor: 1 }; })() });
+  pts.push({ id: id + ':entrance', kind: 'entrance', r: rA, pos: isle ? { mapId: isle, x: isleDoor(isle)[0], y: isleDoor(isle)[1], floor: 1 } : (() => { const x = doorExit(doorName); return { mapId: 'overworld', x: x[0], y: x[1], floor: 1 }; })() });
   const half = Math.ceil(fl.length / 2);
   for (const { n, f, engine } of fl) { const c = engine ? engine.land : landing(f); if (!c) { missing.push(`landing ${id} ${n}`); continue; }
     pts.push({ id: `${id}:f${n}`, kind: 'floor', floor: n, tower: tower || undefined, single: fl.length === 1 || undefined, r: n <= half ? rA : rB, pos: { mapId: id, x: c[0], y: c[1], floor: n } }); }

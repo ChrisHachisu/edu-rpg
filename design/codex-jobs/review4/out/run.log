@@ -1,0 +1,12 @@
+2026-12-10T09:02:15Z START mat-banditHideout-cave try1
+2026-12-10T09:04:05Z END   mat-banditHideout-cave try1 rc=0 secs=110 files=0
+2026-12-10T09:04:05Z START mat-banditHideout-cave try2
+2026-12-10T09:06:00Z END   mat-banditHideout-cave try2 rc=0 secs=115 files=0
+2026-12-10T09:06:00Z START mat-banditHideout-cave try3
+2026-12-10T09:07:54Z END   mat-banditHideout-cave try3 rc=0 secs=114 files=0
+2026-12-10T09:07:54Z START mat-desertTomb-v2 try1
+2026-12-10T09:10:07Z END   mat-desertTomb-v2 try1 rc=0 secs=133 files=0
+2026-12-10T09:10:07Z START mat-desertTomb-v2 try2
+2026-12-10T09:11:37Z END   mat-desertTomb-v2 try2 rc=0 secs=90 files=0
+2026-12-10T09:11:37Z START mat-desertTomb-v2 try3
+2026-12-10T09:13:45Z END   mat-desertTomb-v2 try3 rc=0 secs=128 files=0

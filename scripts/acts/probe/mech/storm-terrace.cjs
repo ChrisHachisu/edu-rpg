@@ -11,7 +11,7 @@
 //     flock /home/user/work/e2/heavy.lock.$((RANDOM%2)) node scripts/acts/probe/mech/storm-terrace.cjs
 const { Run, plan } = require('./_b-lib.cjs');
 const ID = 'stormreachSpire', BOSS = 'stormSentinel', FLOORS = 6;
-const TIER = process.env.PROBE_TIER || 'young', GRADE = { young: '1', mid: '3', high: '5' }[TIER];
+const KG = +(process.env.KID_GRADE || 0), TIER = process.env.PROBE_TIER || (KG >= 5 ? 'high' : KG >= 3 ? 'mid' : 'young'), GRADE = { young: '1', mid: '3', high: KG === 6 ? '6' : '5' }[TIER];   // KID_GRADE (kid_stats.cjs) sets the tier too: until 22 Dec a KID_GRADE=6 run still played the grade-1 timing
 if (!GRADE) throw new Error('PROBE_TIER must be young, mid or high');
 
 const EXTRA = `(() => { const B = window.__B, D = window.__QOK_DNG2__;
@@ -129,7 +129,21 @@ const EXTRA = `(() => { const B = window.__B, D = window.__QOK_DNG2__;
       R.rec(`f${f}: every turn strikes at least 70% of the walkable cells on her screen (min ${Math.round(minT * 100)}%)`, g.turns.length >= 3 && minT >= 0.7, g.turns);
       await R.shot(`f${f}-across`);
       if (f < FLOORS) { if (!(await R.stairs(P.assets.find(a => a.kind === 'stairsNext'), f + 1))) break; }
-      else { const b = P.assets.find(a => a.kind === 'boss'); if (await R.boss(b, f)) await R.exitByBossCell(b); }
+      else { const b = P.assets.find(a => a.kind === 'boss'); if (await R.boss(b, f)) {
+          // the Sentinel is down: the storm is over on her floor, now and after a reload, and nothing pushes her off the way out
+          const quiet = async (tag, secs) => { await R.dismiss(); await R.ev(() => window.__B.clearMsgs());
+            const q = await R.ev(async ([bx, by, ms]) => { const B = window.__B, w = window.__PHASER_GAME__.scene.getScene('WorldMapScene'), P0 = B.mstate().P, lit = [];
+              // the open stone nearest the way out (it was struck before the fight): she stands there, then beside the way out
+              let c = null, bd = 1e9; for (let y = 0; y < P0.H; y++) for (let x = 0; x < P0.W; x++) { const i = y * P0.W + x, d = Math.abs(x - bx) + Math.abs(y - by); if (P0.walk[i] && !P0.haven[i] && d < bd) { bd = d; c = [x, y]; } }
+              const g = await B.timedGo(window.__BM.env([c], true), { maxMs: 20000 }); const s0 = B.state(), n0 = B.mstate().struck || 0, k0 = B.mstate().strikes || 0, t0 = performance.now();
+              while (performance.now() - t0 < ms) { const sp = B.mstate().spr; if (sp) for (const k of ['glow', 'wash', 'hit', 'sky']) for (const o of [].concat(sp[k] || [])) if (o.visible && o.alpha > 0.01) lit.push(k); await B.raf(); }
+              const s1 = B.state(); return { go: g.why, stone: c, stood: [s0.cx, s0.cy], ended: [s1.cx, s1.cy], hp: [s0.hp, s1.hp], struck: (B.mstate().struck || 0) - n0, strikes: (B.mstate().strikes || 0) - k0, lit: lit.length, down: !!B.ctx().bossDown() }; }, [b.x, b.y, secs * 1000]);
+            await R.shot('f6-' + tag.replace(/\W+/g, '-'));
+            R.rec(`f6: ${tag}: ${secs} s on open stone near the way out: no glow, no strike, she stays where she is`, q.down && q.struck === 0 && q.strikes === 0 && q.lit === 0 && q.hp[0] === q.hp[1] && String(q.stood) === String(q.ended), q); };
+          await quiet('after the boss', 15);
+          const rc6 = await R.saveContinue(); R.rec('f6: Save -> Continue after the boss', rc6.ok, { ok: rc6.ok });
+          await quiet('after the boss and a reload', 15);
+          await R.exitByBossCell(b); } }
     }
     const many = allBolts.filter(n => n >= 4).length;
     R.rec(`more lightning: most strikes throw 4+ bolts spread over the struck stone (${many}/${allBolts.length}; mean ${(allBolts.reduce((a, b) => a + b, 0) / Math.max(1, allBolts.length)).toFixed(1)})`, allBolts.length > 10 && many >= allBolts.length * 0.8, allBolts);

@@ -8,8 +8,8 @@
 //     node scripts/auto/checks/balance.cjs [gk] [g1] [g2] [g3] [g4] [g5] [g6] [zones]
 //
 // With no group all of them run, one after another, each in its own process (one Chromium at a time,
-// each under ~8 minutes; the whole check takes about 25-35 minutes for the eight groups). HONEST_DIST (default
-// /home/user/work/dist) is a built copy of the game: the bundle and the floor data are read from it. Output: [PASS]/[FAIL]/[INFO]
+// each under ~8 minutes; the whole check takes about 25-35 minutes for the eight groups). The bundle
+// and the floor data are read from the repository (honest/distfile.cjs), or from HONEST_DIST, a built copy of the game. Output: [PASS]/[FAIL]/[INFO]
 // lines, one summary line, exit 1 on a FAIL.
 //
 // gk g1 g2 g3 g4 g5 g6   (gk = kindergarten)   A reduced boss sampler. At each boss door stand THREE heroes: the one an honest
@@ -87,7 +87,9 @@ function wilson(k, n, z = 1.96) { if (!n) return [0, 1]; const p = k / n, d = 1 
 // second try"): 40-60 % at every grade. It was 55-80 % (the lead's, 2026-11-23). Table 2026-11-27d is tuned for it.
 function band(boss, profile) { return boss === 'demonKing' ? [0.40, 0.60] : boss === 'mosswarden' ? [0.85, 1] : [profile === 'g6' || profile === 'g5' ? 0.65 : 0.80, 1]; }
 const ROUND_CAP = { celestialGuardian: 12, frostMonarch: 12, demonKing: 25 };
-const HIT_CAP = 0.85, DK_SEC = 390, DK_ITEMS = 8;
+// 23 Dec 2026: grades 3 to 6 are gated with the average-pace child, who needs 14 to 21 s an answer (the quick child: 5 to 6 s), so her
+// won Demon King fights get up to 700 s (before the easing they ran 600 to 900 s).
+const HIT_CAP = 0.85, DK_SEC = /^g[3-6]$/.test(GROUP) && process.env.HONEST_CHILD !== 'effort' ? 700 : 390, DK_ITEMS = 8;
 
 // Day 4 B2 (review findings 1, 3, 7). What changed in this check, and why:
 //   * the child: the INDEPENDENT median child of scripts/auto/honest/childmodel.cjs (HONEST_CHILD, default 'median'): her thinking time and
@@ -177,9 +179,9 @@ function judge(rows, profile, kind) {
 
 async function zones() {
   const L = require('../../acts/probe/lib.cjs'), W = require('../honest/world.cjs');
-  const DIST = process.env.HONEST_DIST || '/home/user/work/dist';
+  const distfile = require('../honest/distfile.cjs');
   const T = W.tables(), fx = JSON.parse(fs.readFileSync(DOORS, 'utf8'));
-  const A2 = JSON.parse(fs.readFileSync(path.join(DIST, 'acts-dungeons/manifest.json'), 'utf8')).floors, A1 = JSON.parse(fs.readFileSync(path.join(DIST, 'act1-dungeon-floors.json'), 'utf8')).floors;
+  const A2 = JSON.parse(fs.readFileSync(distfile('acts-dungeons/manifest.json'), 'utf8')).floors, A1 = JSON.parse(fs.readFileSync(distfile('act1-dungeon-floors.json'), 'utf8')).floors;
   const ids = z => T.zones[z].monsters.map(m => m.monsterId);
   const hero = fx.doors.g3.demonKing.record;
   const seed = (position, state) => ({ version: 4, timestamp: Date.now(), player: { ...(state || hero.state), position }, playtime: 0, quizStats: {} });
@@ -223,8 +225,11 @@ async function zones() {
     // 3 Dec 2026 (packet 1 c6): each Demon King row also names the HP share under which rage starts and the turns between charges
     // (hp / rage / charge / rageAt / chargeEvery); tables 27a to 27c keep the bundle's 0.3 and 4.
     const WANT = {
+      // 23 Dec 2026: grades 3 to 6 eased for the average-pace child (owner's pick after the build 105 play test)
+      '2026-12-23a': { dk: ['780/1.65/1.5/0.62/3', '900/1.7/1.5/0.7/3', '1100/1.75/1.6/0.65/3', '1050/1.5/1.6/0.45/3', '950/1.5/1.6/0.45/3', '660/1.3/1.45/0.45/3', '720/1.3/1.45/0.45/3'], cg5: 0.02 },
+      // grade 1 retuned 22 Dec 2026 (rage 1.65 -> 1.7, rageAt 0.6 -> 0.7)
       // 2026-11-27d: the owner's pick of 3 Dec 2026 (packet 1 c6, the Demon King beaten by about 1 child in 2 at every grade)
-      '2026-11-27d': { dk: ['780/1.65/1.5/0.62/3', '900/1.65/1.5/0.6/3', '1100/1.75/1.6/0.65/3', '1200/1.5/1.6/0.45/3', '1300/1.55/1.6/0.65/3', '1100/1.3/1.45/0.6/3', '1250/1.3/1.45/0.6/3'], cg5: 0.02 },
+      '2026-11-27d': { dk: ['780/1.65/1.5/0.62/3', '900/1.7/1.5/0.7/3', '1100/1.75/1.6/0.65/3', '1200/1.5/1.6/0.45/3', '1300/1.55/1.6/0.65/3', '1100/1.3/1.45/0.6/3', '1250/1.3/1.45/0.6/3'], cg5: 0.02 },
       '2026-11-27c': { dk: ['900/1.6/1.5/0.3/4', '1050/1.6/1.5/0.3/4', '1300/1.7/1.6/0.3/4', '1400/1.5/1.6/0.3/4', '1400/1.5/1.6/0.3/4', '1250/1.3/1.45/0.3/4', '1400/1.3/1.45/0.3/4'], cg5: 0.02 },
       '2026-11-27b': { dk: ['900/1.7/1.6/0.3/4', '1050/1.7/1.6/0.3/4', '1300/1.75/1.6/0.3/4', '1400/1.5/1.6/0.3/4', '1400/1.5/1.6/0.3/4', '1250/1.35/1.45/0.3/4', '1400/1.3/1.45/0.3/4'], cg5: 0.02 },
       '2026-11-27a': { dk: ['1300/1.6/1.5/0.3/4', '1500/1.6/1.5/0.3/4', '1500/1.7/1.6/0.3/4', '1500/1.5/1.6/0.3/4', '1500/1.5/1.6/0.3/4', '1400/1.3/1.45/0.3/4', '1400/1.3/1.45/0.3/4'], cg5: 0.03 },
@@ -237,7 +242,7 @@ async function zones() {
       } finally { console.warn = w; keys.forEach((k, i) => keep[i] == null ? localStorage.removeItem(k) : localStorage.setItem(k, keep[i])); } }, ls);
     const same2 = (got, v) => got.which === v && JSON.stringify(got.dk) === JSON.stringify(WANT[v].dk) && got.cg5 === WANT[v].cg5;
     let t = await readTable({});
-    rec(same2(t, '2026-11-27d'), 'no switch, quiz bank v2: table 2026-11-27d (packet 1 c6: the Demon King beaten by about 1 child in 2)', JSON.stringify(t));
+    rec(same2(t, '2026-12-23a'), 'no switch, quiz bank v2: table 2026-12-23a (grades 3 to 6 eased)', JSON.stringify(t));
     t = await readTable({ 'qok-balance': '27d' }); rec(same2(t, '2026-11-27d'), 'qok-balance=27d: table 2026-11-27d', JSON.stringify(t.dk));
     t = await readTable({ 'qok-balance': '27c' }); rec(same2(t, '2026-11-27c'), 'qok-balance=27c: the table of 28 Nov 2026 (Demon King won about 2 tries in 3; K and 1 with the gentler hits: rage 1.6, charge 1.5)', JSON.stringify(t.dk));
     t = await readTable({ 'qok-balance': '27b' }); rec(same2(t, '2026-11-27b'), 'qok-balance=27b: the table of the afternoon of 2026-11-27 (Demon King K and 1: rage 1.7, charge 1.6)', JSON.stringify(t.dk));
@@ -246,7 +251,7 @@ async function zones() {
     t = await readTable({ 'qok-quiz2': '0', 'qok-balance': '27c' }); rec(same2(t, '2026-11-27c'), 'qok-quiz2=0 with qok-balance=27c: the named table wins', JSON.stringify(t.dk));
     t = await readTable({ 'qok-balance': '0' }); rec(t.which === '0' && t.shipped, 'qok-balance=0: the shipped Demon King', JSON.stringify(t));
     t = await readTable({ 'qok-balance': '27c', 'qok-dk-k1': 'hard' }); rec(t.which === '2026-11-27c' && JSON.stringify(t.dk) === JSON.stringify(HARD), 'qok-balance=27c with qok-dk-k1=hard: grades K and 1 get rage 1.7 and charge 1.6 back, nothing else moves', JSON.stringify(t.dk));
-    t = await readTable({ 'qok-dk-k1': 'hard' }); rec(same2(t, '2026-11-27d'), 'qok-dk-k1=hard does nothing on table 2026-11-27d (it belongs to table 27c)', JSON.stringify(t.dk));
+    t = await readTable({ 'qok-dk-k1': 'hard' }); rec(same2(t, '2026-12-23a'), 'qok-dk-k1=hard does nothing on table 2026-12-23a (it belongs to table 27c)', JSON.stringify(t.dk));
     t = await readTable({ 'qok-dk-k1': 'hard', 'qok-balance': '27a' }); rec(same2(t, '2026-11-27a'), 'qok-dk-k1=hard does nothing on an older table', JSON.stringify(t.dk));
     await L.bootSave(page, seed({ mapId: 'overworld', x: 69, y: 256, floor: 1 }, fx.doors.g1.mosswarden.record.state), { settle: 1200, extra: { 'qok-balance': '0' } });
     const goff = await roll(page);

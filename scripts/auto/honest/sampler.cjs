@@ -29,7 +29,7 @@ async function sample({ profile, doors, tries = 20, over = null, balanceOff = fa
       { settle: 1500, extra: Object.assign({}, extra || {}, balanceOff ? { 'qok-balance': '0' } : {}) });
     await page.evaluate(() => { try { delete window.__GAME_STATE__.encounterManager.onStep; } catch (e) {} });
     await page.evaluate(INPAGE);
-    const info = await page.evaluate(ov => { const B = window.__QOK_BALANCE__; if (B && ov) for (const k of Object.keys(ov)) { if (ov[k] === null) delete B.table.bosses[k]; else B.table.bosses[k] = ov[k]; }
+    const info = await page.evaluate(ov => { const B = window.__QOK_BALANCE__; if (B && ov) for (const k of Object.keys(ov)) { if (k === 'ease' || k === 'time') { B.table[k] = ov[k]; continue; } if (ov[k] === null) delete B.table.bosses[k]; else B.table.bosses[k] = ov[k]; }
       const C = window.__QOK_CRITCLASS__; return { balance: !!B, on: B ? B.on() : false, version: B ? (B.which ? B.which() : B.table.version) : null, dkHard: !!(B && B.dkHard && B.dkHard()), cls: C ? { on: C.on(), version: C.version, timerCap: C.timerCap ? C.timerCap() : 2 } : null }; }, over);
     for (const d of doors) {
       await page.evaluate(a => { window.__HON.init({ seed: a.seed, profile: a.prof, policy: a.pol }); window.__HON.restore(JSON.stringify({ s: a.rec.state, stats: a.rec.quizStats || {} })); },

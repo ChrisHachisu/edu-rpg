@@ -103,6 +103,7 @@
         const T = bs.quizTimerSeconds, timed = !!(s.timerEnabled && bs.quizTimerBar && bs.quizTimerBarFullWidth), t = thinking + typing, right = rnd() < (ind ? pInd : pEff); L.q++;
         if (ind) { L.tsum = (L.tsum || 0) + Math.min(t, timed ? T : t); L.hardq = (L.hardq || 0) + (ind.cls === 'hard' || ind.cls === 'written' ? 1 : 0); L.psum = (L.psum || 0) + pInd; L.tlim = (L.tlim || 0) + T; }
         if (timed && t >= T) { L.to++; L.sec += T + 2.8; bs.onQuizTimeout(); continue; }
+        bs.__qokQuizAt = Date.now() - t * 1000;      // with the Quiz Timer off the game reads the clock instead
         if (timed) bs.quizTimerBar.displayWidth = bs.quizTimerBarFullWidth * (1 - t / T);      // where the bundle's linear tween stands after t seconds
         const a = bs.quizQuestion.answers, good = a.findIndex(x => !!x.isCorrect), bad = a.map((x, i) => i).filter(i => i !== good);
         bs.quizSelectedIndex = right || !bad.length ? good : bad[Math.floor(rnd() * bad.length)]; if (right) L.ok++; L.sec += t + 2.8;

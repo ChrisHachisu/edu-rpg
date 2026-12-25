@@ -281,7 +281,9 @@ async function dungeonCase(page, o) {
   await page.locator('#qok-amfull-x').tap(); await page.waitForTimeout(400);
 }
 async function groupE1(page) {
-  const at = F.landing(A1['coastalReef-f1']);
+  // the floor she plays is the rebuilt one (acts-dungeons manifest, 44x34); act1-dungeon-floors.json still holds the old 66x53
+  // one, whose landing (60,12) is off this map: the game then puts her ON the mouth and the first step of the walk leaves
+  const f = F.floorOf('coastalReef', 1), at = F.landing(f || A1['coastalReef-f1']);
   await dungeonCase(page, { id: 'coastalReef', at, walkTo: 9, shotCorner: 'dungeon-corner', shotFull: 'dungeon-full', shotOther: 'dungeon-full-other-floor' });
 }
 async function groupE2(page) {

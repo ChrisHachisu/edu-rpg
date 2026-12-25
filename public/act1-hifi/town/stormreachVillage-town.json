@@ -1,0 +1,121 @@
+{
+ "_comment": "stormreachVillage: installed by scripts/acts/install_isles.py from village-stormreachVillage-try2.png. People borrow ironkeep sheets until the village has its own.",
+ "id": "stormreachVillage",
+ "nameKey": "map.stormreachVillage",
+ "screen": "town/stormreachVillage-screen.png",
+ "walkable": "town/stormreachVillage-walkable.json",
+ "cells": 40,
+ "artPxPerCell": 30,
+ "worldPxPerCell": 16,
+ "startCell": [
+  20.0,
+  36.0
+ ],
+ "savePoint": [
+  20.0,
+  25.0
+ ],
+ "exit": {
+  "cell": [
+   20.0,
+   39.5
+  ],
+  "targetMapId": "stormreachIsles",
+  "toX": 10,
+  "toY": 21,
+  "axis": "south",
+  "note": "the road cell south of the isle village tile (10,20)"
+ },
+ "shopId": "stormreachVillage",
+ "shopCounter": [
+  30.0,
+  34.2
+ ],
+ "npcs": [
+  {
+   "id": "healer",
+   "dialogueKey": "npc.healer",
+   "nameKey": "npc.healer.name",
+   "sheet": "town/npc/ironkeep-healer-4x3-64.png",
+   "cell": [
+    9.6,
+    33.7
+   ],
+   "mapsTs": [
+    3,
+    12
+   ],
+   "name": "Healer"
+  },
+  {
+   "id": "skyKeeper",
+   "dialogueKey": "npc.skyKeeper",
+   "nameKey": "npc.skyKeeper.name",
+   "sheet": "town/npc/ironkeep-soldier-4x3-64.png",
+   "cell": [
+    29.0,
+    14.2
+   ],
+   "mapsTs": [
+    12,
+    5
+   ],
+   "name": "Sky Keeper"
+  },
+  {
+   "id": "shopkeeper",
+   "dialogueKey": "npc.shopkeeper",
+   "nameKey": "npc.shopkeeper.name",
+   "sheet": "town/npc/ironkeep-shopkeeper-4x3-64.png",
+   "cell": [
+    30.0,
+    32.45
+   ],
+   "mapsTs": [
+    12,
+    12
+   ],
+   "name": "Shopkeeper"
+  }
+ ],
+ "doors": [
+  {
+   "id": "healer",
+   "cell": [
+    9.6,
+    33.7
+   ]
+  },
+  {
+   "id": "shop",
+   "cell": [
+    30.0,
+    34.2
+   ]
+  }
+ ],
+ "occluders": [
+  {
+   "id": "shop-counter",
+   "baseY": 32.5,
+   "polygon": [
+    [
+     28.8,
+     32.05
+    ],
+    [
+     31.2,
+     32.05
+    ],
+    [
+     31.2,
+     33.3
+    ],
+    [
+     28.8,
+     33.3
+    ]
+   ]
+  }
+ ]
+}

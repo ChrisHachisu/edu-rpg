@@ -331,7 +331,7 @@
   // localStorage 'qok-storm-patches' = '0' plays the plan's strike groups (everything above this block) instead.
   var REACT = { young: 700, mid: 500, high: 350, plan: 350 };              // reaction to a new glow, ms, by grade tier (kid-timing tiers)
   var KID_PX_S = 221;                                                      // 0.85 x her 260 px/s full-stick walk: a child steers, not a ruler line
-  var GOAL = { stairsNext: 1, stairsDown: 1, boss: 1 }, ARRIVE = { mouth: 1, stairsPrev: 1, stairsUp: 1 };
+  var GOAL = { stairsNext: 1, stairsDown: 1, boss: 1 }, ARRIVE = { mouth: 1, stairsPrev: 1, stairsUp: 1 }, WARP = { save: 1 };   // a warp crystal: she appears beside it
   function patchOn() { try { return window.localStorage.getItem('qok-storm-patches') !== '0'; } catch (e) { return true; } }
   // timing: glow = the tier's warning (at least the plan's glow, and long enough for two cells); reach = whole cells she
   // walks in (glow - reaction) at KID_PX_S starting anywhere in her cell and ending 10 px inside the patch cell.
@@ -353,12 +353,12 @@
       for (h = 0; h < q.length; h++) { var c = q[h], d = out[c[1] * W + c[0]]; if (max !== undefined && d >= max) continue;
         for (k = 0; k < 4; k++) { var nx = c[0] + DX4[k], ny = c[1] + DY4[k], j = ny * W + nx; if (nx < 0 || ny < 0 || nx >= W || ny >= H || !walk[j] || out[j] >= 0) continue; out[j] = d + 1; q.push([nx, ny]); } } }
     var arr = [], adist = new Int32Array(N); for (i = 0; i < N; i++) adist[i] = -1;
-    for (i = 0; i < as.length; i++) if (ARRIVE[as[i].kind]) arr.push([as[i].x, as[i].y]);
+    for (i = 0; i < as.length; i++) if (ARRIVE[as[i].kind] || WARP[as[i].kind] || (GOAL[as[i].kind] && as[i].kind !== 'boss')) arr.push([as[i].x, as[i].y]);   // coming back down from the floor above lands her here too (22 Dec: struck on arrival, thrown onto the stairs)
     bfs(arr, adist, 2);
     for (i = 0; i < as.length; i++) { var w0 = as[i];                         // her soles below stairs or a way out put her middle in it (it fires): no place to stand
       if ((GOAL[w0.kind] || ARRIVE[w0.kind]) && w0.kind !== 'boss' && w0.y + 1 < H) walk[(w0.y + 1) * W + w0.x] = 0; }
     bfs(goals, dist);
-    for (i = 0; i < as.length; i++) { var b = as[i], r = (GOAL[b.kind] || ARRIVE[b.kind]) ? 1 : 0; if (!r) continue;
+    for (i = 0; i < as.length; i++) { var b = as[i], r = (GOAL[b.kind] || ARRIVE[b.kind] || WARP[b.kind]) ? 1 : 0; if (!r) continue;
       for (var j = 0; j < N; j++) rad[j] = -1; bfs([[b.x, b.y]], rad, r); for (j = 0; j < N; j++) if (rad[j] > 0) haven[j] = 1; }
     var struckable = 0; for (i = 0; i < N; i++) if (walk[i] && !haven[i]) struckable++;
     return { W: W, H: H, walk: walk, haven: haven, dist: dist, adist: adist, goals: goals, cells: struckable };
@@ -515,6 +515,22 @@
       var qq = left / span; b2.setVisible(true).setAlpha(Math.min(1, qq + 0.2) * (0.82 + 0.18 * Math.sin(S.tick * 31 + i)));
       f2.setVisible(true).setAlpha(Math.min(1, qq * 1.1)).setScale(0.7 + 0.7 * (1 - qq)); }
   }
+  // The storm is the Storm Sentinel's: once she is beaten it never strikes on her floor again (22 Dec 2026: bolts beside the way out
+  // threw the hero back off it, 2 of 3 grade 3 runs). Read from the story flag every tick, so it holds from the end of the fight and
+  // after a reload or a later visit. The floors below keep their storm.
+  function stormOver(ctx) {
+    var S = ctx.state;
+    if (S.bossFloor === undefined) { var as = (ctx.plan && ctx.plan.assets) || [], i; S.bossFloor = false; for (i = 0; i < as.length; i++) if (as[i].kind === 'boss') S.bossFloor = true; }
+    return S.bossFloor && !!ctx.bossDown && !!ctx.bossDown();
+  }
+  function hush(ctx) {                                                       // no glow, no bolt, no flash: whatever was lit when the fight began goes dark
+    var S = ctx.state, sp = S.spr, k, i, v;
+    S.K.quiet(ctx.scene); S.pick = null; S.was = {}; S.over = true;
+    if (!sp || sp.hushed) return;
+    for (k in sp) { v = sp[k]; if (k === 'masks' || !v) continue; v = Array.isArray(v) ? v : [v];
+      for (i = 0; i < v.length; i++) if (v[i] && typeof v[i].setVisible === 'function') v[i].setVisible(false); }
+    sp.hushed = true;
+  }
   function ptick(ctx, dt) {
     var S = ctx.state, K = S.K, Tm = S.Tm, t0 = S.tick;
     K.quiet(ctx.scene);
@@ -549,13 +565,16 @@
     if (!p) { var v = K.DIRV[s.dir] || [0, 1], bx = s.x - v[0] * T, by = s.y - v[1] * T, ch = ctx.terrain(Math.floor(bx / T), Math.floor(by / T));
       if ((ch === 'z' || ch === '.') && (!ctx.maskFree || ctx.maskFree(bx, by))) p = [bx, by]; }
     if (!p) return false;
+    // never with her middle on stairs or a way out: only WALKING into those fires them, so she would stand on stairs that do nothing
+    var h = ctx.hero(), way = ctx.tile ? ctx.tile(Math.floor(p[0] / T), Math.floor((p[1] - (h ? h.footY - h.y : 0)) / T)) : 0;
+    if (way === 6 || way === 9 || way === 10 || way === 12) return false;
     K.placeSoles(ctx, p[0], p[1]); S.trail = [[p[0], p[1]]];
     return true;
   }
 
   D.register('storm-terrace', {
     logic: { model: model, kidScale: kidScale, thin: thin, spireOpt: spireOpt, groupAt: groupAt, striking: striking, glowing: glowing,
-      patchOn: patchOn, ptiming: ptiming, pmodel: pmodel, choose: choose, pphase: pphase, struckCell: struckCell, REACT: REACT, KID_PX_S: KID_PX_S },
+      patchOn: patchOn, ptiming: ptiming, pmodel: pmodel, choose: choose, stormOver: stormOver, pphase: pphase, struckCell: struckCell, REACT: REACT, KID_PX_S: KID_PX_S },
     load: function (ctx) { ready(ctx); },
     unload: function (ctx) {                                                   // the groups' soft pictures are named for this floor: they go with it (a return draws them again)
       var S = ctx.state, sp = S && S.spr, tm = ctx.scene && ctx.scene.textures, g, i;
@@ -568,6 +587,7 @@
     },
     tick: function (ctx, dt) {
       if (!ready(ctx)) return;
+      if (stormOver(ctx)) return hush(ctx);
       if (ctx.state.mode === 'patch') return ptick(ctx, dt);
       var S = ctx.state, K = S.K, M = S.M, t0 = S.tick;
       K.quiet(ctx.scene);

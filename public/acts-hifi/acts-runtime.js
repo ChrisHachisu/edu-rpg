@@ -231,7 +231,9 @@
   // ---------------------------------------------------------------- hooks for dq-tiles.js
   // Every position argument is canonical solver px (48 per cell); packs are 32 per cell.
   function cellAct(tx, ty) { return (CELL && tx >= 0 && ty >= 0 && tx < GW && ty < GH) ? CELL[ty * GW + tx] : 0; }
-  function artCell(tx, ty) { var a = cellAct(tx, ty); return a > 1 && READY[a] === 1; }
+  // A portal isle's cells (0..39) are not the overworld's north-west corner: no act's art owns anything there (STORY, 22 Dec 2026).
+  // A PAINTED isle (isles.json, see "painted portal isles" below) owns all of its cells: no procedural pine, peak or prop there.
+  function artCell(tx, ty) { if (isleShown()) return true; var a = cellAct(tx, ty); if (!(a > 1 && READY[a] === 1)) return false; var s = scene(); return !(s && /Isles$|Peaks$|TempleIsle$|Realm$/.test(s.currentMapId || '')); }
   function hold(x, y) {
     if (!M) {                                                    // index still on its way: hold outside Act 1's rectangle
       var hx = Math.floor(x / 48), hy = Math.floor(y / 48);
@@ -617,6 +619,9 @@
       }
       var r = check.call(this, x, y);
       if (!r) return r;
+      // ISLERT: a painted village entered from its isle is the bundle's own door, which leaves the bundle's interior cell
+      // (8,15) in the save; the adapter took that for a resume point and stood her in the top-left lane. Same marker as above.
+      if (this.currentMapId !== 'overworld' && TOWNS.has(r.targetMap) && r.targetMap !== this.currentMapId) window.__QOK_ACTS_WALKIN__ = r.targetMap;
       if (this.currentMapId === 'overworld' && ARRIVAL[key(r.targetMap, r.toX, r.toY, r.toFloor)]) {
         stats.suppressed++; return null;            // a frozen door whose destination now lives elsewhere
       }
@@ -666,6 +671,7 @@
         setVirtual(null);
         want = [this.heroTileX, this.heroTileY];
       }
+      try { isleArrival(this, mapId, lastMap); } catch (e) { isleStats.errors++; }   // a painted isle's own arrival cell (ISLE2)
       lastMap = mapId;
       var r = loadMap.apply(this, arguments);
       // The frozen engine nudges an arrival off any cell its OWN terrain calls blocked, and it
@@ -712,6 +718,21 @@
         } catch (e) {}
         return r;
       };
+    }
+    // KID6 (22 Dec 2026): a person whose warning is over says so. The bundle knows ".act2/.act3/.act5done" lines for Act 1's people
+    // only, so the Oasis Elder went on sending her to a guardian she had already beaten. Before the first flag = the bundle's line.
+    if (typeof s.getProgressiveDialogue === 'function') {
+      var prog = s.getProgressiveDialogue;
+      s.getProgressiveDialogue = function (npc) {
+        var L = npc && W_LATER[npc.dialogueKey];
+        for (var i = 0; L && i < L.length; i++) if (L[i][0].every(bossDown)) { var t = text(L[i][1]); if (t) return t; }
+        return prog.apply(this, arguments);
+      };
+    }
+    // KID6: the speaker's name over a box, for a person the bundle has words but no name for (the Shadow Watcher; his row is in W_FIX).
+    if (typeof s.getNpcDisplayName === 'function') {
+      var named = s.getNpcDisplayName;
+      s.getNpcDisplayName = function (id) { return named.apply(this, arguments) || text('npc.' + id + '.name') || undefined; };
     }
     // Directions the bundle's text gives by the OLD map ("the Shadow Cave lies just north" of a town it
     // is now west of): a message that is exactly the bundle's text for a key the index re-words
@@ -789,9 +810,15 @@
   var AUTO = ['stormPass', 'kikisRescue', 'shadowGate', 'desertGate', 'magmaPath', 'volcanicGate', 'portalRelics', 'finalBattle'];
   var AUTO_END = { stormPass: 1, shadowGate: 1, desertGate: 1, magmaPath: 1, volcanicGate: 1, portalRelics: 1, finalBattle: 1 };
   var VISIT_BOSS = { hauntedForest: 'phantomStag', voidRift: 'nullDevourer' };    // dungeons no quest gates: cleared = visited
+  // STORY (22 Dec 2026): errands to fetch or clear something. The bundle ticks a `visit` step as she steps in at the door, so
+  // she could turn round and be thanked for cargo she never found ("Clear the Coastal Reef"). These count once the boss is down.
+  var CLEAR_BOSS = { coastalReef: 'coralTitan', scorchedRuins: 'ashenGuardian', emberMines: 'magmaBeetleKing' };
   var QASK = { crystalCaveGate: 'npc.sage.postQuest' };                             // a bundle line that fits
   var SIDE = { demonBarracksQuest: 1, kikisResolve: 1 };                             // OPTIONAL (c1): never steer the compass
-  var QAFTER = { portalRelics: { quests: ['volcanicGate'], flag: 'compass.visited.lastBastion' } };   // OPTIONAL (c1): replaces the table's prerequisites
+  var QAFTER = { portalRelics: { quests: ['volcanicGate'], flag: 'compass.visited.lastBastion' },   // OPTIONAL (c1): replaces the table's prerequisites
+    // KID6 (22 Dec 2026): the two main quests of Act 4 never stood in the log. The table puts The Magma Path after the Forgemaster's errand,
+    // which lies behind the Magma Tunnels, and The Volcanic Forge after Luna's optional errand back in Act 3.
+    magmaPath: { quests: ['desertGate'], flag: 'compass.visited.embersRest' }, volcanicGate: { quests: ['magmaPath'], flag: 'compass.visited.cinderwatch', or: 'lunasProphecy' } };
   var ONCE_DROPS = ['galeShield', 'frostbrand', 'magmaBlade', 'flameCloak'];
   var ACT1_TOWNS = { greenhollow: 1, millbrook: 1, portSapphire: 1 };
   var QDEF = {}, TALK = null, calmTicks = 0;
@@ -826,7 +853,15 @@
     stats.questOnce = (stats.questOnce || 0) + cut;
     return out;
   }
+  // The bundle's healer price table has no row for Ravenhollow and Cinderwatch, so both fell back to 100 G: six times the
+  // town before. They get the price of the towns beside them.
+  function healPrices() {
+    var s = scene(), t = s && s.constructor && s.constructor.HEALER_PRICES; if (!t) return;
+    if (t.hauntedVillage === undefined) t.hauntedVillage = 15;
+    if (t.cinderwatch === undefined) t.cinderwatch = 25;
+  }
   function wrapQuests() {
+    healPrices();
     var m = qm(), d; if (!m || m.__actsQuests || typeof m.getAvailableQuests !== 'function' || typeof m.completeQuest !== 'function') return;
     // Two report towns the table has swapped (the Sage lives in Millbrook, Kiki does not).
     d = qdef('crystalCaveGate'); if (d && d.turnInMapId === 'greenhollow') d.turnInMapId = 'millbrook';
@@ -850,6 +885,7 @@
       for (var j = 0; j < d.objectives.length; j++) {
         var o = d.objectives[j], need = o.count || 1, have = pr[o.targetId] || 0, want = have;
         if (o.type === 'defeat' && need === 1) { var dn = bossDown(o.targetId); if (dn && have < 1) want = 1; else if (!dn && auto && have > 0) want = 0; }
+        else if (o.type === 'visit' && CLEAR_BOSS[o.targetId]) want = bossDown(CLEAR_BOSS[o.targetId]) ? Math.max(have, need) : 0;
         else if (o.type === 'visit' && VISIT_BOSS[o.targetId] && bossDown(VISIT_BOSS[o.targetId]) && have < need) want = need;
         if (want !== have) { pr[o.targetId] = want; n++; }
       }
@@ -860,6 +896,7 @@
     if (p.activeQuests.indexOf(d.id) >= 0 || p.completedQuests.indexOf(d.id) >= 0) return false;
     var aft = QAFTER[d.id], pre = aft ? aft.quests : (d.prerequisites || []), ok = !aft || !!p.storyFlags[aft.flag];
     for (var i = 0; i < pre.length; i++) if (p.completedQuests.indexOf(pre[i]) < 0 && !p.storyFlags[pre[i]]) ok = false;
+    if (aft && aft.or && p.completedQuests.indexOf(aft.or) >= 0) ok = true;
     return ok || d.objectives.some(function (o) { return o.type === 'defeat' && bossDown(o.targetId); });
   }
   function qFinish(s, p, d, show) {
@@ -949,7 +986,16 @@
   }
   function qAsk(q) { return QASK[q.id] ? zB(QASK[q.id]) : text('quest.' + q.id + '.ask'); }
   function qOwn(s, T) { try { var t = s.getProgressiveDialogue(T.npc); return typeof t === 'string' && t.charAt(0) !== '[' ? t : null; } catch (e) { return null; } }
+  // A dungeon shut until its quest is taken said only "speak with someone in town first". The line now names the person
+  // and the town (W_FIX rows quest.dungeonBlocked.<map>); the door is the gated one she is standing at.
+  var Q_GATED = { coastalReef: [144, 372], oasisDepths: null, scorchedRuins: null, emberMines: null, obsidianCavern: null };
+  function qBlocked(s) {
+    var hx = +s.heroTileX, hy = +s.heroTileY;
+    for (var id in Q_GATED) { var at = (DOOR[id] && DOOR[id].at) || Q_GATED[id]; if (at && Math.abs(at[0] - hx) <= 4 && Math.abs(at[1] - hy) <= 4) return text('quest.dungeonBlocked.' + id); }
+    return null;
+  }
   function qLine(t, s) {
+    if (typeof t === 'string' && s && s.currentMapId === 'overworld' && t === zB('quest.dungeonBlocked')) return qBlocked(s) || t;
     var T = TALK, r = null; if (!T || typeof t !== 'string') return t;
     if (T.remind) {
       var rem = zB(T.base + '.questReminder'), row = M.strings && M.strings[T.base + '.questReminder'], pp = pstate();
@@ -962,12 +1008,39 @@
     return r || t;
   }
   function qLines(lines, s) {
-    var T = TALK; if (!T || !T.offer || !lines.length) return lines;
+    var T = TALK; if (!T || !lines.length) return lines;
+    // T3 (ship 2026, TEXT): the turn-in. A person's ".questComplete" line is written for their first quest; the quest being
+    // handed in now is thanked in its own line when it has one (W_FIX row quest.<id>.done). Any doubt = the bundle's line.
+    var fin = zB(T.base + '.questComplete');
+    if (fin && lines.length === 1 && lines[0] === fin) {
+      try {
+        var qm0 = qm(), p0 = pstate(), act = qm0.getActiveQuests(p0);
+        for (var qi = 0; qi < act.length; qi++) {
+          if (act[qi].turnInNpcId !== T.npc.id || !qm0.isQuestReady(act[qi].id, p0)) continue;
+          var dn = text('quest.' + act[qi].id + '.done');
+          if (dn) { stats.questWords = (stats.questWords || 0) + 1; return [dn]; }
+          break;
+        }
+      } catch (e) {}
+      return lines;
+    }
+    if (!T.offer) return lines;
     var off = zB(T.base + '.questOffer'), ask = qAsk(T.offer), own;
     if (off && ask && lines.indexOf(off) >= 0) { stats.questWords = (stats.questWords || 0) + 1; return lines.map(function (l) { return l === off ? ask : l; }); }
-    if (!off && lines.length === 1 && lines[0] === zB(T.offer.descriptionKey) && (own = qOwn(s, T)) && own !== lines[0]) { stats.questWords = (stats.questWords || 0) + 1; return [own, lines[0]]; }
+    if (!off && lines.length === 1 && lines[0] === zB(T.offer.descriptionKey) && (own = qOwn(s, T)) && own !== lines[0]) { stats.questWords = (stats.questWords || 0) + 1; return [own, ask || lines[0]]; }
     return lines;
   }
+  // KID6 (22 Dec 2026): what this person says for the quest she is handing in now, for the Quest Complete card (ui-overhaul.js
+  // showQuestCompletion): the quest's own thanks (W_FIX quest.<id>.done), else the person's ".questComplete" line, else nothing.
+  window.__QOK_ACTS_THANKS__ = function (npc) {
+    var m = qm(), p = pstate(), act = npc && m && p ? m.getActiveQuests(p) : [];
+    for (var i = 0; i < act.length; i++) {
+      if (act[i].turnInNpcId !== npc.id || !m.isQuestReady(act[i].id, p)) continue;
+      var t = text('quest.' + act[i].id + '.done') || zB(String(npc.dialogueKey || '').replace('.greeting', '') + '.questComplete');
+      return t ? wText(t) : null;
+    }
+    return null;
+  };
   // COMPASS. The bundle asks its active quests in order and then its story chain. The same order is
   // kept, one quest at a time, so a quest can be passed over or re-aimed.
   function hereAct(s) {
@@ -985,6 +1058,20 @@
     return null;
   }
   function p0flags() { return (pstate() || {}).storyFlags || {}; }
+  // The place the compass points at, by map id (the quest list names it while no quest is open); null when it is no door.
+  window.__QOK_NEXT_PLACE__ = function () {
+    var s = scene(), t = s && typeof s.getCompassTarget === 'function' ? s.getCompassTarget() : null, a1 = (window.__ACT1_WORLD_MAP__ || {}).compass || {}, id;
+    if (!t) return null;
+    for (id in a1) if (a1[id].x === t.ox && a1[id].y === t.oy) return id;
+    for (id in DOOR) if (DOOR[id].at[0] === t.ox && DOOR[id].at[1] === t.oy) return id;
+    return null;
+  };
+  // The map a landmark cell leads to (the names on the full-screen world map). A hosted town answers with its own id.
+  window.__QOK_PLACE_AT__ = function (x, y) {
+    var a1 = (window.__ACT1_WORLD_MAP__ || {}).compass || {}, id, L = ENTRY[x + ',' + y];
+    for (id in a1) if (a1[id].x === x && a1[id].y === y) return id;
+    return L ? (L.virtual || L.mapId) : null;
+  };
   function doorAt(mapId) { var L = DOOR[mapId]; return L ? { ox: L.at[0], oy: L.at[1], __acts: true } : null; }
   function qCompass(s, orig) {
     var p = pstate(), m = qm();
@@ -998,13 +1085,18 @@
       var d = qdef(all[i]); if (!d) continue;
       var pr = (p.questProgress || {})[d.id] || {}, ready = m.isQuestReady(d.id, p), t;
       if (d.id === 'kikisRescue') {                       // Kiki is at Haven's Edge and in Greenhollow; in between the story chain leads on
-        if (act === 5 && (pr.hauntedForest || 0) >= 1 && (t = doorAt('havensEdge'))) return t;
+        // KID6 (22 Dec 2026): not before Last Bastion, the first town out of the Volcanic Forge: The Four Relics starts there, and the
+        // needle led straight past its door to a town three times as far. An old record that has the relics quest already goes to Kiki as before.
+        if (act === 5 && (flag('compass.visited.lastBastion') || all.indexOf('portalRelics') >= 0 || (done || []).indexOf('portalRelics') >= 0) && (pr.hauntedForest || 0) >= 1 && (t = doorAt('havensEdge'))) return t;
         if (act === 1 && (pr.hauntedForest || 0) >= 1) return only([d.id]);     // the bundle's answer: the Greenhollow Kiki
         continue;
       }
       if (SIDE[d.id]) continue;                           // OPTIONAL (c1): a side quest of Act 5
       if (d.id === 'crystalCaveGate' && ready) continue;  // OPTIONAL (c2): the report waits; the story leads on to Ironkeep
       if (!ready && act > 0 && d.act < act) continue;     // an unfinished errand of an earlier act
+      // The Giant Crab is beaten but not five small crabs yet: the needle stayed on the finished cellar behind her, over
+      // Sage's quest. Crabs also live by Port Sapphire, on the reef and in the Crystal Cave, so the story leads on.
+      if (d.id === 'kikisChallenge' && !ready && bossDown('giantCrab')) continue;
       if (d.id === 'kikisChallenge' && ready && act > 1) { if (act === 5 && (t = doorAt('havensEdge'))) return t; continue; }
       if (d.id === 'gordosOre' && !ready && (pr.ironOre || 0) < 3 && (t = doorAt('ironMine'))) return t;
       // OPTIONAL (c1): The Four Relics names bosses the bundle cannot place, so it fell through to the story chain, which
@@ -1017,10 +1109,22 @@
   // The north of Act 4 (Ember Mines, Volcanic Forge) lies behind the Magma Tunnels, and the tunnels
   // behind the Magma Cloak the Sand Golem drops. The bundle's chain names neither step.
   function qVia(L) {
+    detour = null; if (L.mapId === 'desertTomb') return qDetour(L);     // sent back for the Magma Cloak from Act 4 (below): straight to the tomb
     if (L.act === 4 && (L.mapId === 'emberMines' || L.mapId === 'volcanicForge') && !bossDown('lavaWyrm') && DOOR.magmaTunnels) L = DOOR.magmaTunnels;
     if (L.mapId === 'magmaTunnels' && !bossDown('lavaWyrm') && !hasItem('flameCloak') && !bossDown('sandGolem') && DOOR.desertTomb) L = DOOR.desertTomb;
     return L;
   }
+  // EVERY PLACE (owner, 23 Dec 2026). The desert quest names the tomb as soon as Luna has her map, so the needle never pointed at
+  // the Ruins Camp or the Bandit Hideout. Both come first now; a player who beats the tomb without them is not sent back.
+  var detour = null;
+  function qDetour(L) {
+    if (bossDown('sandGolem')) return L;
+    if (!flag('compass.visited.ruinsCamp') && DOOR.ruinsCamp) detour = 'ruinsCamp';
+    else if (!bossDown('banditLord') && DOOR.banditHideout) detour = 'banditHideout';
+    return detour ? DOOR[detour] : L;
+  }
+  // The quest list still says "The Desert Tomb" then, so it names the stop on the way (ui-overhaul.js questNextLine).
+  window.__QOK_NEXT_DETOUR__ = function () { var s = scene(); if (!s || typeof s.getCompassTarget !== 'function') return null; detour = null; try { s.getCompassTarget(); } catch (e) {} return detour; };
 
   // ---------------------------------------------------------------- hosted ("virtual") towns
   // Cinderwatch has no map in the frozen bundle. It is entered as its HOST town's engine map
@@ -1104,8 +1208,89 @@
   // W_TERMS give ONE name to a thing the bundle calls by several (docs: autoloop/day4/words/REPORT-T.md).
   // Both are checked by scripts/auto/checks/words.cjs. The kill switch (qok-multiact-hifi=0) removes them.
   var W_FIX = {
+    // Owner, 23 Dec 2026: "Wrong... The knowledge fades..." was a gloomy thing to tell a six-year-old. Also shown when time runs out.
+    'quiz.incorrect': { en: 'Not quite. You can do the next one!', ja: 'ざんねん！つぎは きっと できるよ！', kj: '残念！次は きっと できるよ！' },
+    // STORY (22 Dec 2026): lines that sent a child the wrong way or told of things that have not happened yet. The needle
+    // points at the next stop, not at north, and neither map nor compass shows inside a town. The three .act3 lines are
+    // spoken from the fall of the Shadow Cave's dragon on, before the desert has been reached.
+    'npc.elder.gaveMap': {
+      en: 'When you leave the village, look at the top of the screen. The map shows where you are. The gold needle of the compass points to the place you should go next. Follow it, young hero!',
+      ja: 'むらを でたら がめんの うえを みるのじゃ。ちずで いま いる ばしょが わかるぞ。コンパスの きんの はりは つぎに いく ばしょを さしておる。はりの ほうへ すすむのじゃ、ゆうしゃよ！',
+      kj: '村を 出たら 画面の 上を 見るのじゃ。地図で 今 いる 場所が わかるぞ。コンパスの 金の 針は 次に 行く 場所を 指しておる。針の 方へ 進むのじゃ、勇者よ！' },
+    // After the Haunted Forest this step stays open for two whole acts, and the compass leads on past it: say where she is.
+    'quest.kikisRescue.obj2': { en: 'Find Kiki in Greenhollow or Haven\'s Edge', ja: 'キキを さがす（グリーンホロウむらか あんそくのふち）', kj: 'キキを 探す（グリーンホロウ村か 安息の淵）' },
+    // KID6 (22 Dec 2026): what the people of Acts 3 to 5 say once the thing they warn about is done (W_LATER below), and the
+    // Forgemaster asking for his materials himself (the bundle showed the quest card, "The Forgemaster needs ...", as his words).
+    'quest.flameCloak.ask': {
+      en: 'Will you fetch materials for my forge? You find them in the Ember Mines. Go through the Magma Tunnels, then northeast.',
+      ja: 'わしの かじばの ために ざいりょうを とってきてくれんか？ひのこのこうざんに あるぞ。マグマトンネルを ぬけて ほくとうへ いくのじゃ。',
+      kj: 'わしの 鍛冶場の ために 材料を 取ってきてくれんか？火の粉の鉱山に あるぞ。マグマトンネルを 抜けて 北東へ 行くのじゃ。' },
+    'quest.demonBarracksQuest.ask': {
+      en: 'Will you help us? Beat 10 demons for me. Many hide in the Demon Barracks, far to the south. Keep out of the guards\' lantern light!',
+      ja: 'てつだって くれるか？あくまを 10たい たおしてくれ。とおい みなみの まぞくの へいしゃに たくさん いるぞ。みはりの ランタンに てらされるな！',
+      kj: '手伝って くれるか？悪魔を 10体 倒してくれ。遠い 南の 魔族の 兵舎に たくさん いるぞ。見張りの ランタンに 照らされるな！' },
+    'quest.flameCloak.done': {
+      en: 'Fine materials! Now my forge can burn again. Take this, hero. You have earned it!',
+      ja: 'いい ざいりょうじゃ！これで また かじばの ひを もやせるぞ。ゆうしゃよ、おれいじゃ。うけとってくれ！',
+      kj: 'いい 材料じゃ！これで また 鍛冶場の 火を 燃やせるぞ。勇者よ、お礼じゃ。受け取ってくれ！' },
+    'quest.demonBarracksQuest.done': {
+      en: 'Ten demons fewer! The people here can sleep again. Take this. It suits a hero like you.',
+      ja: '10たいも たおしてくれたか！これで みんな あんしんして ねむれる。うけとってくれ。おまえに ふさわしい ものだ。',
+      kj: '10体も 倒してくれたか！これで みんな 安心して 眠れる。受け取ってくれ。お前に ふさわしい ものだ。' },
+    'npc.oasisElder.later': {
+      en: 'You beat the Sand Golem! The way to the volcano is open. Ember\'s Rest lies far to the northwest. Go carefully, hero!',
+      ja: 'すなのゴーレムを たおしたか！かざんへの みちが ひらけたぞ。ひのこのやすらぎは ほくせいじゃ。きをつけて いくのじゃぞ！',
+      kj: '砂のゴーレムを 倒したか！火山への 道が 開けたぞ。火の粉の安らぎは 北西じゃ。気をつけて 行くのじゃぞ！' },
+    'npc.forgemaster.sandGolem': {
+      en: 'You beat the guardian of the Desert Tomb? Then you are ready. The magma tunnels beneath us lead north to the Volcanic Forge.',
+      ja: 'さばくのはかの ばんにんを たおしたか！ならば だいじょうぶじゃ。この したの マグマトンネルは きたの かざんのかじばに つながっておる。',
+      kj: '砂漠の墓の 番人を 倒したか！ならば 大丈夫じゃ。この 下の マグマトンネルは 北の 火山の鍛冶場に つながっておる。' },
+    'npc.forgemaster.lavaWyrm': {
+      en: 'The Lava Wyrm is gone, and the way north is open! The Volcanic Forge is the gate to the Demon King\'s land. Go when you are ready.',
+      ja: 'ようがんワイアームを たおしたか！きたへの みちが ひらいたぞ。かざんのかじばの さきは まおうの くにじゃ。じゅんびが できたら いくのじゃ。',
+      kj: '溶岩ワイアームを 倒したか！北への 道が 開いたぞ。火山の鍛冶場の 先は 魔王の 国じゃ。準備が できたら 行くのじゃ。' },
+    'npc.lavaMiner.later': {
+      en: 'You beat the Lava Wyrm? Now I can go back to work in the tunnels. Thank you, hero!',
+      ja: 'ようがんワイアームを たおしたのか？これで また トンネルで はたらけるぞ。ありがとう、ゆうしゃ！',
+      kj: '溶岩ワイアームを 倒したのか？これで また トンネルで 働けるぞ。ありがとう、勇者！' },
+    'npc.veteran.later': {
+      en: 'Excalibur and the Aegis of Dawn! You carry them just as your grandmother did. Malachar waits in the Demon Castle, to the west. Finish what she began!',
+      ja: 'エクスカリバーと あけぼののイージス！おばあさんの すがたを おもいだすぞ。まおうは にしの しろに いる。こんどこそ たおすんだ！',
+      kj: 'エクスカリバーと 暁のイージス！おばあさんの 姿を 思い出すぞ。魔王は 西の 城に いる。今度こそ 倒すんだ！' },
+    'npc.priestess.later': {
+      en: 'You found the Aegis of Dawn! Its light will keep you safe, even from the Demon King.',
+      ja: 'あけぼののイージスを みつけたのね！その ひかりが まおうからも あなたを まもってくれるわ。',
+      kj: '暁のイージスを 見つけたのね！その 光が 魔王からも あなたを 守ってくれるわ。' },
+    'npc.prophetess.later': {
+      en: 'All four relics are with you, hero. The seal of the Demon Castle will open now. Trust in everything you have learned.',
+      ja: 'よっつの でんせつの たからが そろったのね。まおうのしろの ふういんは もう ひらくわ。まなんだ ことを しんじて。',
+      kj: '四つの 伝説の 宝が そろったのね。魔王の城の 封印は もう 開くわ。学んだ ことを 信じて。' },
+    // There is no maze in front of the castle, and she can walk out of it again; its mirror rooms had no hint outside.
+    'npc.grizzledKnight': {
+      en: 'The Demon Castle lies to the north. In its mirror rooms, left and right are swapped! Be fully prepared before you go.',
+      ja: 'まおうのしろは きただ。しろの かがみの へやでは みぎと ひだりが いれかわるぞ！じゅんびを しっかり してから いけ。',
+      kj: '魔王の城は 北だ。城の 鏡の 部屋では 右と 左が 入れ替わるぞ！準備を しっかり してから 行け。' },
+    'npc.skyKeeper.later': {
+      en: 'The Storm Sentinel is gone, and the sky is calm at last. Use the Gale Shield well!',
+      ja: 'ストームセンチネルは きえ、そらが やっと しずかに なった。ゲイルシールドを たいせつに つかうのじゃぞ！',
+      kj: 'ストームセンチネルは 消え、空が やっと 静かに なった。ゲイルシールドを 大切に 使うのじゃぞ！' },
+    'npc.frostSage.later': {
+      en: 'You beat the Frost Monarch! The Crown of Wisdom suits you, young hero.',
+      ja: 'フロストモナークを たおしたか！ちえのかんむりが よく にあっておるぞ、わかき ゆうしゃよ。',
+      kj: 'フロストモナークを 倒したか！知恵の冠が よく 似合っておるぞ、若き 勇者よ。' },
+    'npc.templeScholar.later': {
+      en: 'The Sword Wraith can rest now, and Excalibur has chosen you. Your grandmother would be proud!',
+      ja: 'けんのぼうれいも これで やすめるじゃろう。エクスカリバーは おまえを えらんだのじゃ。おばあさんも よろこぶぞ！',
+      kj: '剣の亡霊も これで 休めるじゃろう。エクスカリバーは お前を 選んだのじゃ。おばあさんも 喜ぶぞ！' },
+    'npc.shadowWatcher.later': {
+      en: 'The Celestial Guardian gave you the Aegis of Dawn. The light has found its new keeper.',
+      ja: 'てんくうのしゅごしゃが あけぼののイージスを たくしたか。ひかりは あたらしい もちぬしを みつけたのじゃ。',
+      kj: '天空の守護者が 暁のイージスを 託したか。光は 新しい 持ち主を 見つけたのじゃ。' },
     'npc.mercenary': { kj: '山賊の 親分が 東の 洞窟に 隠れているらしい。みんな 探したが 見つからなかった。隠し部屋が あるに ちがいない。罠も たくさん しかけてあるそうだ。気をつけろ。' },
-    'npc.skyKeeper': { ja: 'とうの てっぺんに ストームセンチネルが おる。ゲイルシールドを まもっておるのじゃ。ゆうかんな ものだけが たどりつけるぞ。' },
+    'npc.skyKeeper': {                                             // T3: + the storm terrace rule (storm-terrace.js: a stone glows before its strike)
+      en: 'The Storm Sentinel guards the Gale Shield at the top of the Spire. On the open terrace, a stone glows just before lightning hits it. Step off the glowing stones!',
+      ja: 'とうの てっぺんに ストームセンチネルが おる。ゲイルシールドを まもっておるのじゃ。そとの テラスでは かみなりが おちる まえに ゆかの いしが ひかる。ひかる いしから はなれるのじゃ！',
+      kj: '塔の てっぺんに ストームセンチネルが おる。ゲイルシールドを 守っておるのじゃ。外の テラスでは 雷が 落ちる 前に 床の 石が 光る。光る 石から 離れるのじゃ！' },
     'sign.oasisHavenFork': { ja: '← オアシスのやかた\n↓ さんぞくのアジト\n↑ やけたいせき', kj: '← オアシスの館\n↓ 山賊のアジト\n↑ 焼けた遺跡' },
     'dungeon.banditHideout.spikeTrap': { ja: 'わなを ふんだ！ゆかから トゲが とびだした！', kj: '罠を 踏んだ！床から トゲが 飛び出した！' },
     'mechanic.pitFall': { en: 'You fell into a pit!', ja: 'あなに おちてしまった！', kj: '穴に 落ちてしまった！' },
@@ -1114,12 +1299,13 @@
     'dungeon.frostfallCavern.plaque': { en: 'The ice moves when you push it... shape your own path.', ja: 'こおりは おせば うごく…じぶんで みちを つくれ。', kj: '氷は 押せば 動く…自分で 道を つくれ。' },
     'npc.villager1.name': { en: 'Villager', ja: 'むらびと', kj: '村人' },
     'npc.villager2.name': { en: 'Villager', ja: 'むらびと', kj: '村人' },
+    'npc.shadowWatcher.name': { en: 'Shadow Watcher', ja: 'かげのばんにん', kj: '影の番人' },     // Twilight Village: the bundle has his words but no name, and the painted village shows it
     'npc.oasisElder.name': { en: 'Oasis Elder', ja: 'オアシスのちょうろう', kj: 'オアシスの長老' },
     'gameover.restart_save': { ja: 'セーブポイントから つづける', kj: 'セーブポイントから 続ける' },
-    'npc.survivor': {
-      en: 'I barely escaped the Bandit Hideout alive. Listen carefully: the place is full of tripwires and pressure plates. When you see a wire glint, tap the Cut button before you step on it. One wrong step and the whole corridor comes down on you.',
-      ja: 'かろうじて さんぞくの アジトから にげのびたよ。よく きいてくれ。なかは トリップワイヤーと ふむと うごく ゆかだらけだ。ワイヤが きらめいたら ふむ まえに「ワイヤを きる」を おすんだ。いっぽ まちがえたら つうろが くずれるぞ。',
-      kj: 'かろうじて 山賊の アジトから 逃げのびたよ。よく 聞いてくれ。中は トリップワイヤーと 踏むと 動く 床だらけだ。ワイヤが きらめいたら 踏む 前に「ワイヤを 切る」を 押すんだ。一歩 間違えば 通路が 崩れるぞ。' },
+    'npc.survivor': {                                              // T3: the prompt shows at a wire's END peg (tripwires-and-spikes.js); no falling corridor
+      en: 'I barely escaped the Bandit Hideout. Listen: the place is full of trip wires and spikes. When a wire glints, walk to the peg at its end and tap "Cut trip wire". And keep off the spikes!',
+      ja: 'かろうじて さんぞくの アジトから にげのびたよ。よく きいてくれ。なかは トリップワイヤーと トゲだらけだ。ワイヤが きらっと ひかったら、はしの くいまで いって「ワイヤを きる」を おすんだ。トゲには のるなよ！',
+      kj: 'かろうじて 山賊の アジトから 逃げのびたよ。よく 聞いてくれ。中は トリップワイヤーと トゲだらけだ。ワイヤが きらっと 光ったら、端の 杭まで 行って「ワイヤを 切る」を 押すんだ。トゲには 乗るなよ！' },
     'npc.gordo.greeting': {
       ja: 'おう、わしの かじばへ ようこそじゃ！わしは ゴルド、4つの くにで いちばんの かじやじゃ。ぶきや ぼうぐなら まかせとけ！',
       kj: 'おう、わしの 鍛冶場へ ようこそじゃ！わしは ゴルド、4つの 国で 一番の 鍛冶屋じゃ。武器や 防具なら 任せとけ！' },
@@ -1167,28 +1353,217 @@
     'monster.knight': { en: 'Rogue Knight', ja: 'はぐれきし', kj: 'はぐれ騎士' },
     // The enemy's quiz: Enter reads Defend, so the prompt says defend too (it said "dodge").
     'quiz.answerToDefend': { en: 'A fragment of lost knowledge appears! Answer to defend!' },
-    // W29 / W30: the Desert Tomb rule today is glyph-plates.js (the tablet shows the order; a wrong plate wakes a
-    // Tomb Guardian). Same words as kit-a.js tomb.*. W_OLD_TRIAL keeps the bundle's own text while its old corridor runs.
+    // W29 / W30: the Desert Tomb rule today is glyph-plates.js (the tablet shows the order; a wrong plate wakes the
+    // Mummy that guards the tomb). Same words as kit-a.js tomb.*. W_OLD_TRIAL keeps the bundle's own text while its old corridor runs.
     'dungeon.desertTomb.plaque': { en: 'The stone tablet knows the way... step on the plates in the same order.', ja: 'せきばんが みちを しっている…おなじ じゅんばんで いたを ふめ。', kj: '石板が 道を 知っている…同じ 順番で 板を 踏め。' },
     'dungeon.desertTomb.glyphs.signRule': {
-      en: 'Trial of the Glyphs. Step on the plates in the order on the stone tablet. A wrong plate wakes a Tomb Guardian.',
-      ja: 'もようの しれん。せきばんと おなじ じゅんばんで ゆかの いたを ふめ。まちがえると はかの ばんにんが あらわれる。',
-      kj: '模様の 試練。石板と 同じ 順番で 床の 板を 踏め。間違えると 墓の 番人が 現れる。' },
+      en: 'Trial of the Glyphs. Step on the plates in the order on the stone tablet. A wrong plate wakes the Mummy guarding this tomb.',
+      ja: 'もようの しれん。せきばんと おなじ じゅんばんで ゆかの いたを ふめ。まちがえると はかを まもる ミイラが めを さます。',
+      kj: '模様の 試練。石板と 同じ 順番で 床の 板を 踏め。間違えると 墓を 守る ミイラが 目を 覚ます。' },
     'dungeon.desertTomb.glyphs.intro': {
       en: 'Glyph plates cover the floor ahead. Read the stone tablet first: it shows the order to step in.',
       ja: 'ゆかに もようの いたが ならんでいる。さきに せきばんを よもう。ふむ じゅんばんが かいてある。',
       kj: '床に 模様の 板が 並んでいる。先に 石板を 読もう。踏む 順番が 書いてある。' },
     'dungeon.desertTomb.glyphs.success': { en: 'Every glyph is lit. The far door grinds open!', ja: 'すべての もようが ひかった。おくの とびらが ひらいた！', kj: 'すべての 模様が 光った。奥の 扉が 開いた！' },
-    'dungeon.desertTomb.glyphs.wrong': { en: 'Wrong plate! A Tomb Guardian rises from the sand!', ja: 'ちがう いただ！すなの なかから はかの ばんにんが あらわれた！', kj: '違う 板だ！砂の 中から 墓の 番人が 現れた！' },
+    'dungeon.desertTomb.glyphs.wrong': { en: 'Wrong plate! The Mummy guarding this tomb wakes up!', ja: 'ちがう いただ！はかを まもる ミイラが めを さました！', kj: '違う 板だ！墓を 守る ミイラが 目を 覚ました！' },
     'dungeon.desertTomb.glyphs.sym.eye': { en: 'Eye', ja: 'め', kj: '目' },
-    'dungeon.desertTomb.glyphs.sym.falcon': { en: 'Bird', ja: 'とり', kj: '鳥' }
+    'dungeon.desertTomb.glyphs.sym.falcon': { en: 'Bird', ja: 'とり', kj: '鳥' },
+    // ---- T3 (ship 2026, track TEXT; docs: ship2026/text/STORY-SCRIPT.md, MECHANIC-HINTS.md, REPORT.md) ----
+    // STORY. The elder: the Crystal was broken into 5 shards (she cannot be carrying it whole), and the shards are the goal.
+    // STORY (owner 2026-12-22): the hero's grandmother once sealed the Demon King: said at the start, and the Demon King says the same at the end.
+    'intro.elder1': {
+      en: 'Welcome, young hero! I am the Elder of this village. Long ago, your grandmother sealed the Demon King away.',
+      ja: 'よく きた、わかき ゆうしゃよ！わしは この むらの ちょうろうじゃ。むかし おまえの おばあさんが まおうを ふういんしたのじゃ。',
+      kj: 'よく 来た、若き 勇者よ！わしは この 村の 長老じゃ。昔 お前の おばあさんが 魔王を 封印したのじゃ。' },
+    'intro.elder2': {
+      en: 'Now Demon King Malachar is awake, and he stole the world\'s knowledge! Books are blank. Nobody can remember their lessons.',
+      ja: 'その まおうマラカールが めを さまし、せかいの ちしきを ぬすみおった！ほんは まっしろ、みんな なにも おぼえておらん。',
+      kj: 'その 魔王マラカールが 目を 覚まし、世界の 知識を 盗みおった！本は 真っ白、みんな 何も 覚えておらん。' },
+    'dungeon.demonCastle.boss.dialog3': {
+      en: '"Your grandmother sealed me away once. It will not happen again!"',
+      ja: '「おまえの おばあちゃんには いちど ふういんされた…だが にどめは ないぞ！」',
+      kj: '「お前の おばあちゃんには 一度 封印された…だが 二度目は ないぞ！」' },
+    // Two bosses were called Malachar. The Demon Barracks' War General is Gorath (W_TERMS renames him in every other line); ids stay.
+    'monster.warGeneralMalachar': { en: 'War General Gorath', ja: 'まぐんしょうゴラス', kj: '魔軍将ゴラス' },
+    'intro.elder3': {
+      en: 'But a spark of the Crystal of Math Knowledge still shines in YOU. It lets you still learn! Answer questions to win back lost knowledge and grow stronger!',
+      ja: 'じゃが おまえの なかには さんすうのクリスタルの ひかりが のこっておる！もんだいに こたえて ちしきを とりもどし つよくなるのじゃ！',
+      kj: 'じゃが お前の 中には 算数のクリスタルの 光が 残っておる！問題に 答えて 知識を 取り戻し 強くなるのじゃ！' },
+    'intro.elder4': {
+      en: 'Malachar broke the Crystal into 5 shards. Travel across four lands, beat his guardians and win the shards back! Each battle brings a little lost knowledge back to the world.',
+      ja: 'マラカールは クリスタルを 5つの かけらに くだきおった。4つの くにを たびして まおうの てしたを たおし、かけらを とりもどすのじゃ。たたかうたびに ちしきが すこしずつ せかいに もどるぞ！',
+      kj: 'マラカールは クリスタルを 5つの かけらに 砕きおった。4つの 国を 旅して 魔王の 手下を 倒し、かけらを 取り戻すのじゃ。戦うたびに 知識が 少しずつ 世界に 戻るぞ！' },
+    // DIRECTIONS by today's Act 1 map (act1-world-map.js LANDMARKS): the Sunken Cellar is WEST of Greenhollow, the Crystal Cave NORTH
+    // of Port Sapphire; the sailor's dragon is the Shadow Cave's (Act 2), not the cave just north of him.
+    'npc.fisherman': {
+      en: 'I lost my best rod in the old cellar west of the village. Something big moved in down there... a giant crab, maybe?',
+      ja: 'にしの ふるい ちかしつに だいじな つりざおを わすれちまってな。なにか おおきなのが おるらしい…おおガニかもしれん。',
+      kj: '西の 古い 地下室に 大事な 釣り竿を 忘れちまってな。何か 大きなのが おるらしい…大ガニかもしれん。' },
+    'npc.wisewoman': {
+      en: 'The Misty Grotto lies to the west. Defeat the Giant Toad there to unseal the Crystal Cave to the north. That is where the first crystal shard awaits!',
+      ja: 'にしに きりのどうくつが あるの。おおガエルを たおせば きたの すいしょうのどうくつの ふういんが とけるわ。さいしょの クリスタルのかけらは そこよ。',
+      kj: '西に 霧の洞窟が あるの。大ガエルを 倒せば 北の 水晶の洞窟の 封印が 解けるわ。最初の クリスタルのかけらは そこよ。' },
+    'npc.sailor': {
+      en: 'I hear a dragon lives in a cave far beyond the mountains, sealed behind a dark barrier. Scary stuff!',
+      ja: 'やまの ずっと むこうの どうくつに ドラゴンが すんでるらしいぜ。くらい けっかいで ふうじられてるとか。おそろしい はなしだぜ！',
+      kj: '山の ずっと 向こうの 洞窟に ドラゴンが 棲んでるらしいぜ。暗い 結界で 封じられてるとか。恐ろしい 話だぜ！' },
+    // The Misty Grotto gives no shard (the first one is the Crystal Cave's): the gate opens when the Giant Toad has fallen (bundle performTransition).
+    'dungeon.crystalCave.locked': {
+      en: 'A mysterious force blocks the cave entrance... Defeat the Giant Toad in the Misty Grotto to open the way.',
+      ja: 'ふしぎな ちからが みちを ふさいでいる…きりのどうくつの おおガエルを たおせば ひらくはずだ。',
+      kj: '不思議な 力が 道を 塞いでいる…霧の洞窟の 大ガエルを 倒せば 開くはずだ。' },
+    // The ".act3" lines show once the Red Dragon has fallen (end of Act 2): the desert is still ahead.
+    'npc.elder.greeting.act3': {
+      en: 'You beat the Red Dragon! The desert lies beyond the Shadow Cave. Go carefully, hero.',
+      ja: 'あかいドラゴンを たおしたか！かげのどうくつの さきは さばくじゃ。きをつけて いくのじゃぞ。',
+      kj: '赤いドラゴンを 倒したか！影の洞窟の 先は 砂漠じゃ。気をつけて 行くのじゃぞ。' },
+    'npc.villager1.act3': { en: 'The mountains are safer now, thanks to you!', ja: 'やまが あんぜんに なったよ！ありがとう！', kj: '山が 安全に なったよ！ありがとう！' },
+    'npc.villager2.act3': { en: 'I heard you beat a dragon in the mountains. Amazing!', ja: 'やまで ドラゴンを たおしたんだって！すごい！', kj: '山で ドラゴンを 倒したんだって！すごい！' },
+    // The Sage asks for his stolen book and thanks her for it; the quest card spoke only of the Mosswarden. One monster name in Japanese (the battle's).
+    'quest.owlsLesson.title': { ja: 'コケのばんにんの きょうい', kj: '苔の番人の 脅威' },
+    // the Red Dragon called every hero, a girl too, 小僧 (little boy)
+    'boss.taunt.dragon': { ja: 'おろかな こどもめ！わが ほのおで ちしきごと やきつくしてやろう！', kj: '愚かな こどもめ！わが 炎で 知識ごと 焼き尽くしてやろう！' },
+    // promised a treasure that never came; what she gets here is Luna's star map piece
+    'dungeon.oasisDepths.victory': {
+      en: 'The water is clear again. Something shines in the pool... You found a piece of the star map!',
+      ja: 'オアシスの みずが きれいに なった。みずの なかで なにかが ひかっている…ほしの ちずの かけらを みつけた！',
+      kj: 'オアシスの 水が きれいに なった。水の 中で 何かが 光っている…星の 地図の かけらを 見つけた！' },
+    'quest.owlsLesson.desc': {
+      en: "The Mosswarden in Whispering Woods Cave took Professor Sage's book. Defeat it and bring the book back!",
+      ja: 'ささやきのもりの どうくつの コケのばんにんが セージせんせいの ほんを もっていった。たおして ほんを とりもどそう！',
+      kj: 'ささやきの森の 洞窟の 苔の番人が セージ先生の 本を 持っていった。倒して 本を 取り戻そう！' },
+    'quest.owlsLesson.obj1': { ja: 'ささやきのもりの どうくつで コケのばんにんを たおす', kj: 'ささやきの森の 洞窟で 苔の番人を 倒す' },
+    'quest.owlsLesson.obj2': { en: 'Bring the book back to Professor Sage', ja: 'セージせんせいに ほんを とどける', kj: 'セージ先生に 本を 届ける' },
+    // A person's "quest complete" line is written for their FIRST quest (the Sage: "My book!", Kiki: "a deal's a deal").
+    // Their later quests are thanked in these lines instead (qLines above).
+    'quest.dungeonBlocked.coastalReef': {
+      en: 'You cannot go in yet. Talk to Captain Drake in Port Sapphire first.',
+      ja: 'まだ はいれない。さきに サファイアみなとの ドレイクせんちょうに はなそう。', kj: 'まだ 入れない。先に サファイア港の ドレイク船長に 話そう。' },
+    'quest.dungeonBlocked.oasisDepths': {
+      en: 'You cannot go in yet. Talk to Luna in Oasis Haven first.',
+      ja: 'まだ はいれない。さきに オアシスのやかたの ルナに はなそう。', kj: 'まだ 入れない。先に オアシスの館の ルナに 話そう。' },
+    'quest.dungeonBlocked.obsidianCavern': {
+      en: 'You cannot go in yet. Talk to Luna in Oasis Haven first.',
+      ja: 'まだ はいれない。さきに オアシスのやかたの ルナに はなそう。', kj: 'まだ 入れない。先に オアシスの館の ルナに 話そう。' },
+    'quest.dungeonBlocked.scorchedRuins': {
+      en: 'You cannot go in yet. Talk to the Archaeologist in Oasis Haven first.',
+      ja: 'まだ はいれない。さきに オアシスのやかたの こうこがくしゃに はなそう。', kj: 'まだ 入れない。先に オアシスの館の 考古学者に 話そう。' },
+    'quest.dungeonBlocked.emberMines': {
+      en: "You cannot go in yet. Talk to the Forgemaster in Ember's Rest first.",
+      ja: 'まだ はいれない。さきに ひのこのやすらぎの かじのおやかたに はなそう。', kj: 'まだ 入れない。先に 火の粉の安らぎの 鍛冶の親方に 話そう。' },
+    'quest.crystalCaveGate.done': {
+      en: 'You beat the Sea Serpent? Splendid! The way to the Iron Mountains is open now. Take this, and travel safely!',
+      ja: 'うみへびを たおしたのか？みごとじゃ！これで てつの やまへの みちが ひらいたぞい。これを もって、きをつけて いくのじゃぞ！',
+      kj: '海蛇を 倒したのか？見事じゃ！これで 鉄の 山への 道が 開いたぞい。これを 持って、気をつけて 行くのじゃぞ！' },
+    'quest.kikisRescue.done': {
+      en: 'You went into the Haunted Forest to look for me? Sorry! I found my own way out and came all the way here. Thanks for coming after me. Take this!',
+      ja: 'あたしを さがしに おばけのもりへ いってくれたの？ごめん！じぶんで ぬけだして ここまで きちゃった。さがしてくれて ありがとう。これ あげる！',
+      kj: 'あたしを 探しに お化けの森へ 行ってくれたの？ごめん！自分で 抜け出して ここまで 来ちゃった。探してくれて ありがとう。これ あげる！' },
+    'quest.kikisResolve.done': {
+      en: 'We did it! I was scared, but I did not run away. Thanks for coming with me. Here, this is for you!',
+      ja: 'やったね！こわかったけど、にげなかったよ。いっしょに きてくれて ありがとう。はい、これ あげる！',
+      kj: 'やったね！怖かったけど、逃げなかったよ。一緒に 来てくれて ありがとう。はい、これ あげる！' },
+    // The Misty Grotto: English spoke only of darkness, Japanese only of mist. Both now: a dark, misty cave (the name, and the torch rule).
+    'dungeon.mistyGrotto.boss.dialog1': { en: 'The dark mist grows thicker... The ground trembles with heavy footsteps.' },
+    'dungeon.mistyGrotto.boss.dialog2': { en: 'A huge shadow moves in the mist!' },
+    'dungeon.mistyGrotto.boss.defeat': { en: 'The Giant Toad hops back into the mist... The mist begins to clear.' },
+    'dungeon.mistyGrotto.victory': { en: 'The mist clears as the Giant Toad falls! The path ahead is open.' },
+    // HINTS a young child can act on. The four floor-1 signs that are still read (tile 18 on the authored floors):
+    'dungeon.mistyGrotto.plaque': {                                // a1-light.js MISTY: torches on the floor are pickups that grow the light
+      en: 'It is very dark here. Pick up the torches on the floor. Each one makes your light bigger.',
+      ja: 'ここは まっくらだ。ゆかの たいまつを ひろおう。ひろうたびに あかりが ひろがる。',
+      kj: 'ここは 真っ暗だ。床の 松明を 拾おう。拾うたびに あかりが 広がる。' },
+    'dungeon.whisperingWoodsCave.plaque': {                        // a1-light.js WOODS: the firefly wave runs to the stairs
+      en: 'Follow the fireflies. Their light shows the way to the stairs.',
+      ja: 'ホタルを おいかけよう。ひかりが かいだんへの みちを おしえてくれる。',
+      kj: 'ホタルを 追いかけよう。光が 階段への 道を 教えてくれる。' },
+    'dungeon.coastalReef.plaque': {                                // a1-tide.js: the tide rises and falls; a sand path is dry at low tide; no damage
+      en: 'The tide comes in and goes out. When the water is low, a sand path appears. Wait for it!',
+      ja: 'しおは みちたり ひいたりする。みずが ひくと すなの みちが あらわれる。まってみよう。',
+      kj: '潮は 満ちたり 引いたりする。水が 引くと 砂の 道が 現れる。待ってみよう。' },
+    'dungeon.banditHideout.plaque': {                              // the floor plan asks for a trap warning here (tripwires-and-spikes.js)
+      en: 'Traps ahead! Look for a thin wire that glints. Walk to the peg at its end and tap "Cut trip wire". Keep off the spikes.',
+      ja: 'この さき わなだらけ！きらっと ひかる ほそい ワイヤを さがせ。はしの くいまで いって「ワイヤを きる」を おそう。トゲには のるな。',
+      kj: 'この 先 罠だらけ！きらっと 光る 細い ワイヤを 探せ。端の 杭まで 行って「ワイヤを 切る」を 押そう。トゲには 乗るな。' },
+    // ...and the people of the town before a dungeon whose rule nothing explained (each line keeps what it said and adds the rule).
+    'npc.gordo.questOffer': {                                      // mine-carts.js; also 40% shorter (it was 77 words)
+      en: "I've got a problem, friend. The Iron Mine is full of beasts, too dangerous for my apprentices. Bring me 3 chunks of Iron Ore and I'll forge you a Steel Sword! In the mine, ride the carts. Pull a lever and the track leads somewhere new.",
+      ja: 'こまったのじゃ。てつのこうざんは けものだらけで でしには きけんすぎる。てっこうせきを 3つ とってきてくれたら はがねのつるぎを きたえてやるぞ！こうざんでは トロッコに のるんじゃ。レバーを ひけば いきさきが かわるぞ。',
+      kj: '困ったのじゃ。鉄の鉱山は 獣だらけで 弟子には 危険すぎる。鉄鉱石を 3つ 取ってきてくれたら 鋼の剣を 鍛えてやるぞ！鉱山では トロッコに 乗るんじゃ。レバーを 引けば 行き先が 変わるぞ。' },
+    // POLISH (22 Dec 2026): the three longest requests (74, 67 and 64 words) cut to the problem, the task and the reward.
+    'npc.sage.questOffer': {
+      en: "Oh dear! Monsters from the Whispering Woods Cave stole my most important book. I need it to break the Demon King's curse. Will you bring it back? I'll reward you well!",
+      ja: 'こまったのじゃ！ささやきのもりの どうくつの まものに だいじな ほんを ぬすまれてしもうた。まおうの のろいを とくのに いる ほんじゃ。とりもどしてくれんかのう？おれいは するぞい！',
+      kj: '困ったのじゃ！ささやきの森の 洞窟の 魔物に 大事な 本を 盗まれてしもうた。魔王の 呪いを 解くのに いる 本じゃ。取り戻してくれんかのう？お礼は するぞい！' },
+    'npc.kiki.questOffer': {
+      en: "Hey, are you tough? Crabs in the cellar are eating everyone's food, and I can't stop them! Beat 5 of them, and I'll admit you're the real deal. There's a reward, too. Deal?",
+      ja: 'ねえ、あんた つよい？ちかしつの カニが みんなの たべものを あらして こまってるの！あたしじゃ ムリだった。5ひき たおしてくれたら みとめてあげる！ごほうびも あるよ。どう？',
+      kj: 'ねえ、あんた 強い？地下室の カニが みんなの 食べ物を 荒らして 困ってるの！あたしじゃ ムリだった。5匹 倒してくれたら 認めてあげる！ご褒美も あるよ。どう？' },
+    'npc.drake.questOffer': {
+      en: "A storm wrecked my ship, and half my cargo sank in the Coastal Reef. It's crawling with sea monsters now! Bring my cargo back, friend, and I'll pay you handsomely.",
+      ja: 'あらしで ふねが やられて、にもつの はんぶんが さんごのいわばに しずんじまった。いまは モンスターだらけで ちかづけねえ。にもつを とりかえして くれたら たっぷり れいを するぜ！',
+      kj: '嵐で 船が やられて、荷物の 半分が 珊瑚の岩場に 沈んじまった。今は モンスターだらけで 近づけねえ。荷物を 取り返して くれたら たっぷり 礼を するぜ！' },
+    'npc.hauntedGuard': {                                          // shadow-freeze.js: the shadows stand frozen while the crystals shine
+      en: 'Dark creatures roam the forest at night. In the Shadow Cave, the shadows stop moving while the crystals shine. Slip past them then!',
+      ja: 'よるになると くらい まものが もりを うろつく。かげのどうくつの かげは すいしょうが ひかる あいだ うごけない。その すきに とおりぬけるんだ！',
+      kj: '夜になると 暗い 魔物が 森を うろつく。影の洞窟の 影は 水晶が 光る 間 動けない。その すきに 通り抜けるんだ！' },
+    'npc.luna.questOffer': {                                       // sluice-wheels.js; also a third shorter (it was 93 words)
+      en: 'The stars have been silent lately... An ancient star map was shattered long ago, and one piece lies deep in the Oasis Depths. Without it the prophecy about the Demon King stays unfinished. The depths are flooded. Turn the wheels there to move the water and open a dry path. Will you bring me the star map fragment?',
+      ja: 'さいきん ほしたちが しずかなの…。いにしえの ほしの ちずが くだかれて、かけらの ひとつが オアシスの おくふかくに ねむっているの。あれが ないと まおうの よげんが みかんせいの ままなの。おくは みずびたしよ。ハンドルを まわして みずを うごかせば みちが できるわ。ほしの ちずの かけらを さがしてきてくれる？',
+      kj: '最近 星たちが 静かなの…。古の 星の 地図が 砕かれて、かけらの 一つが オアシスの 奥深くに 眠っているの。あれが ないと 魔王の 予言が 未完成の ままなの。奥は 水びたしよ。ハンドルを 回して 水を 動かせば 道が できるわ。星の 地図の かけらを 探してきてくれる？' },
+    'npc.lavaMiner': {                                             // crust-bridges.js: crust (walkable), cracks glow (warning), molten
+      en: 'I used to mine in the tunnels below, but a Lava Wyrm drove us out. Down there the lava cools into dark rock, then melts again. Cross while it is dark, and hurry when the cracks glow!',
+      ja: 'むかしは したの トンネルで ほっとったんだが、ようがんワイアームに おいだされてな。あそこの ようがんは ひえて くろい いわに なり、また とける。くろい うちに わたれ。ひびが ひかったら いそぐんだ！',
+      kj: '昔は 下の トンネルで 掘っとったんだが、溶岩ワイアームに 追い出されてな。あそこの 溶岩は ひえて 黒い 岩に なり、また 溶ける。黒い うちに 渡れ。ひびが 光ったら 急ぐんだ！' },
+    'npc.frostSage': {                                             // push-ice.js: blocks into the water make the bridge; the frost bell resets
+      en: 'The Frost Monarch rules these frozen peaks. Defeat it to claim the Crown of Wisdom. In the cavern, push the ice blocks into the water to make a bridge. Ring the frost bell to start again.',
+      ja: 'フロストモナークが この こおりの さんみゃくを おさめておる。たおせば ちえのかんむりが てにはいるぞ。どうくつでは こおりの かたまりを みずに おとして はしを つくるのじゃ。やりなおすには こおりの かねを ならせ。',
+      kj: 'フロストモナークが この 氷の 山脈を 治めておる。倒せば 知恵の冠が 手に入るぞ。洞窟では 氷の 塊を 水に 落として 橋を 作るのじゃ。やり直すには 氷の 鐘を 鳴らせ。' },
+    'npc.templeScholar': {                                         // maze-hunter.js: the guardian never enters a staircase hall
+      en: 'This ancient temple holds a sword of legend: Excalibur. A stone guardian wakes in the maze and follows you. It cannot enter a hall with stairs, so rest there!',
+      ja: 'この いにしえの しんでんに でんせつの けん エクスカリバーが ねむっておる。めいろでは いしの ばんにんが めを さまし、おいかけてくるぞ。かいだんの へやには はいれんから、そこで やすむのじゃ。',
+      kj: 'この 古の 神殿に 伝説の 剣 エクスカリバーが 眠っておる。迷路では 石の 番人が 目を さまし、追いかけてくるぞ。階段の 部屋には はいれんから、そこで 休むのじゃ。' },
+    'npc.shadowWatcher': {                                         // matching-portals.js: coloured pairs, both ways
+      en: 'The void between worlds holds the Aegis of Dawn. Portals of the same colour are joined there. Step on one and you come out of the other one of that colour.',
+      ja: 'せかいの はざまに あけぼののイージスが あるという。あそこでは おなじ いろの ポータルが つながっておる。ひとつに のれば おなじ いろの もう ひとつから でてくるぞ。',
+      kj: '世界の 狭間に 暁のイージスが あるという。あそこでは 同じ 色の ポータルが つながっておる。一つに 乗れば 同じ 色の もう 一つから 出てくるぞ。' },
+    // ...and the quest card, where no one in town speaks of the place (gust-walkways.js, lava-channels.js, guard-lanterns.js, drifting-blocks.js).
+    'quest.stormPass.desc': {
+      en: 'A Storm Harpy blocks the mountain pass. Defeat it! Tip: when a window glows, a gust is coming. Wait, then cross.',
+      ja: 'あらしのハーピーを たおして とうげを ひらけ！まどが ひかったら かぜが くる。やんでから わたろう。',
+      kj: '嵐のハーピーを 倒して 峠を 開け！窓が 光ったら 風が くる。やんでから 渡ろう。' },
+    'quest.volcanicGate.desc': {
+      en: 'Clear the Volcanic Forge to reach the demon realm. Tip: turn the troughs until they join, then pull the lever.',
+      ja: 'ほのおのきょじんを たおし まおうの りょうどへ すすめ！みぞを まわして つなげ、レバーを ひこう。',
+      kj: '炎の巨人を 倒し 魔王の 領土へ 進め！溝を 回して つなげ、レバーを 引こう。' },
+    'quest.demonBarracksQuest.desc': {
+      en: 'Thin the demon ranks at the Demon Barracks. Tip: a guard attacks if his lantern light touches you.',
+      ja: 'まぞくの へいしゃで てきの かずを へらせ！みはりの ランタンに てらされると たたかいに なるぞ。',
+      kj: '魔族の 兵舎で 敵の 数を 減らせ！見張りの ランタンに 照らされると 戦いに なるぞ。' },
+    'quest.kikisResolve.desc': {
+      en: 'Kiki faces her fears in the Void Rift. Help her! Tip: ride the drifting stone blocks across the gaps.',
+      ja: 'キキと いっしょに きょむのさけめへ いこう！うごく いしの あしばに のって わたろう。',
+      kj: 'キキと 一緒に 虚無の裂け目へ 行こう！動く 石の 足場に 乗って 渡ろう。' },
+    // AGE 6-8. Three boss lines spoke of death and souls; the Void Rift's end used words no child of that age reads (singularity, 特異点, 内包).
+    'boss.taunt.mosswarden': { en: 'The forest does not want you here! Go back!', ja: 'もりが おまえを こばんでいる！かえれ！', kj: '森が お前を 拒んでいる！帰れ！' },
+    'boss.taunt.crystalHydra': { en: 'Three heads, three bites! Which one bites first?', ja: 'みっつの くびが じゅんばんに かみつくぞ！どの くびからだ？', kj: '三つの 首が 順番に かみつくぞ！どの 首からだ？' },
+    'boss.taunt.swordWraith': {
+      en: 'For a thousand years no one has beaten this blade... and you will not either!',
+      ja: 'せんねんの あいだ この けんは まけたことが ない…おまえにも まけぬ！',
+      kj: '千年の 間 この 剣は 負けたことが ない…お前にも 負けぬ！' },
+    'dungeon.voidRift.boss.defeat': {
+      en: 'The Null Devourer shrinks into a tiny point of light and is gone... The world stops shaking.',
+      ja: 'きょむのほしょくしゃが ちいさな ひかりに なって きえた…せかいの ゆれが おさまった。',
+      kj: '虚無の捕食者が 小さな 光に なって 消えた…世界の 揺れが 収まった。' }
   };
   // [from, to] in the order they run. en: English; ja: kana (and kana left in kanji mode); kj: kanji only.
   var W_TERMS = {
-    en: [[/Darkfang Grotto/g, 'Misty Grotto'], [/Flame Cloak/g, 'Magma Cloak'], [/Ironkeep Fortress/g, 'Ironkeep'],
+    en: [[/War General Malachar/g, 'War General Gorath'], [/Darkfang Grotto/g, 'Misty Grotto'], [/Flame Cloak/g, 'Magma Cloak'], [/Ironkeep Fortress/g, 'Ironkeep'],
       [/Crystal of Wisdom/g, 'Crystal of Math Knowledge'], [/crabs in the basement/g, 'crabs in the cellar'], [/across 4 lands/g, 'across four lands'],
+      // A quick right answer takes 40% off the blow and the damage follows in the same line: "blocked the blow! 3 damage!" said both.
+      [/Your quick answer blocked the blow!/g, 'Quick answer! That made the blow much weaker!'],
       [/ defends!/g, ' guards!']],                                   // T2: the menu command is Guard (ui-overhaul.js, keypad design); Defend is the Enter key of the enemy's quiz
-    ja: [[/くらやみのどうくつ/g, 'きりのどうくつ'], [/かいがんのさんごしょう/g, 'さんごのいわば'], [/さんごしょう/g, 'さんごのいわば'],
+    ja: [[/すばやい こたえで ダメージを ふせいだ！/g, 'すばやい こたえで ダメージが ぐっと へった！'], [/まぐんしょうマラカール/g, 'まぐんしょうゴラス'], [/くらやみのどうくつ/g, 'きりのどうくつ'], [/かいがんのさんごしょう/g, 'さんごのいわば'], [/さんごしょう/g, 'さんごのいわば'],
       [/アイアンキープようさい/g, 'アイアンキープ'], [/トリップワイヤ(?!ー)/g, 'トリップワイヤー'], [/ほのおのマント/g, 'マグマのマント'],
       [/かじし(?=[のにをがはも])/g, 'かじのおやかた'], [/ちえのクリスタル/g, 'さんすうのクリスタル'], [/こだい しんでん/g, 'こだいしんでん'],
       [/えいちのかんむり/g, 'ちえのかんむり'], [/まものが てごわい/g, 'モンスターが てごわい'],
@@ -1200,8 +1575,9 @@
       [/かいふく し(ますか|ました)/g, 'かいふくし$1'], [/G で /g, 'Gで '], [/ていさつ している/g, 'ていさつしている'], [/たんけんして くれる/g, 'たんけんしてくれる'],
       [/(あか|あお|みどり|きいろ|むらさき|\{color\})すいしょうが/g, '$1の すいしょうが'], [/HPを(?=\d)/g, 'HPを '],
       [/(みなみにし|にし|ひがし|きた|みなみ)にある/g, '$1に ある'],
-      [/みなみにし/g, 'なんせい'], [/みなみひがし/g, 'なんとう']],      // 南西, 南東: the readings the Acts 2-5 rows already use
-    kj: [[/暗闇の洞窟/g, '霧の洞窟'], [/海岸の珊瑚礁/g, '珊瑚の岩場'], [/珊瑚礁/g, '珊瑚の岩場'], [/アイアンキープ要塞/g, 'アイアンキープ'],
+      [/みなみにし/g, 'なんせい'], [/みなみひがし/g, 'なんとう'],
+      [/きょむのほうしょくしゃ/g, 'きょむのほしょくしゃ'], [/てつこうせき/g, 'てっこうせき'], [/(^|[^お])ガエルのたて/g, '$1カエルのたて']],             // T3: 捕食者 reads ほしょくしゃ, 鉄鉱石 てっこうせき (the kana table had ほうしょくしゃ, てつこうせき); a frog alone is カエル (ガエル only after おお)      // 南西, 南東: the readings the Acts 2-5 rows already use
+    kj: [[/素早い 答えで ダメージを 防いだ！/g, '素早い 答えで ダメージが ぐっと 減った！'], [/魔軍将マラカール/g, '魔軍将ゴラス'], [/暗闇の洞窟/g, '霧の洞窟'], [/海岸の珊瑚礁/g, '珊瑚の岩場'], [/珊瑚礁/g, '珊瑚の岩場'], [/アイアンキープ要塞/g, 'アイアンキープ'],
       [/炎のマント/g, 'マグマのマント'], [/鍛冶師/g, '鍛冶の親方'], [/知恵のクリスタル/g, '算数のクリスタル'], [/古代 神殿/g, '古代神殿'],
       [/叡智の冠/g, '知恵の冠'], [/魔物が 手ごわい/g, 'モンスターが 手ごわい'], [/皮の鎧/g, '革の鎧'], [/皮で 作った鎧/g, '革で 作った鎧'], [/皮の帽子/g, '革の帽子'],
       [/大王烏賊/g, 'クラーケン'], [/海月/g, 'クラゲ'], [/飛竜/g, 'ワイバーン'], [/洞窟蜘蛛/g, '洞窟ぐも'], [/嵐の猛禽/g, 'ストームラプター'],
@@ -1213,7 +1589,8 @@
       [/は(\d+|\{value\})HP回復した/g, 'は $1HP 回復した'], [/は毒で(\d+|\{damage\})ダメージ/g, 'は 毒で $1 ダメージ'],
       [/は力を溜めている/g, 'は 力を ためている'], [/は激怒した！攻撃力が上がった/g, 'は 激しく 怒った！攻撃力が 上がった'],
       [/聳え/g, 'そびえ'], [/煌め/g, 'きらめ'],        // one spelling per word: the tables already write そびえ立つ and きらめく elsewhere
-      [/(南西|西|東|北|南)にある/g, '$1に ある']]
+      [/(南西|西|東|北|南)にある/g, '$1に ある'],
+      [/氷の君主/g, 'フロストモナーク'], [/(^|[^大])ガエルの盾/g, '$1カエルの盾']]                             // T3: the kanji name bar said 氷の君主, every kanji story line フロストモナーク
   };
   // T2. PHRASE SPACES (UJ-02). Each entry is a phrase as it should read; the same text WITHOUT its spaces is what a
   // table has, and is replaced wherever it stands (after the terms above). ja runs in kanji mode too.
@@ -1244,11 +1621,24 @@
       'メイスを 持った', '見た目 以上に', '滅ぼした ものを', '黒い ガラスは', '枝の 間から', '灰の 中で', '探索 できるほど', 'この 地域への', '弱く なったみたい', '鉄の 山じゃ',
       '見えた 時には', '変えた 者', 'こんな もの', '次の 国へ', 'この 俺に', 'この 剣は', 'この 剣を', 'この 下の', 'その 先に', '息を する', '渦を 巻く',
       'は 毒の 霧を 放った', 'は バリアを 張った', 'の バリアが 消えた', '氷の 上を', '冒険の 記録を', '霧が 晴れた', '大ガエルが 倒れ', '道が 開けた', '冷たい 風が',
-      'トリップワイヤーを 切った', '罠は 解除された', '古の 学問を', 'この 大陸の', 'この 世界で', '開けた 場所へ', '結晶と なって']
+      'トリップワイヤーを 切った', '罠は 解除された', '古の 学問を', 'この 大陸の', '開けた 場所へ', '結晶と なって']
   };
   // T2. B13 / W52: a battle sentence carries the monster's name as plain text ("Dark Knight appeared!"), and two
   // monsters had that name. While the battle on screen is with one of these, its old name reads as the new one.
   var W_FOE = { knight: 'monster.knight' };
+  // Who has something new to say, and after which bosses (the furthest story step first). Rows: W_FIX.
+  var W_LATER = {
+    'npc.oasisElder': [[['sandGolem'], 'npc.oasisElder.later']],
+    'npc.forgemaster': [[['lavaWyrm'], 'npc.forgemaster.lavaWyrm'], [['sandGolem'], 'npc.forgemaster.sandGolem']],
+    'npc.lavaMiner': [[['lavaWyrm'], 'npc.lavaMiner.later']],
+    'npc.veteran': [[['swordWraith', 'celestialGuardian', 'stormSentinel', 'frostMonarch'], 'npc.veteran.later']],
+    'npc.priestess': [[['celestialGuardian'], 'npc.priestess.later']],
+    'npc.prophetess': [[['swordWraith', 'celestialGuardian', 'stormSentinel', 'frostMonarch'], 'npc.prophetess.later']],
+    'npc.skyKeeper': [[['stormSentinel'], 'npc.skyKeeper.later']],
+    'npc.frostSage': [[['frostMonarch'], 'npc.frostSage.later']],
+    'npc.templeScholar': [[['swordWraith'], 'npc.templeScholar.later']],
+    'npc.shadowWatcher': [[['celestialGuardian'], 'npc.shadowWatcher.later']]
+  };
   var W_MODE = null, W_REV = null, W_RULES = null, W_RULES_MODE = '', W_CACHE = {}, W_NCACHE = 0;
   function rawZ() { var q = window.__QOK, z = q && q.Z; return z && (z.__base || z); }
   // 'en' | 'ja' | 'kj', from the bundle's own language and the kanji flag (the kanji table answers a
@@ -1685,6 +2075,9 @@
     var orig = window.__A1_VISIBLE_BASE_COVERAGE__;
     if (typeof orig !== 'function' || orig.__acts) return;
     function coverage(s) {
+      // out of a village onto its portal isle: no overworld chunk is ever on screen there, so it always waited the 5 s out.
+      // Ready when the isle's painting is up (a procedural isle has nothing to wait for)
+      if (s && s.currentMapId && s.currentMapId !== 'overworld') { var isle = isleEntry(s.currentMapId), up = !isle || isleShown() || isle.tries >= 1; return { ready: up, visible: 1, missing: up ? [] : [s.currentMapId], reason: up ? 'ready' : 'isle-plate' }; }
       var r = orig(s), ids = Object.keys(onScreen);
       if (!r || !ids.length || !s || s.currentMapId !== 'overworld' || (r.visible > 0 && r.missing.length)) return r;
       var missing = ids.filter(function (id) { var e = res[id]; return !(e && !e.parked && e.ground); });
@@ -1846,6 +2239,185 @@
     }
   }
 
+  // ---------------------------------------------------------------- painted portal isles (ISLERT, 22 Dec 2026)
+  // The four Act 5 portal isles are the bundle's own 40x40 maps of 48 px cells. An isle listed in
+  // acts-hifi/isles/isles.json (scripts/acts/install_isles.py) is shown as ONE painted plate; an isle that is not listed
+  // keeps the procedural look, untouched. OFF SWITCH: localStorage['qok-isle-art'] = '0' (or ?isleart=0).
+  //   ART        the plate at (0,0), depth 1.5: over the bundle's tiles (0) and dq-tiles' ground (1), under the hero (10).
+  //              artCell() answers true for every cell, so dq-tiles draws no pines, peaks, flowers or props there, and
+  //              its tinted ground lies under the plate. A sea-coloured sheet reaches 4096 px past every edge (a window
+  //              larger than the 1920 px map shows sea, never black).
+  //   COLLISION  measured in the game: an isle is the bundle's STEPPED map (a cell at a time, scene.mapData); neither of
+  //              dq-tiles' continuous solvers runs there (no dungeon mask, and owmFor is the real overworld only). So the
+  //              traced mask <isle>-walk.png is read where her SOLES are when she stands in a cell (she is drawn with her
+  //              feet 24 to 31 px under the cell's centre) and written into mapData: 0 where at least half of that strip
+  //              is ground, 4 (blocked) where it is not. Road (1), village (6), dungeon (7) and portal (9) stay as they
+  //              are, so every transition and the road are the bundle's own.
+  //   MARKS      (ISLE2, 22 Dec 2026) a painter does not keep to the layout guide. An entry that carries `arrive` gives the
+  //              PAINTED cells of the portal, the village gate and the dungeon mouth, the cells she arrives on from each,
+  //              and the road found from the paint. Then nothing of the bundle's layout is kept: its tiles 1, 6, 7 and 9
+  //              are overwritten by the mask and written again at the painted cells (the bundle's checkTransition reads
+  //              the tile under her next step, so the doors follow), and an arrival from the overworld, the village or
+  //              the dungeon is moved from the bundle's cell to the painted one in loadMap (isleArrival). All in memory:
+  //              the bundle is not edited, a save stores only her cell, and qok-isle-art=0 gives the bundle's isle back.
+  //   MAPS       window.__QOK_ISLES__.mini(mapId): the isle's map picture for ui-overhaul's corner and full map.
+  //   GPU        a restored WebGL context drops the plate and fetches it again (as dq-tiles' a1aArmGpuWatch does).
+  // The plate and the mask must BOTH have arrived before anything changes: a painting without its mask, or the other
+  // way round, leaves the isle exactly as it was.
+  var ISLE_OFF = false; try { ISLE_OFF = localStorage.getItem('qok-isle-art') === '0' || /[?&]isleart=0\b/.test(location.search); } catch (e) {}
+  var ISLE_KEEP = { 1: 1, 6: 1, 7: 1, 9: 1 }, ISLE_DEPTH = 1.5, ISLE_PAD = 4096, ISLE_DIR = 'acts-hifi/isles/';
+  var isleIdx = 0, ISLES = null, isleRt = {}, isleCur = null, isleStats = { applied: 0, cellsBlocked: 0, restores: 0, errors: 0, plates: 0 };
+  function isleEntry(id) {
+    if (ISLE_OFF || !id) return null;
+    if (isleIdx === 0) { isleIdx = 1; xhr(ISLE_DIR + 'isles.json', 'json', function (d) { ISLES = (d && d.isles) || {}; isleIdx = 2; }, function () { isleIdx = 3; }); }
+    var d = ISLES && ISLES[id]; if (!d) return null;
+    return isleRt[id] || (isleRt[id] = { id: id, d: d, n: d.cells || 40, cells: null, maskState: 0, plateState: 0, im: null, sea: 0x2a5a8c, img: null, rect: null, md: null, mini: null, miniState: 0, tries: 0 });
+  }
+  function isleImage(url, ok, bad) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = bad; im.src = url; }
+  function isleRetry(e, k) { isleStats.errors++; e.tries++; e[k] = 3; if (e.tries < 6) setTimeout(function () { e[k] = 0; }, 3000 * e.tries); }
+  function isleLoad(e) {
+    if (e.maskState === 0) {
+      e.maskState = 1;
+      isleImage(ISLE_DIR + e.d.walk, function (im) {
+        try {                                                    // 12 samples per cell (4 px each): the strip under her feet
+          var n = e.n, S = n * 12, c = document.createElement('canvas'); c.width = c.height = S;
+          var x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.drawImage(im, 0, 0, S, S);
+          var px = x.getImageData(0, 0, S, S).data, cells = new Uint8Array(n * n);
+          for (var cy = 0; cy < n; cy++) for (var cx = 0; cx < n; cx++) {
+            var on = 0, all = 0;
+            for (var sy = 12; sy <= 13; sy++) for (var sx = 4; sx <= 8; sx++) {          // y 48..55, x 16..35 px from the cell's corner
+              var yy = cy * 12 + sy, xx = cx * 12 + sx; all++;
+              if (yy < S && px[(yy * S + xx) * 4] > 127) on++;
+            }
+            cells[cy * n + cx] = on * 2 >= all ? 1 : 0;
+          }
+          e.cells = cells; e.maskState = 2;
+        } catch (err) { isleRetry(e, 'maskState'); }
+      }, function () { isleRetry(e, 'maskState'); });
+    }
+    if (e.plateState === 0) {
+      e.plateState = 1;
+      isleImage(ISLE_DIR + e.d.plate, function (im) {
+        try {                                                    // the sea past the edge takes the colour of the plate's own border
+          var c = document.createElement('canvas'); c.width = c.height = 32; var x = c.getContext('2d'); x.drawImage(im, 0, 0, 32, 32);
+          var p = x.getImageData(0, 0, 32, 32).data, r = 0, g = 0, b = 0, k = 0;
+          for (var i = 0; i < 32; i++) [[i, 0], [i, 31], [0, i], [31, i]].forEach(function (q) { var o = (q[1] * 32 + q[0]) * 4; r += p[o]; g += p[o + 1]; b += p[o + 2]; k++; });
+          e.sea = (Math.round(r / k) << 16) | (Math.round(g / k) << 8) | Math.round(b / k);
+          if (/^#[0-9a-f]{6}$/.test(e.d.sea || '')) e.sea = parseInt(e.d.sea.slice(1), 16);   // a plate that fades out into one colour names it
+        } catch (err) {}
+        e.im = im; e.plateState = 2;
+      }, function () { isleRetry(e, 'plateState'); });
+    }
+    if (e.miniState === 0 && e.d.mini) { e.miniState = 1; isleImage(ISLE_DIR + e.d.mini, function (im) { e.mini = im; e.miniState = 2; }, function () { e.miniState = 3; }); }
+  }
+  function isleDrop(e, forget) {
+    if (!e) return;
+    try { if (e.img) e.img.destroy(); } catch (x) {} try { if (e.rect) e.rect.destroy(); } catch (x) {}
+    e.img = e.rect = null;
+    var g = game(), k = 'acts_isle_' + e.id; try { if (g && g.textures.exists(k)) g.textures.remove(k); } catch (x) {}
+    if (forget) { e.im = null; if (e.plateState === 2) e.plateState = 0; }
+  }
+  function isleApply(s, e) {                                       // the mask into the engine's grid: once per mapData array
+    var md = s.mapData, n = e.n; if (e.md === md || !md || md.length !== n || !md[0] || md[0].length !== n) return false;
+    var blocked = 0;
+    var d = e.d, mk = !!d.arrive;                                  // marks: the painting's own cells, nothing of the bundle's layout kept
+    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) { var t = md[y][x]; if (!mk && ISLE_KEEP[t]) continue; var f = e.cells[y * n + x]; md[y][x] = f ? 0 : 4; if (!f) blocked++; }
+    if (mk) {
+      (d.road || []).forEach(function (c) { if (md[c[1]] && md[c[1]][c[0]] !== undefined) md[c[1]][c[0]] = 1; });
+      md[d.village[1]][d.village[0]] = 6; md[d.dungeon[1]][d.dungeon[0]] = 7; md[d.portal[1]][d.portal[0]] = 9;
+    }
+    e.md = md; isleStats.applied++; isleStats.cellsBlocked = blocked;
+    var a = e.arrived; e.arrived = null;
+    if (a && a.id === e.id && s.hero && (s.heroTileX !== a.at[0] || s.heroTileY !== a.at[1]) && Math.abs(s.heroTileX - a.was[0]) + Math.abs(s.heroTileY - a.was[1]) <= 2) islePut(s, a.at[0], a.at[1], 'renudged');
+    isleRescue(s, e); return true;
+  }
+  function islePut(s, x, y, why) {
+    try { s.heroTileX = x; s.heroTileY = y; if (s.hero) s.hero.setPosition(x * 48 + 24, y * 48 + 24);
+      if (typeof s.updatePosition === 'function') s.updatePosition(); if (typeof s.updateCamera === 'function') s.updateCamera();
+      isleStats[why] = (isleStats[why] || 0) + 1; } catch (x2) { isleStats.errors++; }
+  }
+  // ARRIVALS (marks). loadMap is the one door every way onto an isle goes through, her cell already set: the bundle's
+  // performTransition (portal, dungeon mouth) and the hi-fi village's exit. From the overworld, the isle's village or its
+  // dungeon, standing on the bundle's arrival cell, she is put on the painted one. A Continue (no map before) is left alone.
+  function isleArrival(s, mapId, from) {
+    if (ISLE_OFF || !ISLES || !from || from === mapId) return;
+    var d = ISLES[mapId]; if (!d || !d.arrive || !d.bundle) return;
+    var k = from === 'overworld' ? 'portal' : from === d.villageMap ? 'village' : from === d.dungeonMap ? 'dungeon' : null; if (!k) return;
+    var b = d.bundle[k], hx = s.heroTileX, hy = s.heroTileY;
+    if (hx !== b[0] || (hy !== b[1] && !(k === 'village' && hy === b[1] + 1))) return;      // the hi-fi village leaves by the cell under the bundle's village tile
+    var to = d.arrive[k], e = isleEntry(mapId);
+    s.heroTileX = to[0]; s.heroTileY = to[1];
+    var p = pstate(); if (p && p.position) { p.position.x = to[0]; p.position.y = to[1]; }
+    if (e) e.arrived = { id: mapId, at: [to[0], to[1]], was: [to[0], to[1]], from: k };
+    isleStats.arrivals = (isleStats.arrivals || 0) + 1; isleStats.arrival = [k, hx, hy, to[0], to[1]];
+  }
+  // A save made on the procedural isle can stand where the painting has sea or rock (every neighbour blocked: she could
+  // never move again). She is put on the nearest open cell, measured in cells, the road first among equals.
+  function isleRescue(s, e) {
+    var md = s.mapData, n = e.n, hx = s.heroTileX, hy = s.heroTileY, hero = s.hero;
+    if (!hero || s.isMoving || !(hx >= 0 && hy >= 0 && hx < n && hy < n) || md[hy][hx] !== 4) return;
+    var best = null, bd = 1e9;
+    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) { var t = md[y][x]; if (t !== 0 && t !== 1) continue; var d = Math.abs(x - hx) + Math.abs(y - hy) - (t === 1 ? 0.5 : 0); if (d < bd) { bd = d; best = [x, y]; } }
+    if (!best) return;
+    try {
+      s.heroTileX = best[0]; s.heroTileY = best[1]; hero.setPosition(best[0] * 48 + 24, best[1] * 48 + 24);
+      if (typeof s.updatePosition === 'function') s.updatePosition();
+      isleStats.rescued = (isleStats.rescued || 0) + 1; isleStats.rescue = [hx, hy, best[0], best[1]];
+    } catch (x) { isleStats.errors++; }
+  }
+  // Fetched ahead: within 12 cells of the portal of a painted isle the plate and the mask are loaded, so the painting is
+  // there on the first frame of the isle and the procedural one is never seen. Let go of again once she walks away.
+  var islePre = null;
+  function islePreload(s) {
+    if (ISLE_OFF) return;
+    if (isleIdx === 0) { isleEntry('?'); return; }
+    if (!ISLES) return;
+    var near = null, cur = s.currentMapId;
+    for (var id in ISLES) { var L = DOOR[id], d = ISLES[id];
+      if (cur === 'overworld' ? (L && Math.abs(L.at[0] - s.heroTileX) <= 12 && Math.abs(L.at[1] - s.heroTileY) <= 12)
+        : (cur && (cur === d.villageMap || (cur === d.dungeonMap && (s.currentFloor || 1) === 1)))) { near = isleEntry(id); break; } }   // in its village, or on the dungeon's first floor: the way back out
+    if (islePre && islePre !== near && islePre !== isleCur) { islePre.im = null; if (islePre.plateState === 2) islePre.plateState = 0; }
+    islePre = near; if (near) isleLoad(near);
+  }
+  function isleFrame() {                                           // every frame, and cheap: only a new map array does any work
+    try { var s = scene(); if (!s || !s.mapData || !s.currentMapId || s.currentMapId === 'overworld') return;
+      var e = isleCur && isleCur.id === s.currentMapId ? isleCur : (ISLES && ISLES[s.currentMapId] ? isleRt[s.currentMapId] : null);
+      if (e ? (e.md !== s.mapData || !e.img || e.img.scene !== s) : !!isleCur) isleTick(s); } catch (x) {}
+  }
+  function isleShown() { var e = isleCur; return !!(e && e.img && e.img.scene && e.img.scene.currentMapId === e.id); }
+  function isleTick(s) {
+    if (!s || !s.sys || !s.sys.isActive() || !s.mapData) return;      // a battle or a menu over the isle: keep what is there
+    var e = isleEntry(s.currentMapId);
+    if (isleCur && isleCur !== e) { try { islePreload(s); } catch (x) {} isleDrop(isleCur, isleCur !== islePre); isleCur = null; }   // she left: nothing held off the isle (but the picture, while she is in its village or by the dungeon's door)
+    if (!e) return;
+    isleCur = e; isleLoad(e);
+    if (e.maskState !== 2 || e.plateState !== 2) return;
+    var fresh = isleApply(s, e), k = 'acts_isle_' + e.id, W = e.n * 48;
+    if (!e.img || e.img.scene !== s || !e.rect || e.rect.scene !== s) {
+      isleDrop(e, false);
+      try {
+        if (!s.textures.exists(k)) { var tx = s.textures.addImage(k, e.im); try { tx.setFilter(0); } catch (x) {} isleStats.plates++; }   // 0 = LINEAR: a painting, not pixel art
+        e.rect = s.add.rectangle(W / 2, W / 2, W + 2 * ISLE_PAD, W + 2 * ISLE_PAD, e.sea).setDepth(ISLE_DEPTH - 0.01);
+        e.img = s.add.image(0, 0, k).setOrigin(0, 0).setDisplaySize(W, W).setDepth(ISLE_DEPTH);
+        fresh = true;
+      } catch (err) { isleStats.errors++; isleDrop(e, false); return; }
+    }
+    if (fresh) { try { window.__DQ_TILES__.reskin(s); } catch (x) {} }   // dq-tiles redraws from the new grid: no pines, peaks or canopy left over
+  }
+  try {
+    document.addEventListener('webglcontextrestored', function (ev) {
+      try { var g = game(); if (g && g.canvas && ev && ev.target && ev.target !== g.canvas) return; isleStats.restores++; if (isleCur) isleDrop(isleCur, true); } catch (x) {}
+    }, true);
+  } catch (e) {}
+  window.__QOK_ISLES__ = {
+    off: ISLE_OFF,
+    mini: function (mapId) { var e = isleCur; return e && e.id === mapId && e.mini && isleShown() ? e.mini : null; },
+    shown: isleShown,
+    marks: function (id) { var d = ISLES && ISLES[id]; return d && d.arrive ? JSON.parse(JSON.stringify({ portal: d.portal, village: d.village, dungeon: d.dungeon, arrive: d.arrive, bundle: d.bundle, road: d.road || [] })) : null; },
+    free: function (x, y) { var e = isleCur; return !!(e && e.cells && x >= 0 && y >= 0 && x < e.n && y < e.n && e.cells[y * e.n + x]); },
+    status: function () { var e = isleCur; return { off: ISLE_OFF, index: isleIdx, listed: ISLES ? Object.keys(ISLES) : [], isle: e && e.id, mask: e && e.maskState, plate: e && e.plateState, shown: isleShown(), sea: e && e.sea, depth: e && e.img && e.img.depth, stats: JSON.parse(JSON.stringify(isleStats)) }; }
+  };
+
   // ---------------------------------------------------------------- tick
   // ---------------------------------------------------------------- resume snapshot (F4, X03)
   // The shell's crash net (index.html, key `edu-rpg-resume`) restores its OWN snapshot over the save
@@ -1914,6 +2486,9 @@
       if (s.sys && s.sys.isActive() && s.currentMapId && s.currentMapId !== 'overworld') markMigrated();
     }
     wasOn = on;
+    try { if (s.sys && s.sys.isActive() && s.currentMapId) islePreload(s); } catch (e) {}
+    try { isleTick(s); } catch (e) { isleStats.errors++; }
+    if (g && !g.__actsIsleFrame) { g.__actsIsleFrame = true; g.events.on('prestep', isleFrame); }
   }
   setInterval(tick, 100);
 

@@ -422,7 +422,12 @@
         st.checked=true; var so=K.soles(ctx), s=startCell(st.Md,so), m=maskOf(ctx);
         st.reach=reach(st.Md,s,m);
         if(!st.reach){ st.didReset=this._reset(ctx); } }
-      if(st.wetPush>0) st.wetPush=Math.max(0,st.wetPush-dt*0.5);
+      // Leaning on deep water for about 1.4 s says why she stops. Counted in TIME, not in frames: it was +16 a frame against
+      // -dt/2, so at 30 frames a second or fewer (an iPhone in low power mode, a slow device) it never filled and she met a
+      // silent wall (22 Dec 2026).
+      if(st.wetHit){ st.wetHit=false; st.wetPush+=Math.min(dt,100)*0.5;
+        if(st.wetPush>700 && !st.saidDeep && !ctx.busy() && !sc.showingMessage){ st.saidDeep=true; ctx.say(S('oasis.deep')); } }
+      else if(st.wetPush>0) st.wetPush=Math.max(0,st.wetPush-dt*0.5);
       // the lamp: her light is a hole in the dark around HER, so while the camera visits a channel it
       // opens wide (the water is seen changing), and closes again as the camera comes back
       var base=st.fogOrig===null?FOG_R:st.fogOrig, wide=!!(st.seq&&(st.focus||st.seq.wide));
@@ -447,9 +452,7 @@
       var px=info?info.px:0, py=info?info.py:0;
       for(i=0;i<st.ch.length;i++){ var C=st.ch[i]; if(!flooded(ctx,C.c)) continue;
         if((tx>=C.c.rect[0]&&tx<=C.c.rect[2]&&ty>=C.c.rect[1]&&ty<=C.c.rect[3]) || (info && inRect(px+dx*20,py+dy*20,C.c.rect,0))){
-          st.wetPush+=16;
-          if(st.wetPush>700 && !st.saidDeep && !ctx.busy() && !ctx.scene.showingMessage){ st.saidDeep=true; ctx.say(S('oasis.deep')); }
-          return false; } }
+          st.wetHit=true; return false; } }                                    // the line itself: tick, above
     },
     _spring:function(ctx,Mi){
       Mi.sprung=true; K.set(ctx,'mimic.'+Mi.x+'.'+Mi.y,true);

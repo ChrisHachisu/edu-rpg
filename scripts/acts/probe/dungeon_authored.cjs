@@ -22,11 +22,21 @@ const acts = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/acts-hifi/manife
 const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/acts-dungeons/manifest.json'), 'utf8'));
 const QUESTS = { whisperingWoodsCave: ['owlsLesson'], coastalReef: ['drakeCargo'], emberMines: ['flameCloak'], obsidianCavern: ['lunasProphecy'], oasisDepths: ['lunasMap'], scorchedRuins: ['ancientRelic'] };
 const CELL = 48;
+// A full run of an Act 1 dungeon that needs story progress to enter or cross (A1FIX 22 Dec): Crystal Cave opens after the
+// Giant Toad. STORY (22 Dec): its crystal walls are no longer seeded open: solveCrystals() reads the plaque and touches the
+// crystals in that order on every floor, on a seeded save and on the story playthrough's own record alike.
+const FULL_FLAGS = { crystalCave: { 'boss.giantToad.defeated': true } };
 const rows = [], shots = [];
 const rec = (dungeon, check, ok, note) => { const r = { dungeon, check, status: ok === true ? 'PASS' : ok === false ? 'FAIL' : String(ok), note: note === undefined ? '' : (typeof note === 'string' ? note : JSON.stringify(note)).slice(0, 700) };
   rows.push(r); console.log(`[${r.status}] ${dungeon}: ${check}${r.note ? ' -- ' + r.note : ''}`); flush(); return ok === true; };
 const flush = () => fs.writeFileSync(path.join(L.OUT, 'dungeon_authored.json'), JSON.stringify({ rows, shots }, null, 1));
-const nav = key => JSON.parse(fs.readFileSync(path.join(NAVDIR, key + '.json'), 'utf8'));
+const nav = key => { const N = JSON.parse(fs.readFileSync(path.join(NAVDIR, key + '.json'), 'utf8')), fl = man.floors[key];
+  // A1FIX (22 Dec): Crystal Cave's crystals are solid cells (a1-crystal-order: mapData tiles the mover refuses) but plan
+  // mechanic objects, so the export's grid has them as floor: take each crystal's cell, plus her sole radius, out of it.
+  for (const q of (fl && fl.mech) || []) if (q.kind === 'crystal') {
+    const c = N.cell, x0 = Math.floor((q.x * CELL - 12) / c), x1 = Math.floor(((q.x + 1) * CELL + 12) / c), y0 = Math.floor((q.y * CELL - 12) / c), y1 = Math.floor(((q.y + 1) * CELL + 12) / c);
+    for (let y = Math.max(0, y0); y <= y1 && y < N.rows.length; y++) N.rows[y] = N.rows[y].split('').map((v, x) => (x >= x0 && x <= x1 ? '0' : v)).join(''); }
+  return N; };
 
 // ---- in-page helpers -------------------------------------------------------------------------
 const PILOT = () => {
@@ -147,6 +157,35 @@ class Run {
     return this.ev(([vx, vy, ms]) => window.__D2P.push(vx, vy, ms), [vx, vy, ms]);
   }
   async tapPrompt() { const loc = this.page.locator('#a1mInteract.a1m-show').first(); const box = await loc.boundingBox().catch(() => null); if (!box) return false; await loc.tap({ timeout: 3000 }).catch(() => {}); await this.page.waitForTimeout(350); return true; }
+  // Crystal Cave's order puzzle, as a player does it: walk to the plaque by the wall, Read, take the order from the tablet
+  // that opens, then touch the crystals in that order. The wall is a real obstacle until then, so she never plans through it.
+  async solveCrystals(FL, N) {
+    const me = FL.mechanic, page = this.page, st = () => this.ev(() => window.__QOK_A1CRYSTAL__ && window.__QOK_A1CRYSTAL__.state());
+    await page.waitForFunction(() => { const A = window.__QOK_A1CRYSTAL__, s = A && A.state(); return s && (s.none || s.built); }, { timeout: 15000 }).catch(() => {});
+    let s = await st(); if (!s || !s.built) return { ok: false, why: 'module not set up', s }; if (s.solved) return { ok: true, why: 'already open' };
+    const c = N.cell, W = { ...N, rows: N.rows.map((row, gy) => row.split('').map((v, gx) => me.gate.some(([x, y]) => { const px = (gx + .5) * c, py = (gy + .5) * c;
+      return px >= x * CELL - 12 && px <= (x + 1) * CELL + 12 && py >= y * CELL - 12 && py <= (y + 1) * CELL + 12; }) ? '0' : v).join('')) };
+    const shown = () => this.ev(() => { const e = document.getElementById('a1cInteract'); return e && e.classList.contains('a1c-show') ? e.textContent : null; });
+    const pill = async want => { let t = null; for (let i = 0; i < 12 && !(t = await shown()); i++) await page.waitForTimeout(100);
+      if (t !== want) return t || 'no pill'; await page.locator('#a1cInteract').tap({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(350); return want; };
+    // up to a crystal from an open side: the nearest standable point square on it, then a push into it (nav() keeps her sole
+    // radius off a crystal, so approach()'s points beside the cell are not in the grid)
+    const touch = async q => { let g = null; for (const [dx, dy] of [[0, 1], [-1, 0], [1, 0], [0, -1]]) { const px = (q.x + .5 + dx) * CELL, py = (q.y + .5 + dy) * CELL;
+        g = await this.go(W, (gx, gy) => Math.hypot((gx + .5) * c - px, (gy + .5) * c - py) <= 14, { tol: 4 }); if (!g.ok || g.why !== 'arrived') continue;
+        await this.ev(([dx, dy]) => window.__D2P.push(dx, dy, 500, () => { const e = document.getElementById('a1cInteract'); return e && e.classList.contains('a1c-show') && e.textContent === 'Touch'; }), [-dx, -dy]);
+        if (await pill('Touch') === 'Touch') return { g, p: 'Touch' }; } return { g, p: await shown() }; };
+    const g0 = await this.go(W, this.nearCell(W, me.plaque[0], me.plaque[1], 0)); const p0 = await pill('Read');
+    const read = await this.ev(() => { const e = document.getElementById('a1cTablet'); return e ? [...e.querySelectorAll('.c')].map(x => x.dataset.kind) : null; });
+    await this.shot(`f${FL.floor || s.floor}-plaque`);
+    if (!read) return { ok: false, why: 'the plaque showed no order', g0, p0 };
+    await page.waitForTimeout(400); await page.locator('#a1cTablet').tap({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(200); await this.ev(() => window.__D2P.dismiss());
+    for (const color of read) { const q = me.crystals.find(z => z.color === color); if (!q) return { ok: false, why: 'the plaque names a colour the floor has not', read };
+      const { g, p } = await touch(q); s = await st();
+      if (p !== 'Touch' || !(s.solved || s.lit[me.crystals.indexOf(q)])) return { ok: false, why: `the ${color} crystal did not light`, g, p, s, read };
+      await this.ev(() => window.__D2P.dismiss()); }
+    await page.waitForTimeout(1600); await this.ev(() => window.__D2P.dismiss()); s = await st();
+    return { ok: !!s.solved, why: 'solved', read };
+  }
   async tapCrystal(i) { const loc = this.page.locator('#a1mCrystal [role=button]').nth(i); const box = await loc.boundingBox().catch(() => null); if (!box) return false; await loc.tap({ timeout: 3000 }).catch(() => {}); return true; }
   async fight(maxMs = 150000) {
     const page = this.page, t0 = Date.now(); let roundsN = 0, monster = null;
@@ -188,7 +227,7 @@ async function runDungeon(spec) {
     if (!LM) { rec(id, 'an overworld mouth (a portal-isle dungeon is entered from its isle: see its mech/ probe)', 'SKIP'); return; }
     // layout mode: the entrance locks of the bundle (Shadow Cave, Volcanic Forge, Magma Tunnels, and the Demon Castle's
     // four relics) are passed as a player who got there would
-    const seed = { mapId: 'overworld', x: LM.exit[0], y: LM.exit[1], activeQuests: QUESTS[id] || [], flags: layout ? { ...L.allFlags(), 'boss.sandGolem.defeated': true } : {},
+    const seed = { mapId: 'overworld', x: LM.exit[0], y: LM.exit[1], activeQuests: QUESTS[id] || [], flags: layout ? { ...L.allFlags(), 'boss.sandGolem.defeated': true } : (FULL_FLAGS[id] || {}),
       ...(layout ? { inventory: [{ itemId: 'herb', quantity: 5 }, { itemId: 'flameCloak', quantity: 1 }, { itemId: 'windbreakerStone', quantity: 1 },
         ...['excalibur', 'aegisOfDawn', 'galeShield', 'crownOfWisdom'].map(itemId => ({ itemId, quantity: 1 }))] } : {}) };
     const extra = mode === 'smoke' ? { 'qok-dungeons2-smoke': '1' } : mode === 'off' ? { 'qok-dungeons2': '0' } : {};
@@ -269,6 +308,9 @@ async function runDungeon(spec) {
         await R.shot(`f${f}-smoke`);
         for (const c of FL.assets.filter(a => a.kind === 'chest').slice(0, 1)) { const g = await R.go(N, R.nearCell(N, c.x, c.y, 16), { maxMs: 60000 }); if (g.ok) await R.shot(`f${f}-smoke-chest`); }
         continue; }
+
+      if (FL.mechanic && FL.mechanic.id === 'a1-crystal-order') { const sv = await R.solveCrystals(FL, N);
+        rec(id, `f${f}: the crystals touched in the plaque's order open the crystal wall`, sv.ok, sv); if (!sv.ok) return; }
 
       // save + Continue inside the floor (once, on the second floor)
       if (!resumeTest && f === Math.min(2, floors[floors.length - 1])) { resumeTest = true;
@@ -397,7 +439,9 @@ async function runDungeon(spec) {
           for (let ff = f; ff >= 1 && p.map === id; ff--) { const k2 = `${id}-f${ff}`, FF = man.floors[k2], NN = nav(k2); await page.evaluate(PILOT); await R.settle();
             const tgt = FF.assets.find(a => a.kind === (ff > 1 ? 'stairsUp' : 'mouth') && !a.extra); await R.ev(() => window.__D2P.dismiss());
             await R.go(NN, R.centreIn(NN, tgt.x, tgt.y), { maxMs: 180000, hold: 900 }); await page.waitForTimeout(1800); p = await L.pos(page); } }
-        rec(id, 'leaving after the boss returns her to the remapped overworld exit', p.map === 'overworld' && p.x === LM.exit[0] && p.y === LM.exit[1], { how, p });
+        // Crystal Cave (Act 1's last dungeon): the beaten serpent's way out is onward, to the Act 2 side (its toFloor 5 mouth)
+        const OUT = id === 'crystalCave' ? (acts.landmarks.find(l => l.mapId === id && l.toFloor === 5) || LM) : LM;
+        rec(id, 'leaving after the boss returns her to the remapped overworld exit' + (OUT !== LM ? ' (the Act 2 side)' : ''), p.map === 'overworld' && p.x === OUT.exit[0] && p.y === OUT.exit[1], { how, p, want: OUT.exit });
         await page.waitForTimeout(1500); await R.shot('exit-overworld');
       }
     }

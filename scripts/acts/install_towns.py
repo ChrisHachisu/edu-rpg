@@ -91,13 +91,13 @@ STRINGS.update({
         'ja': 'こうちのかいろうを きたに すすめば かざんのかじばに たどりつくぞ。ほのおのきょじんが まおうの りょうどへの みちを ふさいでいる！',
         'jaKanji': '高地の 回廊を 北に 進めば 火山の鍛冶場に たどり着くぞ。炎の巨人が 魔王の 領土への 道を 塞いでいる！'},
     'geo.npc.priestess': {
-        'en': 'The Aegis of Dawn is in the Celestial Vault to the south. But you need Excalibur first to break its seal!',
-        'ja': 'あけぼののイージスは みなみの てんくうのほこらに あるわ。でも ふういんを とくには エクスカリバーが いるの。',
-        'jaKanji': '暁のイージスは 南の 天空の祠に あるわ。でも 封印を 解くには エクスカリバーが いるの。'},
+        'en': 'The Aegis of Dawn is kept in the Twilight Realm. Its portal lies to the south of here.',
+        'ja': 'あけぼののイージスは トワイライトの くにに あるわ。ここから みなみの ポータルが いりぐちよ。',
+        'jaKanji': '暁のイージスは トワイライトの 国に あるわ。ここから 南の ポータルが 入口よ。'},
     'geo.npc.veteran': {
-        'en': 'Your grandmother used Excalibur and the Aegis of Dawn to seal Malachar. Find them before facing him! Excalibur is in a sanctum far to the southwest.',
-        'ja': 'むかし ばあさんが エクスカリバーと あけぼののイージスで まおうを ふういんしたぞ。なんせいの せいいきに エクスカリバーが ねむっている。',
-        'jaKanji': '昔 ばあさんが エクスカリバーと 暁のイージスで 魔王を 封印したぞ。南西の 聖域に エクスカリバーが 眠っている。'},
+        'en': 'Your grandmother used Excalibur and the Aegis of Dawn to seal Malachar. Find them before facing him! Excalibur sleeps in the Sunken Temple, far to the southwest.',
+        'ja': 'むかし おまえの おばあさんが エクスカリバーと あけぼののイージスで まおうを ふういんしたぞ。なんせいの こだいしんでんに エクスカリバーが ねむっている。',
+        'jaKanji': '昔 お前の おばあさんが エクスカリバーと 暁のイージスで 魔王を 封印したぞ。南西の 古代神殿に エクスカリバーが 眠っている。'},
 })
 
 # Quest repair text (autoloop 2026-11-23, track Q): asking lines for second quests and kanji reminder rows.

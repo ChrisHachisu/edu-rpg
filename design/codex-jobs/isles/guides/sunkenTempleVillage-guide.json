@@ -1,0 +1,57 @@
+{
+ "village": "sunkenTempleVillage",
+ "cells": 40,
+ "artPxPerCell": 30,
+ "worldPxPerCell": 16,
+ "scaleFromBundle": 2.5,
+ "exitCell": [
+  20.0,
+  39.5
+ ],
+ "startCell": [
+  20.0,
+  36.0
+ ],
+ "savePoint": [
+  20.0,
+  25.0
+ ],
+ "healer": [
+  7.5,
+  32.5
+ ],
+ "shopkeeper": [
+  31.25,
+  31.5
+ ],
+ "shopSpot": [
+  31.25,
+  33.5
+ ],
+ "villager": [
+  30.0,
+  13.0
+ ],
+ "bundle": {
+  "healer": [
+   3,
+   12
+  ],
+  "shopkeeper": [
+   12,
+   12
+  ],
+  "villager": [
+   12,
+   5
+  ],
+  "save": [
+   8,
+   10
+  ],
+  "exit": [
+   8,
+   15
+  ]
+ }
+}

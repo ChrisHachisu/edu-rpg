@@ -234,6 +234,7 @@
   function caught(ctx, list) {
     var S = ctx.state, K = S.K, sc = ctx.scene, i;
     S.busy = true; S.battles = (S.battles || 0) + 1;
+    for (i = 0; i < S.M.guards.length; i++) S.M.guards[i].seen = 0;
     for (i = 0; i < list.length; i++) K.setFlag(ctx, 'gone.' + list[i].id, true);     // gone for good from this moment (a save in the box keeps it)
     var m = S.monster || K.monsterFor(ctx, 'demon');
     var go = function () {                                                     // the guard stands in its light until the battle takes the screen
@@ -288,6 +289,21 @@
     return inside;
   }
   function cmodel(ctx, M) { var P = ctx.mechanic.params || {}; M.Rpx = ((P.coneRangeTiles || 6) + 0.5) * T; M.half = (P.coneHalfAngleDeg || 40) * Math.PI / 180; M.ring = (P.contactRadius || 1) * 0.85 * T; M.cones = true; return M; }
+  // The moment before "seen" (22 Dec 2026, kid timing). In the two-wide corridors the light comes at her at up to 390 px/s and
+  // her phone shows only 195 px ahead: a grade-1 child (0.7 s to react) was in it before she could stop, so every guard caught
+  // her whatever she did (guard-kid.unit.cjs). So a guard needs a moment to be sure: its light reddens and a "!" grows over its
+  // head while she stands in it, and it catches her only when that is full; out of the light it calms down again. The field
+  // of view itself is the same for everyone. Touching the guard is still caught at once. By school grade; no grade or
+  // localStorage 'qok-kid-timing' = '0': no moment, as before.
+  var NOTICE = { young: 1000, mid: 850, high: 700 };                         // 22 Dec, rendered child runs: mid was 700, high 400: an about-turn throws the light 6 tiles at once, and even a grade-6 child was caught in 8 of 12 floors
+  function noticeMs() { var KT = window.__QOK_KIDTIME__, t = null; try { t = KT && KT.tier ? KT.tier() : null; } catch (e) {} return (t && NOTICE[t]) || 0; }
+  function mix(a, b, u) { var r = 0, i; for (i = 0; i < 24; i += 8) { var p = (a >> i) & 255, q = (b >> i) & 255; r |= Math.round(p + (q - p) * u) << i; } return r; }
+  function alertTex(sc, K) {
+    return K.canvasTex(sc, 'd2b_alert', 28, 40, function (g) {
+      g.lineJoin = 'round'; g.lineCap = 'round';
+      [['#3a0c08', 13], ['#ffffff', 9], ['#e8361e', 5.5]].forEach(function (q) { g.strokeStyle = q[0]; g.lineWidth = q[1]; g.beginPath(); g.moveTo(14, 8); g.lineTo(14, 22); g.moveTo(14, 32); g.lineTo(14, 32.1); g.stroke(); });
+    });
+  }
   // the live guards that see the sole point (px, py) at a fractional tick
   function seesAt(ctx, M, tick, px, py) {
     var out = [], i; for (i = 0; i < M.guards.length; i++) { var g = M.guards[i]; if (g.gone) continue; if (inPoly(visionPoly(ctx, M, g, tick), px, py)) out.push(g); }
@@ -316,14 +332,15 @@
       var body = ctx.own(sc.add.image(0, 0, key).setOrigin(0.5, 0.92)), sh = ctx.own(sc.add.ellipse(0, 0, 34, 12, 0x000000, 0.3).setDepth(ctx.depth.object));
       var sc0 = 62 / Math.max(1, body.height || 62); body.setScale(sc0);
       var e = S.spr.g[g.id] = { body: body, shadow: sh, lamp: ctx.own(sc.add.image(0, 0, lanternTex2(sc, K)).setOrigin(0.5, 0)), scale: sc0 };
-      e.halo = ctx.own(sc.add.image(0, 0, haloTex(sc, K)).setAlpha(0.8)); try { e.halo.setBlendMode(1); } catch (x) {} }
+      e.halo = ctx.own(sc.add.image(0, 0, haloTex(sc, K)).setAlpha(0.8)); try { e.halo.setBlendMode(1); } catch (x) {}
+      e.alert = ctx.own(sc.add.image(0, 0, alertTex(sc, K)).setOrigin(0.5, 1).setDepth(12).setVisible(false)); }
   }
   function cpaint(ctx) {
     var S = ctx.state, M = S.M, K = S.K, sc = ctx.scene; if (!S.spr) { cbuild(ctx); if (!S.spr) return; }
     var v = null; try { v = sc.cameras.main.worldView; } catch (x) {}
     var L = S.spr.light, E = S.spr.edge, ms = S.tick * S.ms, i; L.clear(); E.clear(); S.vis = {};
     for (i = 0; i < M.guards.length; i++) { var g = M.guards[i], e = S.spr.g[g.id]; if (!e) continue;
-      if (g.gone) { e.body.setVisible(false); e.shadow.setVisible(false); e.lamp.setVisible(false); e.halo.setVisible(false); continue; }
+      if (g.gone) { e.body.setVisible(false); e.shadow.setVisible(false); e.lamp.setVisible(false); e.halo.setVisible(false); e.alert.setVisible(false); continue; }
       var poly = visionPoly(ctx, M, g, S.tick), x = poly.eye[0], y = poly.eye[1], ang = poly.eye[2], ca = Math.cos(ang), sa = Math.sin(ang);
       var t0 = Math.floor(S.tick), a = ((t0 % M.period) + M.period) % M.period, p = g.seq[a], q = g.seq[(a + 1) % M.period];
       var bob = (p[0] !== q[0] || p[1] !== q[1]) ? Math.abs(Math.sin(S.tick * Math.PI)) * 3 : 0;
@@ -332,15 +349,17 @@
       e.lamp.setPosition(x + ca * 18 + (Math.abs(sa) > 0.5 ? 14 : 0), y - 26 + sa * 6 - bob); e.lamp.setDepth(e.body.depth + (sa < -0.5 ? -0.05 : 0.05));
       var fl = 1.05 + 0.035 * Math.sin(ms * 0.011 + i * 2.1) + 0.02 * Math.sin(ms * 0.029 + i);
       e.halo.setPosition(e.lamp.x, e.lamp.y + 21).setDepth(e.lamp.depth - 0.02).setScale(0.86 * fl).setAlpha(0.8 * fl - 0.1);
+      var al = S.notice ? Math.min(1, (g.seen || 0) / S.notice) : 0;               // how sure it is that it sees her
+      e.alert.setVisible(al > 0.02); if (al > 0.02) e.alert.setPosition(x, y - 44 - bob).setScale(0.55 + 0.6 * al).setAlpha(0.55 + 0.45 * al);
       S.vis[g.id] = poly;                                                      // the polygon drawn is the polygon tested (tick)
       var minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9, k; for (k = 0; k < poly.length; k++) { minx = Math.min(minx, poly[k][0]); maxx = Math.max(maxx, poly[k][0]); miny = Math.min(miny, poly[k][1]); maxy = Math.max(maxy, poly[k][1]); }
       if (v && (minx > v.right || maxx < v.x || miny > v.bottom || maxy < v.y)) continue;
       // the light: the whole polygon, then the same rays shortened to 2/3 and 1/3 on top (brighter near the eyes)
       var pt = function (s) { return poly.map(function (q2) { var dx = q2[0] - x, dy = q2[1] - y; return { x: x + dx * s, y: y + dy * s }; }); };
-      L.fillStyle(0xffc850, 0.30 * fl); L.fillPoints(pt(1), true);                  // 0.20 read too faint in the 10 Dec clip
+      L.fillStyle(mix(0xffc850, 0xff4a28, al), (0.30 + 0.10 * al) * fl); L.fillPoints(pt(1), true);                  // 0.20 read too faint in the 10 Dec clip
       L.fillStyle(0xffd060, 0.08 * fl); L.fillPoints(pt(0.66), true);
       L.fillStyle(0xffe080, 0.07 * fl); L.fillPoints(pt(0.36), true);
-      E.lineStyle(2, 0xffe6a0, 0.8); E.strokePoints(pt(1), true, true);    // the cone's exact edge
+      E.lineStyle(2 + al, mix(0xffe6a0, 0xff6a40, al), 0.8); E.strokePoints(pt(1), true, true);    // the cone's exact edge
     }
     S.drawnAt = S.tick;
   }
@@ -348,14 +367,29 @@
     var S = ctx.state, K = S.K;
     S.tick = K.clock(ctx, dt, S.M.period, S.ms);
     cpaint(ctx);
+    S.notice = noticeMs();
     if (S.grace > 0) { S.grace -= dt; return; }
     if (S.busy || !K.onField(ctx)) return;
     var s = K.soles(ctx); if (!s) return;
-    var who = [], polys = [], i; for (i = 0; i < S.M.guards.length; i++) { var g = S.M.guards[i]; if (g.gone) continue;
-      var poly = (S.vis && S.drawnAt === S.tick && S.vis[g.id]) || visionPoly(ctx, S.M, g, S.tick); if (inPoly(poly, s.x, s.y)) { who.push(g); polys.push(poly); } }
-    if (who.length) { S.seenAt = [s.x, s.y]; S.seenPolys = polys; S.seenDrawn = S.drawnAt === S.tick; caught(ctx, who); }
+    var who = [], polys = [], i, sure = false, d0 = Math.min(dt, 100); for (i = 0; i < S.M.guards.length; i++) { var g = S.M.guards[i]; if (g.gone) continue;
+      var poly = (S.vis && S.drawnAt === S.tick && S.vis[g.id]) || visionPoly(ctx, S.M, g, S.tick); if (inPoly(poly, s.x, s.y)) { who.push(g); polys.push(poly); g.seen = (g.seen || 0) + d0;
+        var eye = poly.eye; if (g.seen >= S.notice || Math.hypot(eye[0] - s.x, eye[1] - s.y) < S.M.ring * 0.8) sure = true; }
+      else g.seen = Math.max(0, (g.seen || 0) - d0 * 0.8); }
+    if (sure) { S.seenAt = [s.x, s.y]; S.seenPolys = polys; S.seenDrawn = S.drawnAt === S.tick; caught(ctx, who); }
+  }
+  // the wall glide (snag-slide.js) asks before it bends her stick: no guard's cone, grown by 14 px, may touch the spot now or
+  // within the next 0.4 s, so the glide never carries her into a light she did not walk into herself.
+  function snagOk(ctx, sx, sy) {
+    var S = ctx.state; if (!S || !S.ok || !S.M.cones) return true;
+    if (S.busy) return false;
+    for (var i = 0; i < S.M.guards.length; i++) { var g = S.M.guards[i]; if (g.gone) continue;
+      for (var k = 0; k < 3; k++) { var o = pose(S.M, g, S.tick + k * 200 / S.ms), dx = sx - o[0], dy = sy - o[1]; if (dx * dx + dy * dy > (S.M.Rpx + 14) * (S.M.Rpx + 14)) continue;
+        var poly = visionPoly(ctx, S.M, g, S.tick + k * 200 / S.ms);
+        for (var a = 0; a < 5; a++) if (inPoly(poly, sx + [0, 14, -14, 0, 0][a], sy + [0, 0, 0, 14, -14][a])) return false; } }
+    return true;
   }
   D.register('guard-lanterns', {
+    snagOk: snagOk,
     logic: { seq: seq, litCells: litCells, model: model, seenBy: seenBy, litBy: litBy, conesOn: conesOn, pose: pose, visionPoly: visionPoly, inPoly: inPoly, rayLen: rayLen, seesAt: seesAt, cellSeen: cellSeen },
     load: function (ctx) { ready(ctx); },
     unload: function (ctx) {                                                   // the pools' own textures (three per guard, named for this floor) go with the floor; a return draws them again

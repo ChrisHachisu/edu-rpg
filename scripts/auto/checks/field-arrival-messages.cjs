@@ -13,6 +13,9 @@
 const path = require('path'), fs = require('fs');
 const F = require('./field-lib.cjs');
 const IDS = Object.keys(F.DMAN.dungeons).filter(id => F.DMAN.dungeons[id].enabled !== false);
+// The owner kept these four one-time rule lines (23 Dec 2026, card "Keep them"): floor 1 only, that dungeon's own line only.
+const RULE = Object.fromEntries([['frozenLake', 'ice'], ['stormNest', 'gust'], ['volcanicForge', 'forge'], ['voidRift', 'blocks']].map(([id, k]) => [id,
+  new RegExp(`'d2\\.hint\\.${k}': \\{\\s*en: '([^']+)'`).exec(fs.readFileSync(path.join(__dirname, '../../../public/acts-dungeons/modules/kit-b.js'), 'utf8'))[1]]));
 const STALE = [/Hieroglyphs cover the floor/i, /tread only the/i, /ヒエログリフ/, /グリフだけを/];
 
 if (!process.argv.includes('--child')) {
@@ -49,6 +52,7 @@ if (!process.argv.includes('--child')) {
         row.msgs = (await F.messages(page)).filter(m => m.map === id).map(m => m.t);
         if (row.signs.length) row.signText = await page.evaluate(id => { const q = window.__QOK; const k = `dungeon.${id}.plaque`; const t = q.Z(k); return t && t !== k ? t : q.Z('dungeon.plaqueDefault'); }, id);
         const stale = row.msgs.filter(t => STALE.some(r => r.test(t)));
+        if (n === 1 && RULE[id]) { F.ok(row.msgs.length === 1 && row.msgs[0].replace(/\s+/g, ' ') === RULE[id], `${id} floor 1: its one-time rule line`, JSON.stringify(row.msgs)); row.rule = row.msgs; row.msgs = []; }
         F.ok(p.map === id && !row.msgs.length, `${id} floor ${n}: no arrival banner`, row.msgs.length ? (stale.length ? 'STALE old-mechanic banner: ' : 'banner: ') + JSON.stringify(row.msgs).slice(0, 300) : `quiet (at ${p.map} ${p.floor}F)`);
         if (row.signText) F.info(`${id} floor ${n} sign text`, JSON.stringify(row.signText));
       } catch (e) { F.ok(false, `${id} floor ${n}`, String(e).slice(0, 200)); }

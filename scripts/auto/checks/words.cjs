@@ -363,7 +363,7 @@ async function main(page) {
 
   // ja-kana: the hero creation screen itself, from an empty title (real taps)
   if (GROUP === 'ja-kana') {
-    await page.evaluate(() => localStorage.clear());
+    await page.evaluate(() => { localStorage.clear(); localStorage.setItem('qok-kana-mode', '1'); });   // kana-only now lives behind this switch (Chris, 10 Dec)
     await page.reload({ waitUntil: 'load' }); await L.toTitle(page); await page.waitForTimeout(1000);
     if (await page.evaluate(() => window.__QOK.loc() !== 'ja')) { await tap(page, '[data-act="titleLang"]'); await page.waitForTimeout(800); }   // English -> 日本語
     await tap(page, '[data-act="titleSlots"]', 2500); await page.waitForTimeout(900);                // はじめる
@@ -378,7 +378,7 @@ async function main(page) {
   // sources (source reads, said on the line)
   if (GROUP === 'en') {
     const ad = await get(base + 'act1-hifi/adapter.js');
-    rec('(g) the elder\'s two direction lines in adapter.js send the hero south to the Misty Grotto, not to a Darkfang Grotto', /"Head south to the Misty Grotto first\./.test(ad) && /Head south toward the Misty Grotto\./.test(ad) && !/Head south (to|toward) the Darkfang/.test(ad), 'source read');
+    rec('(g) the elder\'s two direction lines in adapter.js send the hero south to Millbrook and Professor Sage first, where the compass points (the Misty Grotto comes later), not to a Darkfang Grotto', /"Go south to Millbrook first, and talk to Professor Sage\./.test(ad) && /First talk to Professor Sage in Millbrook, to the south\./.test(ad) && !/south (to|toward) the Darkfang/.test(ad), 'source read');
     const uo = await get(base + 'ui-overhaul.js');
     rec('(d) W13 defeat note (source of ui-overhaul.js renderDefeat) says the HP is full in words a child reads', !/HPは ぜんかい/.test(uo) && /HPは まんたんに/.test(uo), 'source read');
     const rule = /o === "sandGolem" && \(tt\.player\.addItem\("sandstormCloak", 1\), tt\.player\.addItem\("flameCloak", 1\)/.test(info.src) && /Defeat the Sand Golem in the Desert Tomb to claim the Magma Cloak/.test(Zv('overworld.magmaBlocked') || '');

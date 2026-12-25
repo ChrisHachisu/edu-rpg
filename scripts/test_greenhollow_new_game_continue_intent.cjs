@@ -374,6 +374,10 @@ async function main() {
     await ngPage.waitForFunction(() => window.__QOK_COVER__?.phase?.() === 'active', { timeout: 25_000 });
     await ngPage.evaluate(() => window.__PHASER_GAME__.scene.start('VictoryScene'));
     await ngPage.waitForFunction(() => window.__PHASER_GAME__.scene.isActive('VictoryScene'), { timeout: 10_000 });
+    // the closing story comes first; Escape skips it to the result card, whose first choice is New Game+
+    await ngPage.waitForSelector('[data-act="endSkip"]', { timeout: 10_000 });
+    await ngPage.keyboard.press('Escape');
+    await ngPage.waitForSelector('[data-act="victoryNgPlus"]', { timeout: 10_000 });
     await ngPage.keyboard.press('Enter');
     await ngPage.waitForSelector('[data-act="introStart"]', { timeout: 15_000 });
     const ngTitle = await ngPage.evaluate(() => {

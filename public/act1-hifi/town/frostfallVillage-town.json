@@ -1,0 +1,121 @@
+{
+ "_comment": "frostfallVillage: installed by scripts/acts/install_isles.py from village-frostfallVillage-try1.png. People borrow frostwatch sheets until the village has its own.",
+ "id": "frostfallVillage",
+ "nameKey": "map.frostfallVillage",
+ "screen": "town/frostfallVillage-screen.png",
+ "walkable": "town/frostfallVillage-walkable.json",
+ "cells": 40,
+ "artPxPerCell": 30,
+ "worldPxPerCell": 16,
+ "startCell": [
+  20.0,
+  36.0
+ ],
+ "savePoint": [
+  20.0,
+  25.0
+ ],
+ "exit": {
+  "cell": [
+   20.0,
+   39.5
+  ],
+  "targetMapId": "frostfallPeaks",
+  "toX": 10,
+  "toY": 21,
+  "axis": "south",
+  "note": "the road cell south of the isle village tile (10,20)"
+ },
+ "shopId": "frostfallVillage",
+ "shopCounter": [
+  32.35,
+  33.5
+ ],
+ "npcs": [
+  {
+   "id": "healer",
+   "dialogueKey": "npc.healer",
+   "nameKey": "npc.healer.name",
+   "sheet": "town/npc/frostwatch-healer-4x3-64.png",
+   "cell": [
+    7.5,
+    32.5
+   ],
+   "mapsTs": [
+    3,
+    12
+   ],
+   "name": "Healer"
+  },
+  {
+   "id": "frostSage",
+   "dialogueKey": "npc.frostSage",
+   "nameKey": "npc.frostSage.name",
+   "sheet": "town/npc/frostwatch-frostElder-4x3-64.png",
+   "cell": [
+    30.0,
+    13.0
+   ],
+   "mapsTs": [
+    12,
+    5
+   ],
+   "name": "Frost Sage"
+  },
+  {
+   "id": "shopkeeper",
+   "dialogueKey": "npc.shopkeeper",
+   "nameKey": "npc.shopkeeper.name",
+   "sheet": "town/npc/frostwatch-shopkeeper-4x3-64.png",
+   "cell": [
+    32.35,
+    32.1
+   ],
+   "mapsTs": [
+    12,
+    12
+   ],
+   "name": "Shopkeeper"
+  }
+ ],
+ "doors": [
+  {
+   "id": "healer",
+   "cell": [
+    7.5,
+    32.5
+   ]
+  },
+  {
+   "id": "shop",
+   "cell": [
+    32.35,
+    33.5
+   ]
+  }
+ ],
+ "occluders": [
+  {
+   "id": "shop-counter",
+   "baseY": 32.15,
+   "polygon": [
+    [
+     31.2,
+     31.55
+    ],
+    [
+     33.1,
+     31.55
+    ],
+    [
+     33.1,
+     32.8
+    ],
+    [
+     31.2,
+     32.8
+    ]
+   ]
+  }
+ ]
+}

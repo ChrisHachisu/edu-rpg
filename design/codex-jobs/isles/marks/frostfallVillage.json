@@ -1,0 +1,7 @@
+{
+ "_comment": "Filled in by eye from village-frostfallVillage-try1. The painting has no save crystal in its square, so the game's own save-point prop is set into the picture just above the save spot, and its base is solid.",
+ "saveCrystal": {"sprite": "public/props/dqprop-save-point-128.png", "baseCell": [20.0, 24.3], "heightCells": 3.4},
+ "shopkeeper": [32.35, 32.1],
+ "shopSpot": [32.35, 33.5],
+ "counterBand": [31.2, 31.55, 33.1, 32.8]
+}

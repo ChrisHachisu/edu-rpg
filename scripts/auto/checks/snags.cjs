@@ -46,6 +46,11 @@ const SAFETY = process.env.SNAGS_SAFETY === '1';   // SNAGS_SAFETY=1 (debug): on
 const S2 = JSON.parse(fs.readFileSync(path.join(F.ROOT, 'scripts/auto/snags/sites-s2.json'), 'utf8'));
 const S2_TRACE = process.env.SNAGS_TRACE || null;                              // a folder: every safety walk's positions are written there (evidence)
 const ACT1 = (SITES.act1 && SITES.act1.floors) || {};
+// A1FIX (22 Dec): the Act 1 sites (sites.json act1, sites-s2.json Act 1 entries) are on the acts-dungeons Act 1 floors
+// (A1D2, the game's default since 11 Dec): five floors, Crystal Cave B2F among them, lips of the three sizes plus a
+// 'door' class (a lip in a doorway). Those floors run as authored floors (the dungeon hook's ctx), the glide asked by
+// the mover itself (a1live). A1D2=0 (the old floors) is not what these sites were chosen on: not supported.
+const A1OLD = process.env.A1D2 === '0';
 const DV = { E: [1, 0], W: [-1, 0], S: [0, 1], N: [0, -1] }, FACE = { E: 2, W: 1, S: 0, N: 3 };
 
 async function seed(page, key, ls) {
@@ -220,7 +225,7 @@ const STALL = 6;   // frames she may stand at a lip before the glide carries her
   try {
     for (const key of keys) {
       const A1 = !!ACT1[key], S = A1 ? ACT1[key] : SITES.floors[key], s = await seed(page, key);
-      if (!F.ok(s.ok && (A1 ? !s.live.authored : s.live.authored), `${key}: reached (Continue on the floor)`, `at ${s.pos.map} ${s.pos.floor}F${A1 ? ' (Act 1: the mover alone, no mechanic)' : ''}`)) continue;
+      if (!F.ok(s.ok && (A1 && A1OLD ? !s.live.authored : s.live.authored), `${key}: reached (Continue on the floor)`, `at ${s.pos.map} ${s.pos.floor}F${A1 ? ' (Act 1 on the acts-dungeons floor: the mover\'s own glide, a1live)' : ''}`)) continue;
       if (SAFETY) { await s2Floor(page, key); continue; }
       if (A1) F.ok(s.live.api && s.live.on && s.live.a1 && s.live.a1live, `${key}: the wall glide is live in the mover (Act 1)`, JSON.stringify(s.live));
       else F.ok(s.live.api && s.live.on && s.live.wrapped, `${key}: the wall glide is live on this floor's mechanic (${s.live.mech})`, JSON.stringify(s.live));
@@ -287,8 +292,11 @@ const STALL = 6;   // frames she may stand at a lip before the glide carries her
       const hb = s2.haz.filter(q => !q.ok), kinds = {}; for (const q of s2.haz) kinds[q.e.kind] = (kinds[q.e.kind] || 0) + 1;
       const hf = q => `${q.e.key} ${q.e.zone} (soles ${q.e.start.map(Math.round)}, push ${q.e.deg} deg): ${q.gi >= 0 ? 'in the zone at frame ' + q.gi : 'never in the zone'} with the glide (${q.bent} bent), ${q.ui >= 0 ? 'in it at frame ' + q.ui : 'never in it'} with the glide out; ends ${q.gEnd.map(v => v.toFixed(1))} against ${q.uEnd.map(v => v.toFixed(1))}`;
       const pil = s2.haz.find(q => q.e.pillar);
-      if (pil || !ONLY) F.ok(!!pil && pil.ok, 'safety (b), the Demon Barracks 1F pillar (north into its south face, near its east end): the glide does not slide her into the lit column', pil ? hf(pil) : 'not walked');
-      F.ok(hb.length === 0 && (ONLY || s2.haz.length >= 31), `safety (b): beside a trigger zone the walk with the glide reaches no zone the walk without it does not (${s2.haz.length} places: ${Object.keys(kinds).map(k => kinds[k] + ' ' + k).join(', ')})`,
+      // 22 Dec 2026: the re-planned Demon Barracks (two-wide corridors) has no pillars, so sites-s2.json may name no pillar place
+      const pilWant = (S2.hazard || []).some(e => e.pillar);
+      if (pilWant && (pil || !ONLY)) F.ok(!!pil && pil.ok, 'safety (b), the Demon Barracks 1F pillar (north into its south face, near its east end): the glide does not slide her into the lit column', pil ? hf(pil) : 'not walked');
+      else if (!pilWant) F.info('safety (b), the Demon Barracks 1F pillar', 'no pillar place in sites-s2.json (the 22 Dec barracks floors have no pillars)');
+      F.ok(hb.length === 0 && (ONLY || s2.haz.length >= (S2.hazard || []).length), `safety (b): beside a trigger zone the walk with the glide reaches no zone the walk without it does not (${s2.haz.length} places: ${Object.keys(kinds).map(k => kinds[k] + ' ' + k).join(', ')})`,
         hb.length ? `${hb.length} of ${s2.haz.length} reached one: ` + hb.slice(0, 5).map(hf).join(' | ') : `${s2.haz.length} places, none reached`);
       for (const act of Object.keys(S2.pushes).sort()) { const l = s2.push[act] || [], bad = l.filter(q => !q.ok), worst = l.reduce((a, q) => q.top > a.top ? q : a, { top: 0 });
         if (!l.length && ONLY) continue;

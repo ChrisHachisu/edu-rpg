@@ -11,6 +11,7 @@
   32.5,
   57.0
  ],
+ "saveCrystal": [34.53, 41.96],
  "savePoint": [
   34.53,
   42.66
@@ -83,6 +84,23 @@
    ],
    "name": "Mercenary",
    "text": "Word is there's a Bandit Lord hiding somewhere far to the east. His hideout is off any known road — you'd have to explore the eastern cliffs to find it. Watch the floors in there: pressure plates and tripwires guard hidden rooms."
+  },
+  {
+   "id": "survivor",
+   "cellNote": "2026-12-22: the bundle's Ruins Camp has him (npc.survivor, trip wires in the Bandit Hideout); the painted town had left him out. On the sand beside the road in, clear of the save spot. Sheet borrowed from Cinderwatch's scout: hood and scarf.",
+   "dialogueKey": "npc.survivor",
+   "nameKey": "npc.survivor.name",
+   "sheet": "town/npc/cinderwatch-ashScout-4x3-64.png",
+   "cell": [
+    28.7,
+    51.5
+   ],
+   "mapsTs": [
+    5,
+    7
+   ],
+   "name": "Survivor",
+   "text": "I barely escaped the Bandit Hideout. Listen: the place is full of trip wires and spikes. When a wire glints, walk to the peg at its end and tap \"Cut trip wire\". And keep off the spikes!"
   },
   {
    "id": "shopkeeper",

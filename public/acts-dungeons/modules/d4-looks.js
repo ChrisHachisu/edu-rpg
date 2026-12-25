@@ -23,7 +23,7 @@
         light), and Act 1's wall crystal and the Sunken Cellar plaque while they lie outside her
         light. The room is not made brighter.
      4. BOSS ON THE FIELD, alternative look (DA-06, DB-01, DC-16, DC-01). OFF by default.
-        localStorage 'qok-boss-field' = 'art': the boss's own battle painting stands on the field
+        localStorage 'qok-boss-field' = 'ball' brings the old smoke ball back; by default the boss's own battle painting stands on the field
         in place of the smoke ball: about 1.6 hero heights, soft contact shadow, idle bob. It
         follows the engine's ball sprite frame by frame (position, depth, the defeat tween), so
         it sorts against her and vanishes exactly as the ball does.
@@ -35,7 +35,7 @@
   if(window.__QOK_D4LOOKS__) return;
   var TILE=48, FOGF=6, FOG_SOFT=16;                          // dq-tiles.js updateFog: 6 screen px per fog px, falloff 16 fog px each side of the radius
   function ls(k){ try{ return window.localStorage.getItem(k); }catch(e){ return null; } }
-  var ON=ls('qok-d4-looks')!=='0', BOSS_ART=ls('qok-boss-field')==='art';
+  var ON=ls('qok-d4-looks')!=='0', BOSS_ART=ls('qok-boss-field')!=='ball';
   var LINEAR=(window.Phaser&&Phaser.Textures&&Phaser.Textures.FilterMode)?Phaser.Textures.FilterMode.LINEAR:0;
   var S={ scene:null, key:null, ctx:null, objs:[], glare:[], mouths:[], edges:0, rims:[], boss:{}, frame:0, plaque:null, err:null, tex:[] };   // tex: this floor's own textures (removed with it)
 
@@ -124,7 +124,7 @@
       if(m.kind==='mouth2' && m.sealedUntil==='bossDefeated' && !bossDown) continue;    // a rock fall stands in it: no daylight
       k=m.side||'down'; if(k==='south') k='down'; if(k==='north') k='up'; if(k==='west') k='left'; if(k==='east') k='right';
       var dist=(k==='down')?H-1-m.y:(k==='up')?m.y:(k==='left')?m.x:W-1-m.x;
-      if(dist>1) continue;                                   // a mouth deep inside the map is a painted bay, not an edge
+      if(dist>2) continue;                                   // a mouth deep inside the map is a painted bay, not an edge (two rows in, Demon Barracks 1F: its corridor is painted on to the edge)
       (by[k]=by[k]||[]).push(m); }
     for(k in by){ var c=by[k], lo=1e9, hi=-1e9, vert=(k==='down'||k==='up');
       for(i=0;i<c.length;i++){ var v=vert?c[i].x:c[i].y; if(v<lo) lo=v; if(v>hi) hi=v; }
@@ -203,7 +203,7 @@
   }
   function rimsTick(sc){
     for(var i=S.rims.length-1;i>=0;i--){ var e=S.rims[i], t=e.target, im=e.img;
-      if(!alive(t) || !alive(im)){ kill(im); if(t) t.__d4rim=null; S.rims.splice(i,1); continue; }
+      if(!alive(t) || !alive(im)){ kill(im); if(t && t.__d4rim===e) t.__d4rim=null; S.rims.splice(i,1); continue; }   // (only its own: a new rim may already stand in its place, and forgetting that one drew the rim twice)
       if(e.fixed){ var dk=fogT(sc,im.x,im.y); im.setAlpha(e.base*dk).setVisible(dk>0.03); e.alpha=im.alpha; continue; }
       var R=e.R, k=(t.displayHeight||1)/R.h, fx=t.flipX?-1:1;
       var ox=t.originX, oy=t.originY; if(t.flipX) ox=1-ox;
@@ -244,7 +244,7 @@
 
   // ---- 4. the boss on the field: its own battle painting (qok-boss-field=art) -------------------
   var A1BOSS={ sunkenCellar:'giantCrab', coastalReef:'coralTitan', mistyGrotto:'giantToad', whisperingWoodsCave:'mosswarden' };
-  var BALL_TEX='a1dasset_boss', BALL_SCALE=2.2, ART_H=256, ART_HEROES=1.6, bossReq={};
+  var BALL_TEX='a1dasset_boss', BALL_SCALE=2.2, ART_H=256, ART_HEROES=1.6, ART_FULL={ crystalHydra:1.36 }, bossReq={};   // ART_FULL: a whole figure where the art used to be a bust, so its heads keep their size
   function bossIdFor(sc){
     var id=sc.currentMapId, D=window.__QOK_DNG2__, m=null; try{ m=D&&D.manifest&&D.manifest(); }catch(e){}
     var d=m&&m.dungeons&&m.dungeons[id]; return (d&&d.bossId)||A1BOSS[id]||null;
@@ -286,7 +286,7 @@
     var tk=bossTex(sc,bossId), sk=shadowTex(sc); if(!tk||!sk) return;                         // still loading: the ball stays
     for(i=0;i<balls.length;i++){ var b=balls[i], id=b.__d4id||(b.__d4id='b'+(++bossTick.n)), f=B[id];
       if(!f){
-        var hh=heroHeight(sc)*ART_HEROES, art=sc.add.image(b.x,b.y,tk).setOrigin(0.5,1), sh=sc.add.image(b.x,b.y,sk).setOrigin(0.5,0.5).setDepth(3.05);
+        var hh=heroHeight(sc)*ART_HEROES*(ART_FULL[bossId]||1), art=sc.add.image(b.x,b.y,tk).setOrigin(0.5,1), sh=sc.add.image(b.x,b.y,sk).setOrigin(0.5,0.5).setDepth(3.05);
         var s0=hh/ART_H; art.__d4='boss:art'; sh.__d4='boss:shadow';
         f=B[id]={ball:b,art:art,shadow:sh,s0:s0,y0:b.y,sw:Math.max(40,art.width*s0*0.78),t0:Date.now(),bossId:bossId,h:hh};
       }

@@ -272,6 +272,7 @@
       var sc=ctx.scene, st=ctx.state, i, j; if(!st.lanes) return;
       if(!K.onField(ctx)) return;
       if(st.note && !ctx.busy()){ var n=st.note; st.note=null; ctx.say(K.S(n)); return; }
+      if(!st.blown && window.__QOK_D2KIT_B__ && window.__QOK_D2KIT_B__.hintOnce(ctx,'d2.hint.gust',dt)) return;
       if(sc.showingMessage) return;                                      // the world waits while she reads
       dt=Math.min(dt,100); st.t+=dt; if(st.grace>0) st.grace-=dt;
       var t=st.t/TICK, g=st.fx, tg=st.tint, cam=sc.cameras.main, v=cam.worldView, vx0=v.x-60, vx1=v.x+v.width+60, vy0=v.y-60, vy1=v.y+v.height+60;

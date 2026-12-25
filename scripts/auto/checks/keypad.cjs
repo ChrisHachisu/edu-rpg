@@ -27,11 +27,11 @@
 // groups: flow g6 g1 off. UI_SHOTS=<dir> writes JPEG screenshots.
 const U = require('./_uilib.cjs');
 const { L, rec, tap, shot } = U;
-const GROUP = U.runGroups(__filename, ['flow', 'g6', 'g1', 'off'], 'keypad');
+const GROUP = U.runGroups(__filename, ['flow', 'g6', 'g1', 'off', 'timer', 'pick'], 'keypad');
 
 async function st(page) {
   return page.evaluate(() => { const g = window.__PHASER_GAME__, b = g.scene.getScene('BattleScene'), q = b && b.quizQuestion;
-    return { on: g.scene.isActive('BattleScene'), phase: b && b.phase, kp: !!document.querySelector('#qok-ui .kpad'), choices: document.querySelectorAll('[data-act="quizAns"]').length,
+    return { on: g.scene.isActive('BattleScene'), phase: b && b.phase, kp: !!document.querySelector('#qok-ui .kpad'), choices: document.querySelectorAll('[data-act="quizAns"]').length, menu: document.querySelectorAll('[data-act="battleMenu"]').length,
       right: q ? String((q.answers.find(a => a.isCorrect) || {}).text.en) : null, grade: q && q.gradeLevel, forPlayer: b && b.quizForPlayer,
       go: (document.querySelector('[data-k="go"]') || {}).textContent || '', goOff: !!(document.querySelector('[data-k="go"]') || {}).disabled,
       disp: (document.querySelector('#qok-kpdisp') || {}).textContent || '', secs: b && b.quizTimerSeconds, kpState: window.__QOK_KEYPAD__ && window.__QOK_KEYPAD__.state() }; });
@@ -50,9 +50,15 @@ async function start(page, grade, before) {
 }
 // Advance messages until the phase is one of `want` (or the battle ends).
 async function until(page, want, ms = 30000) {
-  const t0 = Date.now();
+  // The scene's phase turns a frame or more before the page draws that phase's buttons (seen 22 Dec 2026 on a busy box: k7 read an empty
+  // menu, k10 left before the first question). So a phase counts once its buttons are there, and the battle is over only when the scene
+  // has been gone for 3 s. until.late is the longest wait for the menu's buttons in ms: k7 keeps it under 2 s.
+  const t0 = Date.now(); let off = 0, bare = 0;
   while (Date.now() - t0 < ms) {
-    const s = await st(page); if (!s.on) return s;
+    const s = await st(page); if (!s.on) { off = off || Date.now(); if (Date.now() - off > 3000) return s; await page.waitForTimeout(100); continue; }
+    if (off) { console.log(`[INFO] the battle scene was not running for ${Date.now() - off} ms, then ran (phase ${s.phase})`); off = 0; }
+    if (s.phase === 'playerMenu' && !s.menu) { bare = bare || Date.now(); await page.waitForTimeout(50); continue; }
+    if (bare) { until.late = Math.max(until.late || 0, Date.now() - bare); bare = 0; }
     if (want.includes(s.phase) && (s.phase !== 'playerQuiz' && s.phase !== 'enemyQuiz' || s.kp || s.choices)) return s;
     if (s.phase === 'playerMenu' && !want.includes('playerMenu')) { await tap(page, '[data-act="battleMenu"][data-i="0"]', 2000); await page.waitForTimeout(500); continue; }
     if (s.phase === 'message') { if (!(await tap(page, '[data-act="battleAdvance"]', 800))) await page.mouse.click(195, 600).catch(() => {}); await page.waitForTimeout(400); continue; }
@@ -74,10 +80,10 @@ const NAMED = [
   ['3', 1, 0, 'grade 3 Act 1, times tables (7 × 8): class 1',                            [18, 14], [27, 21], [27, 21], 4.5,   3],
   ['4', 2, 0, 'grade 4 Act 2, two-digit ÷ one-digit (92 ÷ 2): class 1.65',               [26, 20], [39, 30], [39, 30], 7.425, 4.95],
   ['4', 3, 2, 'grade 4 Act 3, two-digit × two-digit (21 × 13): at the cap',              [44, 33], [66, 50], [48, 36], 9,     6],
-  ['6', 1, 1, 'grade 6 Act 1, fraction × whole number (3/8 × 64): class 1',              [14, 11], [21, 17], [21, 17], 4.5,   3],
-  ['5', 4, 3, 'grade 5 Act 4, area of a triangle: class 1.65',                           [26, 20], [39, 30], [39, 30], 7.425, 4.95],
-  ['5', 5, 3, 'grade 5 Act 5, average of three numbers (69, 73, 74): at the cap',        [40, 30], [60, 45], [48, 36], 9,     6],
-];
+  ['6', 1, 1, 'grade 6 Act 1, fraction × whole number (3/8 × 64): class 1',              [21, 17], [32, 26], [32, 26], 4.5,   3],
+  ['5', 4, 3, 'grade 5 Act 4, area of a triangle: class 1.65',                           [40, 30], [60, 45], [60, 45], 7.425, 4.95],
+  ['5', 5, 3, 'grade 5 Act 5, average of three numbers (69, 73, 74): at the cap',        [60, 45], [90, 68], [72, 54], 9,     6],
+];   // grades 5 and 6: x1.5 on every timer since 23 Dec 2026 (BALANCE.time)
 async function timing(page) {
   const got = await page.evaluate(NAMED => {
     const b = window.__PHASER_GAME__.scene.getScene('BattleScene'), qm = window.__GAME_STATE__.quizManager, C = window.__QOK_CRITCLASS__;
@@ -111,11 +117,11 @@ async function timing(page) {
         ask(g, act, row); if (row === 12) b.quizQuestion = { gradeLevel: g, answers: [], questionText: { en: '' } };   // an old-bank question carries no qz2
         const q = b.quizQuestion;
         ls({}); const wK = windowS(); ls({ 'qok-keypad': '0' }); const wF = windowS(); if (wK < 4.5 - 1e-3 || wF < 3 - 1e-3 || wK > 9 + 1e-3 || wF > 6 + 1e-3) winBad.push([g, act, row, wK, wF]); if (wK > maxW) maxW = wK;
-        for (const tier of Object.keys(TIER)) for (let streak = 0; streak <= 9; streak += 3) { qm.consecutiveCorrect = streak; const fz = Math.max(5, Math.round(BASE[g] * TIER[tier] + Math.min(3, Math.floor(streak / 3))));
+        for (const tier of Object.keys(TIER)) for (let streak = 0; streak <= 9; streak += 3) { qm.consecutiveCorrect = streak; const cap = g === '5' || g === '6' ? 4.5 : 3, fz = Math.max(5, Math.round(BASE[g] * TIER[tier] + Math.min(3, Math.floor(streak / 3))));
           ls({}); const tk = qm.getTimerSeconds(tier); ls({ 'qok-keypad': '0' }); const tf = qm.getTimerSeconds(tier);
           ls({ 'qok-crit-class': '0' }); const ok = qm.getTimerSeconds(tier); ls({ 'qok-crit-class': '0', 'qok-keypad': '0' }); const of = qm.getTimerSeconds(tier);
           n++; if (tk > Math.round(fz * 1.5)) longer++; if (tk > maxT) maxT = tk;
-          if (tf < fz || tk < Math.round(fz * 1.5) || tf > fz * 3 + 1 || tk > Math.round((fz * 3 + 1) * 1.5)) bad.push([g, act, row, tier, streak, fz, tf, tk]);
+          if (tf < fz || tk < Math.round(fz * 1.5) || tf > fz * cap + 1 || tk > Math.round((fz * cap + 1) * 1.5)) bad.push([g, act, row, tier, streak, fz, tf, tk]);
           if (of !== fz || ok !== Math.round(fz * 1.5)) offBad.push([g, act, row, tier, streak, fz, of, ok]); }
         b.quizQuestion = q; }
       out.all = { n, longer, bad: bad.slice(0, 5), nBad: bad.length, offBad: offBad.slice(0, 5), nOffBad: offBad.length, winBad: winBad.slice(0, 5), nWinBad: winBad.length, maxT, maxW };
@@ -146,7 +152,7 @@ async function flow(page) {
   if (!(await start(page, '4'))) return;
   let s = await until(page, ['playerMenu']);
   const guard = await page.evaluate(() => [...document.querySelectorAll('[data-act="battleMenu"]')].map(b => b.getAttribute('aria-label')));
-  rec('k7 menu brace action reads Guard', guard[1] === 'Guard', guard);
+  rec('k7 menu brace action reads Guard, the menu drawn within 2 s of its turn', guard[1] === 'Guard' && (until.late || 0) < 2000, { guard, lateMs: until.late || 0, phase: s.phase });
   await tap(page, '[data-act="battleMenu"][data-i="0"]', 2000);
   s = await until(page, ['playerQuiz']);
   const keys = await page.evaluate(() => [...document.querySelectorAll('[data-act="kpKey"]')].map(b => b.getAttribute('data-k')).sort().join(','));
@@ -241,6 +247,70 @@ async function g1(page) {
   rec('k10 grade 1 has no ± key', s.kp && !pm1 && s.grade !== '6', { grade: s.grade, pm1 });
 }
 
+// k16 (owner 2026-12-09: "the timer moves around when the player types"): the timer bar keeps its place and keeps
+// draining while digits are typed; no keystroke may refill it or move it.
+async function timerPin(page) {
+  if (!(await start(page, '4'))) return;
+  await until(page, ['playerQuiz']);
+  await page.waitForTimeout(1500);
+  const probe = () => page.evaluate(() => { const t = document.querySelector('#qok-qtimer'), i = t && t.querySelector('i'); if (!t) return null;
+    const r = t.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), fill: i ? Math.round(i.getBoundingClientRect().width) : -1 }; });
+  const rows = []; let moved = 0, refill = 0, prev = await probe();
+  for (const k of ['1', '2', '3', 'del', '4', 'clr', '5']) {
+    await tap(page, `[data-act="kpKey"][data-k="${k}"]`, 2000);
+    for (let j = 0; j < 4; j++) {
+      const p = await probe(); if (!p || !prev) break;
+      if (p.x !== prev.x || p.y !== prev.y || p.w !== prev.w) moved++;
+      if (p.fill > prev.fill + 2) refill++;
+      rows.push(k + ':' + p.y + '/' + p.fill); prev = p; await page.waitForTimeout(60);
+    }
+  }
+  await shot(page, 'k16-timer-after-typing');
+  rec('k16 the timer bar stays put and never refills while digits are typed', moved === 0 && refill === 0 && rows.length > 10, { moved, refill, rows: rows.join(' ') });
+}
+
+// k17 (owner 2026-12-09, mockup https://claude.ai/artifact/Hz5MRbdLFyP4wcVTBBxvj7): "Which is bigger/smaller" shows its two
+// numbers as buttons in place of the keypad; a tap is the answer; a miss marks the tapped one red and the right one green.
+async function pick(page) {
+  const force = (en, ja, a, b, right) => page.evaluate(([en, ja, a, b, right]) => {
+    const qm = window.__GAME_STATE__.quizManager, orig = qm.getQuestion;
+    qm.getQuestion = function () { qm.getQuestion = orig; return { questionText: { en, ja }, category: 'counting', gradeLevel: 'k', difficultyTier: 'easy', pick: [a, b],
+      answers: [right, a === right ? b : a, right + 2, right + 3].map(n => ({ text: { en: String(n), ja: String(n) }, isCorrect: n === right })) }; };
+  }, [en, ja, a, b, right]);
+  if (!(await start(page, 'k'))) return;
+  let s = await until(page, ['playerMenu']);
+  await force('Which is bigger: 15 or 19?', '15と 19、おおきいのは？', 15, 19, 19);
+  await tap(page, '[data-act="battleMenu"][data-i="0"]', 2000);
+  s = await until(page, ['playerQuiz']);
+  const ui = await page.evaluate(() => ({ picks: [...document.querySelectorAll('[data-act="kpKey"][data-k^="pick"]')].map(e => e.textContent), digits: document.querySelectorAll('[data-act="kpKey"][data-k="7"]').length,
+    hint: (document.querySelector('#qok-ui .pkhint') || {}).textContent || '', timer: !!document.querySelector('#qok-qtimer') }));
+  await shot(page, 'k17-pick-attack');
+  rec('k17 a pick-one question shows its two numbers as buttons, no number keys', ui.picks.join(',') === '15,19' && ui.digits === 0 && /attack/i.test(ui.hint) && ui.timer, ui);
+  const c0 = await page.evaluate(() => window.__GAME_STATE__.quizManager.getStats());
+  await tap(page, '[data-act="kpKey"][data-k="pick19"]', 2000); await page.waitForTimeout(300);
+  const c1 = await page.evaluate(() => window.__GAME_STATE__.quizManager.getStats());
+  rec('k17 tapping the right number counts as a correct answer', c1.totalCorrect === c0.totalCorrect + 1 && c1.totalAsked === c0.totalAsked + 1, { c0: c0.totalCorrect, c1: c1.totalCorrect });
+  // the enemy's turn asks next (its dodge quiz): it gets the second pick-one question, answered wrong
+  const c1b = await page.evaluate(() => window.__GAME_STATE__.quizManager.getStats());
+  await force('Which is smaller: 8 or 6?', '8と 6、ちいさいのは？', 8, 6, 6);
+  s = await until(page, ['playerQuiz', 'enemyQuiz']);
+  const defHint = await page.evaluate(() => (document.querySelector('#qok-ui .pkhint') || {}).textContent || '');
+  await tap(page, '[data-act="kpKey"][data-k="pick8"]', 2000); await page.waitForTimeout(150);
+  const miss = await page.evaluate(() => ({ bad: (document.querySelector('.kpk.pk.bad') || {}).textContent, good: (document.querySelector('.kpk.pk.good') || {}).textContent, hint: (document.querySelector('#qok-ui .pkhint') || {}).textContent }));
+  await shot(page, 'k17-pick-miss');
+  await page.waitForTimeout(1400);
+  const c2 = await page.evaluate(() => window.__GAME_STATE__.quizManager.getStats());
+  rec('k17 a wrong tap shows it red and the right one green, then counts as wrong', miss.bad === '8' && miss.good === '6' && c2.totalAsked === c1b.totalAsked + 1 && c2.totalCorrect === c1b.totalCorrect, { phase: s.phase, defHint, miss, asked: c2.totalAsked, correct: c2.totalCorrect });
+  const back = await page.evaluate(() => { const b = window.__PHASER_GAME__.scene.getScene('BattleScene'); return { phase: b.phase, kp: !!document.querySelector('#qok-ui .kpad:not(.pick)') }; });
+  // the next question is an ordinary sum (kindergarten can draw a real pick-one one next, so it is set, not drawn)
+  await page.evaluate(() => { const qm = window.__GAME_STATE__.quizManager, orig = qm.getQuestion;
+    qm.getQuestion = function () { qm.getQuestion = orig; return { questionText: { en: '4 + 3 = ?', ja: '4 + 3 = ?' }, category: 'addition', gradeLevel: 'k', difficultyTier: 'easy',
+      answers: [7, 8, 6, 9].map(n => ({ text: { en: String(n), ja: String(n) }, isCorrect: n === 7 })) }; }; });
+  s = await until(page, ['playerQuiz', 'enemyQuiz']);
+  const later = await page.evaluate(() => ({ kp: !!document.querySelector('#qok-ui .kpad:not(.pick)'), pick: !!document.querySelector('#qok-ui .kpad.pick') }));
+  rec('k17 the next ordinary question has the keypad again', later.kp && !later.pick, { back, later });
+}
+
 async function off(page) {
   if (!(await start(page, '4', () => localStorage.setItem('qok-keypad', '0')))) return;
   const s = await until(page, ['playerQuiz']);
@@ -255,6 +325,8 @@ async function off(page) {
     else if (GROUP === 'g6') await g6(page);
     else if (GROUP === 'g1') await g1(page);
     else if (GROUP === 'off') await off(page);
+    else if (GROUP === 'timer') await timerPin(page);
+    else if (GROUP === 'pick') await pick(page);
     else rec('group ' + GROUP, false, 'unknown');
   } catch (e) { rec(`${GROUP}: ran to the end`, false, String(e && e.stack || e).slice(0, 400)); }
   await o.browser.close();

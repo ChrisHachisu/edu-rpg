@@ -80,10 +80,8 @@
       "text": "Take a look at my wares, traveller."
     }
   ],
-  "savePoint": [
-    32.62,
-    32.5
-  ],
+  "saveCrystal": [37.0, 32.9],
+ "savePoint": [37.0, 33.6],
   "exit": {
     "cell": [
       31.6,

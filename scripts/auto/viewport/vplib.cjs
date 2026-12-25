@@ -190,7 +190,8 @@ async function partField(S) {
   await page.waitForTimeout(1500);
   await S.shoot('overworld');
   await S.tap('#qfh-quest-toggle', 2500); await page.waitForTimeout(700); await S.shoot('quest-open'); await S.tap('#qfh-quest-toggle', 2500); await page.waitForTimeout(500);   // the Quests panel as the player opens it (four quests listed)
-  await S.tap('#qfh-map', 2500); await page.waitForTimeout(900); await S.shoot('minimap-folded'); await S.tap('#qfh-map', 2500); await page.waitForTimeout(600);
+  await S.tap('#qfh-map', 2500); await page.waitForTimeout(900); await S.shoot('minimap-folded'); if (!(await S.tap('#qok-amfull-x', 1200))) await page.keyboard.press('Escape');   // the map opens full screen now (automap)
+  await page.waitForTimeout(600);
   const names = ['status', 'items', 'equip', 'settings'];
   for (let i = 0; i < 4; i++) {
     await S.tap(`#fieldTabs [data-fi="${i}"]`); await page.waitForTimeout(1200);
@@ -359,6 +360,8 @@ async function partEnding(S) {
   await until(S, s => !s.on, 25000);
   for (let i = 0; i < 40; i++) { await page.waitForTimeout(1000); if (await S.active('VictoryScene')) break; const m = await page.evaluate(() => { const w = window.__PHASER_GAME__.scene.getScene('WorldMapScene'); return w && w.showingMessage; }).catch(() => false); if (m) { await page.keyboard.press('z'); await page.waitForTimeout(300); } }
   if (!(await S.active('VictoryScene'))) { S.notes.push('ending did not start'); return; }
+  // the closing story (6 pages) and the credits, then the result card
+  for (let i = 0; i < 7 && await page.$('[data-act="endNext"]'); i++) { await page.waitForTimeout(1500); await S.shoot(i < 6 ? 'ending-story-' + (i + 1) : 'ending-credits'); await page.locator(i < 6 ? '.end[data-act="endNext"]' : 'button[data-act="endNext"]').tap().catch(() => {}); }
   await page.waitForTimeout(3000); await S.shoot('ending');
   await page.waitForTimeout(6000); await S.shoot('ending-later');
 }

@@ -146,7 +146,7 @@ window.__QOK_D4_UI__ = true;
   }
   function deleteSlot(n) {
     ['save', 'auto', 'town', 'clear'].forEach(function (k) { del(slotKey(n, k)); });
-    if (activeSlot() === n) { del(ACTIVE); swapWorking(null, null); }
+    if (activeSlot() === n) { del(ACTIVE); swapWorking(null, null); del('edu-rpg-resume'); }   // the crash net's copy (index.html SNAP) is this adventure too: Delete means gone
   }
 
   // ---- game bridges ----
@@ -154,7 +154,8 @@ window.__QOK_D4_UI__ = true;
   function GS() { return window.__GAME_STATE__; }
   function Z(k, p) { var q = window.__QOK; return q && q.Z ? q.Z(k, p) : k; }
   function isJa() { var q = window.__QOK; try { return !!(q && q.loc && q.loc() === 'ja'); } catch (e) { return false; } }
-  function kanji() { var t = GS(); if (t && t.player && t.player.state) return !!t.player.state.kanjiMode; var h = window.__QOK_KANJI_HINT__; try { return !!(h && h()); } catch (e) { return false; } }   // no player yet: the title's slot hint (census m7)
+  function kanaLegacy() { try { return window.localStorage.getItem('qok-kana-mode') === '1'; } catch (e) { return false; } }
+  function kanji() { if (isJa() && !kanaLegacy()) return true; var t = GS(); if (t && t.player && t.player.state) return !!t.player.state.kanjiMode; var h = window.__QOK_KANJI_HINT__; try { return !!(h && h()); } catch (e) { return false; } }   // no player yet: the title's slot hint (census m7)
   // Kana by default (house style for ages 6-8); the kanji spelling when the player chose kanji mode.
   function J(kana, kj) { return kanji() ? kj : kana; }
   function T3(en, kana, kj) { return isJa() ? (kanji() && kj ? kj : kana) : en; }
@@ -514,7 +515,12 @@ window.__QOK_D4_UI__ = true;
     var prev = slotInfo(n).clear;
     return set(slotKey(n, 'clear'), JSON.stringify({ t: Date.now(), count: ((prev && prev.count) || 0) + 1, ng: {
       inventory: (st.inventory || []).map(function (x) { return { itemId: x.itemId, quantity: x.quantity }; }),
-      equipment: clone(st.equipment) || {}, gold: st.gold || 0, heroName: st.name, heroColor: st.heroColor } }));
+      equipment: clone(st.equipment) || {}, gold: st.gold || 0, heroName: st.name, heroColor: st.heroColor, grade: st.quizDifficulty } }));
+  }
+  // New Game+ starts the grade wheel on the grade she cleared the game with, not on 1st Grade.
+  function ngGrade(g) {
+    var ts = titleScene(), i = ts && ts.difficultyOptions ? ts.difficultyOptions.indexOf(String(g)) : -1;
+    if (i >= 0) ts.difficultyIndex = i;
   }
   function ngPlusSlot(n) {
     var ts = titleScene(), t = GS(), info = slotInfo(n);
@@ -522,6 +528,7 @@ window.__QOK_D4_UI__ = true;
     activate(n);
     resetWatch(); bossFight = null;
     t.ngPlusData = clone(info.clear.ng);
+    ngGrade(info.clear.ng.grade);
     try { if (ts.removeNameInput) ts.removeNameInput(); } catch (e) {}
     ts.scene.start('TitleScene', { ngPlus: true });
     return true;
@@ -538,7 +545,7 @@ window.__QOK_D4_UI__ = true;
     SLOTS: SLOTS, TOWNS: TOWNS,
     slots: function () { var a = []; for (var i = 1; i <= SLOTS; i++) a.push(slotInfo(i)); return a; },
     slotInfo: slotInfo, activeSlot: activeSlot, deleteSlot: deleteSlot,
-    continueSlot: continueSlot, newInSlot: newInSlot, recordClear: recordClear, ngPlusSlot: ngPlusSlot, testerContinue: testerContinue,
+    continueSlot: continueSlot, newInSlot: newInSlot, recordClear: recordClear, ngPlusSlot: ngPlusSlot, ngGrade: ngGrade, testerContinue: testerContinue,
     placeName: placeName, inTown: inTown, manualSave: manualSave,
     autoSaveNow: autoSaveNow, flashSaved: flashSaved,
     defeatInfo: defeatInfo, returnToTown: returnToTown, retryBoss: retryBoss, toTitle: toTitle,
@@ -561,7 +568,7 @@ window.__QOK_D4_UI__ = true;
   // true global locale (vi()) — matches what Z() renders; falls back to player state.
   function locale() { var q = QOK(); if (q && q.loc) { try { return q.loc(); } catch (e) {} } var s = pstate(); return (s && s.locale) || 'en'; }
   function isJa()   { return locale() === 'ja'; }
-  function kanji() { var s = pstate(); return s ? !!s.kanjiMode : titleKanji(); }
+  function kanji() { if (isJa() && !kanaLegacy()) return true; var s = pstate(); return s ? !!s.kanjiMode : titleKanji(); }
   /* KANJI MODE ON THE TITLE, BEFORE ANY GAME IS LOADED (census m7, 2026-11-23). On a cold launch
      there is no player yet, so kanji() read false and a kanji-mode player's slot screens came up in
      kana (さいごの セーブ, きょう, つよくてニューゲーム). Kanji mode lives in each save, so the slot
@@ -579,7 +586,47 @@ window.__QOK_D4_UI__ = true;
     try { var info = n ? SV.slotInfo(n) : null; v = !!(info && info.newest && info.newest.player && info.newest.player.kanjiMode); } catch (e) { v = false; }
     _tkKey = key; _tkAt = now; _tkVal = v; return v;
   }
-  window.__QOK_KANJI_HINT__ = titleKanji;   // the save-slot helpers at the top of this file read it too
+  window.__QOK_KANJI_HINT__ = function () { return (isJa() && !kanaLegacy()) || titleKanji(); };   // the save-slot helpers at the top of this file read it too
+  /* ---- JAPANESE IS ALWAYS KANJI; FURIGANA IS THE CHOICE (owner 2026-12-10: "lets have a choice where players can
+     choose to have furigana or not and remove the hiragana only option") ----
+     The old もじ row (かんたん = kana only / 難しい = kanji) is gone: Japanese text is the kanji text, always, and the row
+     is now ふりがな on/off (on by default, kept per save as player.state.furigana; the last choice made is the default
+     for a new game). ensureKanji() keeps the bundle's own kanji flag and the save's kanjiMode on in Japanese, so an
+     old kana save opens in kanji with furigana. Legacy: localStorage qok-kana-mode=1 brings the kana option back
+     (the harness's ja-kana runs use it; players have no way to set it). */
+  function kanaLegacy() { try { return window.localStorage.getItem('qok-kana-mode') === '1'; } catch (e) { return false; } }
+  function furiPref() {
+    var s = pstate(); if (s && typeof s.furigana === 'boolean') return s.furigana;
+    try { return window.localStorage.getItem('qok-furi-default') !== '0'; } catch (e) { return true; }
+  }
+  function setFuri(v) {
+    var s = pstate(); if (s) s.furigana = !!v;
+    try { window.localStorage.setItem('qok-furi-default', v ? '1' : '0'); } catch (e) {}
+    lastSig = null;
+  }
+  window.__QOK_FURI_PREF__ = furiPref;
+  var _menuToggle = null;
+  function ensureKanji() {
+    var ms = getScene('MenuScene'), proto = ms && Object.getPrototypeOf(ms);
+    // the bundle's settings step for the kanji row becomes the furigana switch (keyboard Enter and taps alike)
+    if (proto && proto.handleSettingToggle && !proto.__qokFuri) {
+      _menuToggle = proto.handleSettingToggle; proto.__qokFuri = true;
+      proto.handleSettingToggle = function () {
+        if (privacyOn(this)) { privacyAt = null; lastSig = null; return; }   // Enter closes the policy; it must not step the row hidden behind it
+        if (this.settingsList && this.settingsList[this.listIndex] === 'kanji' && !kanaLegacy()) { setFuri(!furiPref()); try { this.drawMenu(); } catch (e) {} return; }
+        return _menuToggle.apply(this, arguments);
+      };
+    }
+    if (!isJa() || kanaLegacy()) return;
+    var s = pstate(); if (s && !s.kanjiMode) s.kanjiMode = true;
+    var Q = window.__QOK;
+    if (_menuToggle && Q && Q.Z && Q.Z('menu.settings') === 'せってい') {
+      // the bundle's kanji flag is off (every launch starts it off): its own kanji step turns it on; with no hero yet
+      // that step stops after the flag, on the missing player, which is all that is wanted here
+      try { _menuToggle.call({ settingsList: ['kanji'], listIndex: 0, drawMenu: function () {} }, 1); } catch (e) {}
+      lastSig = null;
+    }
+  }
   function J(kana, kj) { return kanji() ? kj : kana; }
   function T3(en, kana, kj) { return isJa() ? (kanji() && kj ? kj : kana) : en; }
 
@@ -635,6 +682,7 @@ window.__QOK_D4_UI__ = true;
     '<symbol id="qok-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 12h17M12 3c3.2 2.5 3.2 15.5 0 18M12 3c-3.2 2.5-3.2 15.5 0 18" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>' +
     '<symbol id="qok-gauge" viewBox="0 0 24 24"><path d="M3.5 17a8.5 8.5 0 0117 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 17l5-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17" r="1.8" fill="currentColor"/></symbol>' +
     '<symbol id="qok-dpad" viewBox="0 0 24 24"><path d="M9.5 3.5h5V9H20v5h-5.5v5.5h-5V14H4V9h5.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>' +
+    '<symbol id="qok-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.2 10.5V7.6a3.8 3.8 0 017.6 0v2.9M12 14.4v2.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>' +
     '<symbol id="qok-text" viewBox="0 0 24 24"><path d="M5 6.5h14M12 6.5V19M8.5 19h7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>' +
     '</svg>';
   function use(id, cls, col) { return '<svg class="' + (cls || 'ic') + '"' + (col ? ' style="color:' + col + '"' : '') + '><use href="#qok-' + id + '"/></svg>'; }
@@ -885,6 +933,7 @@ window.__QOK_D4_UI__ = true;
       document.addEventListener('keydown', railKbWatch, true);  // last-input-device: keys raise the rail cursor
       document.addEventListener('keydown', nameKeyGuard, true); // Return in the name field must MEAN something
       document.addEventListener('keydown', titleKeyGuard, true); // Enter on New Game with a save asks first
+      document.addEventListener('keydown', endKeyGuard, true);   // closing scene: Enter / Space / Z / right turn the page, Esc skips; kept off the scene's hidden menu
       document.addEventListener('keydown', kpKeyGuard, true);    // battle keypad: digits/Backspace/Esc/Enter, and keep Enter off the hidden choices
       root.addEventListener('input', onInput, true);
       root.addEventListener('change', onInput, true);
@@ -1160,8 +1209,8 @@ window.__QOK_D4_UI__ = true;
       var dat = id ? find(id) : null;
       var statStr = '';
       if (dat && dat.stats) {
-        if (dat.stats.atk) statStr += ' +' + dat.stats.atk + Z('menu.atk');
-        if (dat.stats.def) statStr += ' +' + dat.stats.def + Z('menu.def');
+        if (dat.stats.atk) statStr += ' +' + dat.stats.atk + T3(' ', '', '') + Z('menu.atk');
+        if (dat.stats.def) statStr += ' +' + dat.stats.def + T3(' ', '', '') + Z('menu.def');
       }
       if (!d4eq) {
         h += '<div class="row" data-act="equipSlot" data-i="' + s + '" style="justify-content:space-between;padding:5px 6px;border-radius:8px;cursor:pointer;' + (sel ? 'background:var(--gold-glow);outline:2px solid var(--gold);' : '') + '">' +
@@ -1197,7 +1246,7 @@ window.__QOK_D4_UI__ = true;
         var oldVal = atkV !== undefined ? (curEq && curEq.stats && curEq.stats.atk || 0) : (defV !== undefined ? (curEq && curEq.stats && curEq.stats.def || 0) : 0);
         var d = newVal - oldVal;
         var dHtml = d > 0 ? '<div class="delta-up">▲ +' + d + '</div>' : (d < 0 ? '<div class="delta-dn">▼ ' + d + '</div>' : '');
-        var ss = (atkV !== undefined ? '+' + atkV + Z('menu.atk') : '') + (defV !== undefined ? ' +' + defV + Z('menu.def') : '');
+        var ss = (atkV !== undefined ? '+' + atkV + T3(' ', '', '') + Z('menu.atk') : '') + (defV !== undefined ? ' +' + defV + T3(' ', '', '') + Z('menu.def') : '');
         // NOT Z('equip.new'): that key is in no locale table and not in the frozen bundle, so the
         // shipped translate would answer "[equip.new]" and print it -- the same defect the villager
         // names had. A local literal has no key to miss.
@@ -1340,7 +1389,47 @@ window.__QOK_D4_UI__ = true;
     return false;
   }
 
+  // ---- PRIVACY (App Store guideline 5.1.1(i): the policy must be easy to open inside the app) ----
+  // Settings > Privacy opens this short policy in the menu's own frame: text in the build, no links, no
+  // network. Every line states what the code does, so a change that stores or sends something new must
+  // change the words here, on the hosted page and in App Store Connect together. The view belongs to one
+  // opening of the menu (privacyAt), so it is never still open the next time the menu is.
+  var privacyAt = null;
+  function privacyOn(ms) {
+    try { return privacyAt !== null && !!ms && ms.currentTab === 'settings' && ms.sys.settings.startTime === privacyAt; } catch (e) { return false; }
+  }
+  function privacyLines() {
+    return [
+      [T3('Saved on this device only', 'この たんまつ だけに ほぞん します', 'この端末だけに保存します'),
+        T3('Your adventures, the hero’s name, settings and quiz results stay on this device. We can’t see them.',
+          'ぼうけんの きろく、ゆうしゃの なまえ、せってい、クイズの けっかは、この たんまつの なかに のこります。わたしたちが みることは できません。',
+          '冒険の記録、勇者の名前、設定、クイズの結果は、この端末の中に残ります。私たちが見ることはできません。')],
+      [T3('Nothing is sent to us', 'わたしたちに おくられる ものは ありません', '私たちに送られるものはありません'),
+        T3('The game works without the internet. It has no ads, purchases, accounts, chat or tracking.',
+          'ゲームは インターネットなしで あそべます。こうこく、かきん、アカウント、チャット、こうどうの ついせきは ありません。',
+          'ゲームはインターネットなしで遊べます。広告、課金、アカウント、チャット、行動の追跡はありません。')],
+      [T3('No camera, microphone or location', 'カメラ、マイク、いちじょうほうは つかいません', 'カメラ、マイク、位置情報は使いません'),
+        T3('The game never asks for them, or for your photos or contacts.',
+          'しゃしんや れんらくさきも つかいません。',
+          '写真や連絡先も使いません。')],
+      [T3('Deleting your data', 'データの けしかた', 'データの消し方'),
+        T3('To delete one adventure, choose it on the title screen and tap Delete. Deleting the app deletes everything on this device. If your device is backed up, your own backup may keep a copy.',
+          'ぼうけんを ひとつ けすには、タイトルがめんで えらんで「けす」を おします。アプリを さくじょすると、この たんまつの データは すべて きえます。たんまつの バックアップを とっている ばあいは、そこに のこることが あります。',
+          '冒険を一つ消すには、タイトル画面で選んで「消す」を押します。アプリを削除すると、この端末のデータはすべて消えます。端末のバックアップを取っている場合は、そこに残ることがあります。')]
+    ];
+  }
+  function privacyBody() {
+    var L = privacyLines(), h = '<div class="priv"><div class="body"><div class="zc pad stack g10">' +
+      '<div class="scene-h">' + esc(T3('Privacy', 'プライバシー', 'プライバシー')) + '</div>' +
+      '<div class="panel priv-lead">' + use('lock') + '<b>' + esc(T3('This game does not collect any information about you or your child.',
+        'この ゲームは、おこさまや ほごしゃの かたの じょうほうを、いっさい あつめません。',
+        'このゲームは、お子さまや保護者の方の情報を、一切集めません。')) + '</b></div>';
+    for (var i = 0; i < L.length; i++) h += '<div class="priv-sec"><h3>' + esc(L[i][0]) + '</h3><p>' + esc(L[i][1]) + '</p></div>';
+    return h + '</div></div><div class="zc pad priv-foot"><button class="btn btn-gold" data-act="privClose">' + esc(T3('Close', 'とじる', '閉じる')) + '</button></div></div>';
+  }
+
   function settingsBody(ms, st) {
+    if (privacyOn(ms)) return privacyBody();
     if (jumpView && testersOn()) return jumpBody();
     if (settingsQuitConfirm) return settingsQuitConfirmBody();
     var listArr = ms.settingsList;
@@ -1354,7 +1443,8 @@ window.__QOK_D4_UI__ = true;
         lab = Z('settings.language');
         ctrl = '<div class="toggle" style="pointer-events:none;"><span class="' + (!isJa() ? 'on' : '') + '">English</span><span class="' + (isJa() ? 'on' : '') + '">日本語</span></div>';
       } else if (key === 'kanji') {
-        lab = st.kanjiMode ? '文字' : 'もじ'; ctrl = '<span class="val">' + (st.kanjiMode ? '難しい' : 'かんたん') + '</span>';
+        if (kanaLegacy()) { lab = st.kanjiMode ? '文字' : 'もじ'; ctrl = '<span class="val">' + (st.kanjiMode ? '難しい' : 'かんたん') + '</span>'; }
+        else { lab = 'ふりがな'; ctrl = '<div class="switch ' + (furiPref() ? 'on' : '') + '" style="pointer-events:none;"></div>'; }
       } else if (key === 'timer') {
         lab = Z('settings.timer'); ctrl = '<div class="switch ' + (st.timerEnabled ? 'on' : '') + '" style="pointer-events:none;"></div>';
       } else if (key === 'sound') {
@@ -1384,6 +1474,7 @@ window.__QOK_D4_UI__ = true;
       var info = d4s && key === 'difficulty';
       h += '<div class="setrow' + (sel ? ' sel' : '') + sp + dim + (info ? ' info"' : '" data-act="setting" data-i="' + i + '"') + '><span class="lab">' + use(icon) + esc(lab) + '</span>' + ctrl + '</div>';
     }
+    h += '<div class="setrow span2" data-act="privOpen"><span class="lab">' + use('lock') + esc(T3('Privacy', 'プライバシー', 'プライバシー')) + '</span><span class="val">›</span></div>';
     if (testersOn()) h += '<div class="setrow span2" data-act="jumpOpen"><span class="lab">' + use('arrow') + esc(T3('Testers: Jump to…', 'テスター：ジャンプ…', 'テスター：ジャンプ…')) + '</span><span class="val">›</span></div>';
     return h + '</div>' +
       '<div class="zc pad" style="padding-top:0;">' +
@@ -1494,9 +1585,9 @@ window.__QOK_D4_UI__ = true;
     var qs = GS().quizManager ? GS().quizManager.getStats() : { totalAsked: 0, totalCorrect: 0 };
     var sig = 'menu|' + tab + '|' + ms.listIndex + '|' + ms.equipMode + '|' + ms.equipSlotIndex + '|' + ms.equipInventoryIndex + '|' + (ms.equipTypeFilter || '') +
       '|' + st.hp + '/' + p.totalMaxHp + '|atk' + p.totalAtk + '|def' + p.totalDef + '|spd' + st.spd + '|g' + st.gold + '|lv' + st.level + '|xp' + st.exp +
-      '|' + invSig + '|' + eqSig + '|up' + upgradeSig + '|' + locale() + '|t' + st.timerEnabled + '|s' + st.soundEnabled + '|v' + (draggingVolume ? 'drag' : st.masterVolume) + '|k' + st.kanjiMode + '|d' + st.quizDifficulty +
+      '|' + invSig + '|' + eqSig + '|up' + upgradeSig + '|' + locale() + '|t' + st.timerEnabled + '|s' + st.soundEnabled + '|v' + (draggingVolume ? 'drag' : st.masterVolume) + '|k' + st.kanjiMode + '|f' + furiPref() + '|d' + st.quizDifficulty +
       '|q' + qs.totalCorrect + '/' + qs.totalAsked + '|o' + ((window.localStorage && localStorage.getItem('eduControlOrientation')) || 'right') +
-      '|psn' + (st.poisonedUntil && st.poisonedUntil > Date.now() ? 1 : 0) + '|qc' + (settingsQuitConfirm ? 1 : 0) + '|jv' + jumpSig();
+      '|psn' + (st.poisonedUntil && st.poisonedUntil > Date.now() ? 1 : 0) + '|qc' + (settingsQuitConfirm ? 1 : 0) + '|pv' + (privacyOn(ms) ? 1 : 0) + '|jv' + jumpSig();
 
     activate('menu', false);
     paint(topbar(p, st) + body + tabbar(tab), sig);
@@ -1531,7 +1622,9 @@ window.__QOK_D4_UI__ = true;
         // UE-04 / UJ-12 (day 4): the title's line box was shorter than its glyphs (tails of "g" cut
         // flat) and the greeting sat 0 px under it at 10 px; both are set in ui-overhaul.css now.
         (shopTitle ? '<div class="nm" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(shopTitle) + '</div>' : '') +
-        '<div class="lv shop-greet">' + esc(Z('shop.welcome')) + '</div>' +
+        // 22 Dec 2026: "Bought Chain Mail!" was the list's last row, under the sticky Done button in every full shop: nobody saw it.
+        // What just happened stands in the greeting's place, always on screen.
+        (ss.message ? '<div class="lv shop-greet" role="status" style="color:var(--gold);font-weight:700;">' + esc(ss.message) + '</div>' : '<div class="lv shop-greet">' + esc(Z('shop.welcome')) + '</div>') +
       '</div>' +
       '<div class="coins">◎ ' + st.gold + '</div>' +
       '<button class="xbtn" data-act="shopLeave" aria-label="Close">✕</button></div>';
@@ -1565,7 +1658,7 @@ window.__QOK_D4_UI__ = true;
         var blocked = isEq && owned > 0;
         var afford = st.gold >= it.buyPrice;
         var statStr = '';
-        if (it.stats) { for (var k in it.stats) statStr += '+' + it.stats[k] + statLabel(k) + ' '; }   // census m7: was k.toUpperCase(), English ATK/DEF in Japanese
+        if (it.stats) { for (var k in it.stats) statStr += '+' + it.stats[k] + T3(' ', '', '') + statLabel(k) + ' '; }   // census m7: was k.toUpperCase(), English ATK/DEF in Japanese
         var cnt = '';
         if (!isEq && owned > 0) cnt = '<div class="cnt">' + Z('shop.ownedEquip') + ' ×' + owned + '</div>';
         // UE-14 / UJ-12 (day 4): the price was dim gold on a 15% gold wash (#8a6a26 on charcoal, about
@@ -1577,8 +1670,7 @@ window.__QOK_D4_UI__ = true;
           '<div class="t"><div class="n">' + esc(Z(it.nameKey)) + '</div>' + cnt + '<div class="d">' + esc(statStr || Z(it.descriptionKey)) + '</div></div>' + price + '</div>';
       }
     }
-    if (ss.message) h += '<div class="msg span2" style="text-align:center;margin-top:4px;">' + esc(ss.message) + '</div>';
-    h += '<button class="btn btn-gold mt6 span2" data-act="shopLeave">' + use('check') + esc(Z('shop.done')) + '</button>';
+    h += '<button class="btn btn-gold mt6 span2" data-act="shopLeave" style="position:sticky;bottom:10px;z-index:3;flex:none;box-shadow:0 0 0 12px #13151c;">' + use('check') + esc(Z('shop.done')) + '</button>';
     h += '</div></div>';
     h += shopConfirmHtml(st, EQ);
 
@@ -1613,14 +1705,16 @@ window.__QOK_D4_UI__ = true;
     if (!item || !item.buyPrice) return 1;
     return Math.max(1, Math.min(99, Math.floor(st.gold / item.buyPrice)));
   }
+  function shopSellMax(id) { var r = shopSellList().find(function (x) { return x.itemId === id; }); return r ? Math.max(1, r.quantity) : 1; }
   function shopConfirmHtml(st, EQ) {
     if (!shopConfirm) return '';
     var it = find(shopConfirm.id); if (!it) return '';
-    var isEq = EQ.indexOf(it.type) >= 0;
+    var sell = !!shopConfirm.sell, each = sell ? it.sellPrice : it.buyPrice;
+    var isEq = sell ? shopSellMax(it.id) < 2 : EQ.indexOf(it.type) >= 0;   // selling: the stepper only shows for a stack
     var qty = isEq ? 1 : Math.max(1, shopConfirm.qty);
-    var total = it.buyPrice * qty;
-    var over = total > st.gold;
-    var max = isEq ? 1 : shopConfirmMax(it, st);
+    var total = each * qty;
+    var over = !sell && total > st.gold;
+    var max = isEq ? 1 : sell ? shopSellMax(it.id) : shopConfirmMax(it, st);
     var ja = isJa();
     var qtyBlock = isEq ? '' :
       '<div class="qtyrow">' +
@@ -1630,14 +1724,14 @@ window.__QOK_D4_UI__ = true;
       '</div>';
     return '<div class="shopconf" data-act="shopCancel"><div class="card2" data-act="shopNoop">' +
       '<div class="scene-h">' + esc(Z(it.nameKey)) + '</div>' +
-      '<div class="d" style="text-align:center;margin-top:2px;">' + esc(it.buyPrice + ' G' + (isEq ? '' : ' ' + (ja ? 'ずつ' : 'each'))) + '</div>' +
+      '<div class="d" style="text-align:center;margin-top:2px;">' + esc(each + ' G' + (isEq ? '' : ' ' + (ja ? 'ずつ' : 'each'))) + '</div>' +
       qtyBlock +
       '<div class="totrow"><span>' + esc(ja ? J('ごうけい', '合計') : 'Total') + '</span>' +
         '<span class="tot' + (over ? ' over' : '') + '">' + total + ' G</span></div>' +
       '<div class="totrow" style="font-size:12px;opacity:.8;"><span>' + esc(ja ? J('しょじきん', '所持金') : 'Wallet') + '</span>' +
         '<span>' + st.gold + ' G</span></div>' +
       '<div class="btnrow">' +
-        '<button class="btn btn-em" data-act="shopConfirmBuy"' + (over ? ' disabled' : '') + '>' + use('check', 'ic') + esc(Z('shop.buy')) + '</button>' +
+        '<button class="btn btn-em" data-act="' + (sell ? 'shopConfirmSell' : 'shopConfirmBuy') + '"' + (over ? ' disabled' : '') + '>' + use('check', 'ic') + esc(Z(sell ? 'shop.sell' : 'shop.buy')) + '</button>' +
         '<button class="btn btn-slate" data-act="shopCancel">' + esc(ja ? 'やめる' : 'Cancel') + '</button>' +
       '</div></div></div>';
   }
@@ -1918,13 +2012,14 @@ window.__QOK_D4_UI__ = true;
     }
     chips += '<div class="gwheel-pad"></div></div>';
     var langCtrl = '<div class="toggle" data-act="introLang"><span class="' + (!ja ? 'on' : '') + '">English</span><span class="' + (ja ? 'on' : '') + '">日本語</span></div>';
-    var kanjiRow = ja ? ('<div class="panel" style="padding:9px 13px;display:flex;justify-content:space-between;align-items:center;gap:10px;"><span style="font-weight:800;color:var(--ink-soft);font-size:13px;">' + J('もじ', '文字') + '</span><div class="toggle" data-act="introKanji"><span class="' + (!pstate() || !pstate().kanjiMode ? 'on' : '') + '">かんたん</span><span class="' + (pstate() && pstate().kanjiMode ? 'on' : '') + '">むずかしい</span></div></div>') : '';
+    var kanjiRow = ja ? (kanaLegacy() ? ('<div class="panel" style="padding:9px 13px;display:flex;justify-content:space-between;align-items:center;gap:10px;"><span style="font-weight:800;color:var(--ink-soft);font-size:13px;">' + J('もじ', '文字') + '</span><div class="toggle" data-act="introKanji"><span class="' + (!pstate() || !pstate().kanjiMode ? 'on' : '') + '">かんたん</span><span class="' + (pstate() && pstate().kanjiMode ? 'on' : '') + '">むずかしい</span></div></div>')
+      : ('<div class="panel" style="padding:9px 13px;display:flex;justify-content:space-between;align-items:center;gap:10px;"><span style="font-weight:800;color:var(--ink-soft);font-size:13px;">ふりがな</span><div class="toggle" data-act="introFuri"><span class="' + (furiPref() ? 'on' : '') + '">あり</span><span class="' + (!furiPref() ? 'on' : '') + '">なし</span></div></div>')) : '';
 
-    var h = '<div class="body"><div class="zc stack pad g8 grid2" style="padding-top:10px;padding-bottom:12px;">' +
+    var h = '<div class="body"><div class="zc stack pad g8 grid2 newhero" style="padding-top:10px;padding-bottom:12px;">' +
       // UE-06 / UE-16 (day 4): Back was a 70 x 34 navy chip that matched no other Back button. It is
       // the standard outlined button at 48 px; and the New Game+ path says so under the heading.
       '<div class="span2" style="display:flex;justify-content:flex-start;">' + (d4On() ? '<button class="btn btn-slate backbtn" data-act="introBack">' : '<button data-act="introBack" style="background:#2a2c4d;border:1.5px solid #9a7a36;color:#f3ead2;font-weight:800;font-size:14px;cursor:pointer;padding:6px 14px;border-radius:10px;display:inline-flex;align-items:center;gap:5px;">') + '‹ ' + esc(Z('settings.back')) + '</button></div>' +   // qok-d4-ui=0: the old navy chip
-      '<div class="span2" style="text-align:center;"><div class="scene-h">✦ ' + esc(Z('create.title')) + ' ✦</div>' +
+      '<div class="span2 nh-title" style="text-align:center;"><div class="scene-h">✦ ' + esc(Z('create.title')) + ' ✦</div>' +
         (ts.ngPlus && d4On() ? '<span class="ngtag">★ ' + esc(T3('New Game+', 'つよくてニューゲーム', '強くてニューゲーム')) + '</span>' : '') + '</div>' +
       '<div class="span2" style="display:grid;place-items:center;margin:0;">' +
         '<div class="intro-hero">' + variantImg(88, variant) + '</div>' +
@@ -1948,7 +2043,7 @@ window.__QOK_D4_UI__ = true;
       '<div class="panel" style="padding:9px 13px;"><div style="font-weight:800;color:var(--ink-soft);font-size:12px;margin-bottom:6px;">' + esc(Z('settings.difficulty')) + '</div><div class="gwheel-wrap"><div class="gwheel-band"></div><div class="gwheel" id="qok-gwheel">' + chips + '</div></div></div>' +
       '<div class="panel" style="padding:9px 13px;display:flex;justify-content:space-between;align-items:center;gap:10px;"><span style="font-weight:800;color:var(--ink-soft);font-size:13px;">' + esc(Z('settings.language')) + '</span>' + langCtrl + '</div>' +
       kanjiRow +
-      '<button class="btn btn-gold span2" data-act="introStart" style="margin-top:8px;font-size:17px;">' + use('arrow', 'ic') + esc(Z('create.startGame')) + '</button>' +
+      '<button class="btn btn-gold span2" data-act="introStart" style="margin-top:8px;font-size:17px;position:sticky;bottom:10px;z-index:3;flex:none;box-shadow:0 0 0 12px #13151c;">' + use('arrow', 'ic') + esc(Z('create.startGame')) + '</button>' +
     '</div></div>';
 
     /* heroName excluded from sig so typing doesn't rebuild the input (keeps focus), and `di` is
@@ -1960,7 +2055,7 @@ window.__QOK_D4_UI__ = true;
        screen is most of the time -- so the raw expression interpolated as "null", then as "false"
        the moment state appeared. That flipped the signature, rebuilt the screen mid-interaction and
        reset the wheel to the saved difficulty. Normalised, the term is only ever "true"/"false". */
-    var sig = 'intro|' + variant + '|' + ja + '|' + !!(pstate() && pstate().kanjiMode) + '|g' + grades.length + '|ng' + (ts.ngPlus ? 1 : 0) +
+    var sig = 'intro|' + variant + '|' + ja + '|' + !!(pstate() && pstate().kanjiMode) + '|f' + furiPref() + '|g' + grades.length + '|ng' + (ts.ngPlus ? 1 : 0) +
               '|e' + (nameErrShown ? 1 : 0);
     activate('intro', false);
     var rebuilt = (sig !== lastSig);
@@ -2047,7 +2142,7 @@ window.__QOK_D4_UI__ = true;
     try {
       var cc = window.__QOK_CRITCLASS__, sc = window.__PHASER_GAME__ && window.__PHASER_GAME__.scene.getScene('BattleScene');
       var m = cc && sc && sc.quizQuestion ? (timer && cc.timerMult ? cc.timerMult(sc.quizQuestion) : cc.mult(sc.quizQuestion)) : 1;
-      return typeof m === 'number' && m >= 1 ? Math.min(timer ? 3 : 2, m) : 1;
+      return typeof m === 'number' && m >= 1 ? Math.min(timer ? 6 : 2, m) : 1;   // the timer's own caps are in the table (class 3, times the grade's factor)
     } catch (e) { return 1; }
   }
   function critMul() { return classMul(false); }
@@ -2070,8 +2165,29 @@ window.__QOK_D4_UI__ = true;
     };
     return '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + P[name] + '</svg>';
   }
+  /* Pick-one questions (owner 2026-12-09, mockup https://claude.ai/artifact/Hz5MRbdLFyP4wcVTBBxvj7): "Which is bigger:
+     15 or 19?" asks for a choice, not a sum, so its two numbers are big buttons in place of the keypad. Tapping one IS
+     the answer (Attack or Defend, as Enter on the keypad); a miss shows the tapped one red and the right one green for
+     the keypad's miss time. Same quizAns route, timer and critical window as the keypad. The bank tags them q.pick. */
+  function kpPick(q) {
+    var p = q && q.pick;
+    return (p && p.length === 2 && typeof p[0] === 'number' && typeof p[1] === 'number' && p[0] !== p[1]) ? p : null;
+  }
+  function kpPickHtml(bs, p) {
+    var atk = !!bs.quizForPlayer, right = kpRight(bs.quizQuestion), h = '<div class="kpad pick' + (_kp.miss ? ' miss' : '') + '">';
+    p.forEach(function (n) {
+      var cls = '';
+      if (_kp.miss) cls = String(n) === String(right) ? ' good' : (String(n) === String(_kp.miss.typed) ? ' bad' : '');
+      h += '<button class="kpk pk' + cls + '" data-act="kpKey" data-k="pick' + n + '"' + (_kp.busy ? ' disabled' : '') + '>' + n + '</button>';
+    });
+    var hint = _kp.miss ? T3('The answer was ' + right, 'こたえは ' + right, '答えは ' + right)
+      : (atk ? T3('Tap the answer to attack', 'こたえを タッチして こうげき', '答えを タッチして 攻撃') : T3('Tap the answer to defend', 'こたえを タッチして ぼうぎょ', '答えを タッチして 防御'));
+    return h + '<div class="pkhint ' + (atk ? 'atk' : 'def') + '">' + battleIcon(atk ? 0 : 1) + '<span>' + esc(hint) + '</span></div></div>';
+  }
   function kpHtml(bs) {
     var q = bs.quizQuestion, atk = !!bs.quizForPlayer;
+    var pk = kpPick(q);
+    if (pk) return kpPickHtml(bs, pk);
     var disp = _kp.miss
       ? '<span class="kpbad">' + esc(_kp.miss.typed) + '</span><span class="kparrow">→</span><span class="kpgood">' + esc(_kp.miss.right) + '</span>'
       : (_kp.v ? esc(_kp.v) : '<span class="kpph">' + esc(T3('Type your answer', 'こたえを いれてね', '答えを 入れてね')) + '</span>');
@@ -2094,6 +2210,7 @@ window.__QOK_D4_UI__ = true;
     else if (key === 'pm') { if (kpSigned(bs.quizQuestion)) v = v.charAt(0) === '-' ? v.slice(1) : '-' + v; }
     else if (key === 'note') { npToggle(); return; }
     else if (key === 'go') { kpSubmit(bs); return; }
+    else if (key.indexOf('pick') === 0) { var pk = kpPick(bs.quizQuestion), n = key.slice(4); if (pk && (String(pk[0]) === n || String(pk[1]) === n)) { _kp.v = n; kpSubmit(bs); } return; }
     _kp.v = v;
   }
   function kpSubmit(bs) {
@@ -2245,6 +2362,29 @@ window.__QOK_D4_UI__ = true;
       qm.__qokKpTimer = true;
       qm.getTimerSeconds = function () { var sec = origTimer.apply(this, arguments), m = timerMul(); if (m !== 1) sec = Math.max(sec, Math.round(sec * m)); /* timer class first (never under the frozen value: m >= 1), then the keypad's 1.5x of that rounded time, so keypad time = round(1.5 x the four-button time) as check k6 expects. The bundle's speed bonus and sure defence are the first half of this timer, so they grow with it. */ return kpOn() ? Math.round(sec * 1.5) : sec; };
     }
+    // Quiz Timer off (play test, 23 Dec 2026): the bundle has no bar to read then and passed every answer on as the slowest
+    // possible, so the switch meant to help a slow child took away her critical hits, speed bonus and sure defence. With the
+    // timer off a right answer now always counts as in time, and a quick one can still be a critical hit.
+    if (!bs.__qokNoTimer && typeof bs.showQuiz === 'function' && typeof bs.confirmQuizAnswer === 'function') {
+      bs.__qokNoTimer = true;
+      var showQ = bs.showQuiz, confirmQ = bs.confirmQuizAnswer;
+      bs.showQuiz = function () { this.__qokQuizAt = Date.now(); this.__qokQuizSec = null; return showQ.apply(this, arguments); };
+      bs.confirmQuizAnswer = function () {
+        if (this.phase === 'playerQuiz' || this.phase === 'enemyQuiz') this.__qokQuizSec = Math.max(0, (Date.now() - this.__qokQuizAt) / 1000);
+        return confirmQ.apply(this, arguments);
+      };
+      if (typeof bs.confirmItemSelection === 'function') {
+        // A healing item at full HP was used up for "Recovered 0 HP!": say so and keep it, as the menu already does.
+        var useB = bs.confirmItemSelection;
+        bs.confirmItemSelection = function () {
+          try {
+            var pick = this.itemMenuItems[this.itemMenuIndex], it = pick && find(pick.getData('itemId')), pl = GS().player;
+            if (it && it.effect && it.effect.type === 'heal' && pl.state.hp >= pl.totalMaxHp) { showToast(Z('item.alreadyFull')); return; }
+          } catch (e) {}
+          return useB.apply(this, arguments);
+        };
+      }
+    }
     if (npIsOpen() && !((bs.phase === 'playerQuiz' || bs.phase === 'enemyQuiz') && bs.quizQuestion === _kp.q)) npClose(true);
     if (!bs.__qokHitPatched) {
       var orig = bs.handleCombatResult;
@@ -2274,7 +2414,13 @@ window.__QOK_D4_UI__ = true;
     if (!engine || engine.__qokWrongFinishPatched || typeof engine.resolvePlayerAttack !== 'function') return;
     var originalResolvePlayerAttack = engine.resolvePlayerAttack;
     engine.__qokWrongFinishPatched = true;
+    var timerOff = function () { var st = pstate(); return !!st && st.timerEnabled === false; };
+    var originalResolveEnemyAttack = engine.resolveEnemyAttack;
+    if (typeof originalResolveEnemyAttack === 'function') engine.resolveEnemyAttack = function (correct, timeRatio) {
+      return originalResolveEnemyAttack.call(this, correct, correct && timerOff() ? 1 : timeRatio);
+    };
     engine.resolvePlayerAttack = function (correct, timeRatio, elapsed3s) {
+      if (correct && timerOff()) { timeRatio = 1; if (typeof bs.__qokQuizSec === 'number') elapsed3s = bs.__qokQuizSec; }
       if (correct || !(this.monsterHp > 0)) {
         // Keypad: the frozen 3 s critical-hit window grows with the 1.5x quiz time (4.5 s). Typing an
         // answer costs about a second, so at 3 s a child who knows the answer could hardly ever land one.
@@ -2351,8 +2497,8 @@ window.__QOK_D4_UI__ = true;
   }
   // ---- battle background (generated biome/boss art behind the battle) ----
   var MAP_BG = {
-    sunkenCellar: 'coast', whisperingWoodsCave: 'forest', coastalReef: 'coast', mistyGrotto: 'cave_misty', crystalCave: 'cave_misty',
-    ironMine: 'mountains', stormNest: 'storm_peak', hauntedForest: 'haunted_wood', frozenLake: 'frozen', shadowCave: 'cave_misty',
+    sunkenCellar: 'tomb_ruins', whisperingWoodsCave: 'forest', coastalReef: 'obsidian', mistyGrotto: 'cave_misty', crystalCave: 'obsidian',
+    ironMine: 'obsidian', stormNest: 'storm_peak', hauntedForest: 'haunted_wood', frozenLake: 'frozen', shadowCave: 'obsidian',
     oasisDepths: 'desert', desertTomb: 'tomb_ruins', banditHideout: 'canyon', scorchedRuins: 'desert',
     emberMines: 'magma', magmaTunnels: 'magma', obsidianCavern: 'obsidian', volcanicForge: 'magma',
     demonBarracks: 'demon_castle', voidRift: 'void', demonCastle: 'demon_castle',
@@ -2360,6 +2506,14 @@ window.__QOK_D4_UI__ = true;
     // B2 (day 4): the portal DUNGEONS have their own map ids, so every regular fight in them fell back to the meadow.
     stormreachSpire: 'storm_peak', frostfallCavern: 'frozen', sunkenTempleDungeon: 'tomb_ruins', twilightDungeon: 'void'
   };
+  // Dec 2026: five indoor dungeons fought on a beach, a mountain road or in a wood (on a phone only the middle of
+  // cave_misty shows, which is trees). They now stand in one of the game's own indoor pictures; where its colour
+  // belongs to another place, that picture takes the dungeon's own colour (a CSS blend, no new art),
+  // with a soft pool of light behind the enemy so a dark one (Shadow, Cave Spider) still reads.
+  var MAP_TINT = { sunkenCellar: 'rgba(96,122,140,.62)', coastalReef: 'rgba(20,150,150,.80)', ironMine: 'rgba(150,104,62,.85)', crystalCave: 'rgba(104,140,205,.62)', shadowCave: 'rgba(112,100,150,.30)' };
+  function battleTint(key) {
+    try { var id = (pstate() && pstate().position || {}).mapId; return (id && MAP_BG[id] === key && MAP_TINT[id]) || ''; } catch (e) { return ''; }
+  }
   // B3 (day 4): an overworld fight takes its backdrop from the ENCOUNTER ZONE the fight was rolled in
   // (BattleScene.currentZone), not from the hero's latitude. Acts 3 and 4 share the zone id
   // scorched-wastes: the acts index gives rows below 88 to Act 4 (ash and lava), the rest to Act 3 (sand).
@@ -2390,18 +2544,20 @@ window.__QOK_D4_UI__ = true;
       return zoneBg(bs && bs.currentZone, pos.y) || overworldBg(pos.y); // overworld: by encounter zone, latitude band as the fallback
     } catch (e) { return 'grass_plains'; }
   }
-  var _curBg = null;
+  var _curBg = null, _curTint = '';
   function setBattleBg(bs) {
     if (!root) return;
     var key = battleBgKey(bs);
-    if (key === _curBg) return;
-    _curBg = key;
+    var tint = battleTint(key);
+    if (key === _curBg && tint === _curTint) return;
+    _curBg = key; _curTint = tint;
     // Full-bleed bg on #qok-ui (border-box → covers the safe-area padding too, so the scene
     // continues behind the HUD — no black panel). position:center bottom keeps the FOREGROUND
     // anchored low; the monster is pinned to the HUD-top (.bstage flex:1, bottom-aligned), which
     // lands on that foreground. Scrim darkens the bottom for HUD legibility, lifts in the middle
     // so the monster reads clearly. Set here so it survives paint().
-    root.style.backgroundImage = "linear-gradient(180deg, rgba(8,9,20,.30) 0%, rgba(8,9,20,.08) 34%, rgba(8,9,20,.10) 58%, rgba(8,9,20,.38) 100%), url('assets/backgrounds/bg-" + key + ".webp')";
+    root.style.backgroundImage = "linear-gradient(180deg, rgba(8,9,20,.30) 0%, rgba(8,9,20,.08) 34%, rgba(8,9,20,.10) 58%, rgba(8,9,20,.38) 100%), " + (tint ? "radial-gradient(62% 26% at 50% 53%, rgba(214,226,240,.30), rgba(214,226,240,0) 100%), linear-gradient(" + tint + "," + tint + "), " : "") + "url('assets/backgrounds/bg-" + key + ".webp')";
+    root.style.backgroundBlendMode = tint ? 'normal, normal, color, normal' : '';
     root.style.setProperty('--qok-feety', (FEET_Y[key] || 64) + '%'); // raise the enemy onto bgs whose platform sits higher
   }
   function clearBattleBg() { if (root && _curBg !== null) { root.style.backgroundImage = ''; _curBg = null; } }
@@ -2499,8 +2655,8 @@ window.__QOK_D4_UI__ = true;
     banditArcher:[1024,940,179,109,858,938], banditLord:[1024,940,68,106,970,938], bat:[1024,579,85,138,935,577],
     blizzardBear:[1024,918,122,107,892,916], bruiser:[1024,912,152,143,837,910], bug:[1024,783,169,229,855,781],
     celestialGuardian:[1024,918,119,123,903,916], chimera:[1024,844,65,170,937,842], cloudWraith:[1024,913,155,143,859,911],
-    coralTitan:[1024,863,84,142,934,861], crab:[1024,811,129,225,890,809], crystalHydra:[1024,800,133,117,857,800],
-    darkKnight:[1024,815,168,84,846,815], darkSorcerer:[1024,922,158,120,828,920], demon:[1024,867,112,172,907,864],
+    coralTitan:[1024,863,84,142,934,861], crab:[1024,811,129,225,890,809], crystalHydra:[1024,1073,115,118,901,1045],
+    darkKnight:[1024,1064,111,85,848,1036], darkSorcerer:[1024,922,158,120,828,920], demon:[1024,867,112,172,907,864],
     demonKing:[1024,921,48,113,971,918], dragon:[1024,894,67,140,954,891], fireElemental:[1024,934,116,106,887,931],
     flameBat:[1024,752,65,301,961,750], flameTitan:[1024,909,65,94,949,906], frostMonarch:[1024,915,191,72,836,913],
     frostStalker:[1024,853,108,182,916,851], frostWolf:[1024,895,119,147,904,893], frozenSkeleton:[1024,903,129,125,784,901],
@@ -2514,7 +2670,7 @@ window.__QOK_D4_UI__ = true;
     piranha:[1024,847,164,126,886,845], rabbit:[1024,875,269,142,767,872], sandGolem:[1024,898,70,136,946,895],
     sandSerpentQueen:[1024,929,186,113,842,926], sandWraith:[1024,924,116,110,894,921], seaStar:[1024,844,112,144,910,841],
     serpent:[1024,854,199,135,813,851], shadow:[1024,962,126,101,889,960], shadowWisp:[1024,891,273,151,760,889], skeleton:[1024,892,132,145,803,890],
-    slime:[1024,678,156,194,889,678], spider:[1024,849,156,203,868,846], stormHarpy:[1024,927,95,93,930,925], stormRaptor:[1024,896,96,139,926,894],
+    slime:[1024,781,163,195,874,753], spider:[1024,849,156,203,868,846], stormHarpy:[1024,927,95,93,930,925], stormRaptor:[1024,896,96,139,926,894],
     stormSentinel:[1024,949,109,68,906,947], swordWraith:[1024,915,159,121,859,912], templeGuard:[1024,923,168,87,850,921],
     thornvineLurker:[1024,872,104,152,909,870], voidShade:[1024,954,167,116,873,952], warGeneralMalachar:[1024,922,78,98,925,920],
     wolf:[1024,852,250,178,835,850], wraith:[1024,923,176,132,842,921], wyvern:[1024,919,84,140,924,917]
@@ -2523,6 +2679,10 @@ window.__QOK_D4_UI__ = true;
   // Small creatures stand at 75%, a boss at 1.4x, in every layout (the unit shrinks when the stage is short).
   var BT_BAND = { reg: [1, 1.18], small: [0.75, 0.885], boss: [1.4, 1.72] }, BT_UNIT = 200, BT_FLY_LIFT = 18;
   var MON_SMALL = { rabbit: 1, bug: 1, slime: 1, bat: 1, mushroom: 1, magmaSlime: 1, flameBat: 1, iceSprite: 1, shadowWisp: 1, seaStar: 1, piranha: 1, jellyfish: 1 };
+  // Repainted from cut-off busts to full figures (Dec 2026): how much taller the whole figure is than the bust
+  // the bands above were set for, so the head and body keep the size they had. Never past the room there is.
+  // The knight would need 1.3; at that he stands as tall as his own General (1.4), so he stops where a boss is still 1.25 x him.
+  var MON_FULL = { darkKnight: 1.11, crystalHydra: 1.36 };
   // Creatures with no feet on the ground: lifted a little, with a smaller, fainter shadow under them (B9).
   var MON_FLY = { bat: 1, flameBat: 1, cloudWraith: 1, fireElemental: 1, iceSprite: 1, jellyfish: 1, sandWraith: 1, shadow: 1, shadowWisp: 1, voidShade: 1, wraith: 1, piranha: 1, wyvern: 1 };
   function btPct(v) { return (Math.round(v * 100000) / 1000) + '%'; }
@@ -2539,7 +2699,7 @@ window.__QOK_D4_UI__ = true;
     if (!b || !src || !isMonsterHd(sprite)) return '';   // the 128 px stand-in shown while the HD file loads keeps the old sizing
     var pw = b[4] - b[2], ph = b[5] - b[3], k = boss ? 'boss' : (MON_SMALL[id] ? 'small' : 'reg'), fly = !!MON_FLY[id];
     var anim = down.gone ? '' : (down.cls ? 'animation-delay:-' + down.delay + 'ms;' : '');
-    return '<div class="bfit ' + k + (fly ? ' fly' : '') + (down.gone ? ' gone' : '') + (down.cls ? ' down' : '') + '" data-k="' + k + '" data-pw="' + pw + '" data-ph="' + ph + '" data-lift="' + (fly ? BT_FLY_LIFT : 0) + '" style="aspect-ratio:' + pw + '/' + ph + ';">' +
+    return '<div class="bfit ' + k + (fly ? ' fly' : '') + (down.gone ? ' gone' : '') + (down.cls ? ' down' : '') + '" data-k="' + k + '" data-pw="' + pw + '" data-ph="' + ph + '" data-full="' + (MON_FULL[id] || 1) + '" data-lift="' + (fly ? BT_FLY_LIFT : 0) + '" style="aspect-ratio:' + pw + '/' + ph + ';">' +
       '<i class="bshadow"></i><div class="bfloat"' + (fly ? ' style="transform:translateY(-' + BT_FLY_LIFT + 'px);"' : '') + '>' +
       '<img class="bmon hd' + down.cls + '" src="' + src + '" alt="" style="width:' + btPct(b[0] / pw) + ';left:' + btPct(-b[2] / pw) + ';top:' + btPct(-b[3] / ph) + ';' + anim + '" /></div></div>';
   }
@@ -2589,7 +2749,7 @@ window.__QOK_D4_UI__ = true;
     var band = BT_BAND[box.getAttribute('data-k')] || BT_BAND.reg, pw = +box.getAttribute('data-pw') || 1, ph = +box.getAttribute('data-ph') || 1;
     var availH = sr.bottom - (cr ? cr.bottom : sr.top) - 10 - (+box.getAttribute('data-lift') || 0), availW = sr.width - 28;
     var unit = Math.min(BT_UNIT * Math.max(1, Math.min(1.7, sr.width / 390)), availH / BT_BAND.boss[0], availW / BT_BAND.boss[1]);
-    var s = Math.max(0, Math.min(unit * band[0] / ph, unit * band[1] / pw));
+    var s = Math.max(0, Math.min(unit * band[0] * (+box.getAttribute('data-full') || 1) / ph, unit * band[1] / pw, availH / ph, availW / pw));
     box.style.width = Math.round(pw * s) + 'px'; box.style.height = Math.round(ph * s) + 'px';
   }
   // Japanese battle text. The strings put spaces between phrases but run their sentences together
@@ -2689,8 +2849,8 @@ window.__QOK_D4_UI__ = true;
   // Level 5!") and closes it by itself after at most 3 s, or on a tap. That window is kept exactly: the
   // same message is drawn as beats in the vocabulary of the ending card the owner approved (stars, gold
   // headline, rays, result tiles). Beat 1: Victory + EXP and gold tiles while the enemy falls. Beat 2,
-  // only on a level up: the hero in a sunburst under "Level N!". A boss win is the larger version (its
-  // name as the kicker, big rays, confetti). No new sentence is added and nothing waits longer than before:
+  // only on a level up: the hero in a sunburst under "Level N!". A boss win is the larger version ("You beat
+  // <boss>!" as the kicker, big rays, confetti; the name alone over "Victory!" read as if the boss had won). Apart from that no new sentence is added and nothing waits longer than before:
   // the scene's own timer still ends it, and a tap during beat 1 of a level up turns to beat 2 instead of waiting.
   var _btVic = null, BT_BEAT_MS = 1100;
   function btVictoryStart(bs, x) {
@@ -2727,7 +2887,7 @@ window.__QOK_D4_UI__ = true;
     }
     var stageHtml = '<div class="bvic' + (v.boss ? ' boss' : '') + (lvl ? ' lvl' : ' win') + '"><i class="bvscrim"></i>' + fx +
       '<div class="bvtop">' + (lvl ? '' : '<i class="bvrays"></i>') + '<div class="bvstars"><b>★</b><b>★</b><b>★</b></div>' +
-      ((v.boss && !lvl) ? '<div class="bvkick"><i></i><span>' + esc(ename) + '</span><i></i></div>' : '') +
+      ((v.boss && !lvl) ? '<div class="bvkick"><i></i><span>' + esc(T3('You beat ' + ename + '!', ename + 'を たおした！', ename + 'を 倒した！')) + '</span><i></i></div>' : '') +
       '<div class="bvhead" style="--em:' + em.toFixed(2) + ';">' + esc(title) + '</div></div>' +
       (lvl ? '<div class="bvhero">' + heroImg(104, st.heroColor) + '</div>' : '') + '</div>';
     function tile(val, lab) { return '<div class="bvtile"><b>+' + val + '</b><span>' + esc(lab) + '</span></div>'; }
@@ -2737,9 +2897,29 @@ window.__QOK_D4_UI__ = true;
   }
   window.__QOK_BATTLE_STAGE__ = { box: MON_BOX, band: BT_BAND, small: MON_SMALL, fly: MON_FLY, rect: btRect, zoomReset: function () { _btZoomK = {}; }, refit: function () { btAfterPaint(true); }, bgKey: function () { return _curBg; }, victory: function () { return _btVic ? { exp: _btVic.exp, gold: _btVic.gold, level: _btVic.level, boss: _btVic.boss, beat: _btVic.beat } : null; } };
 
+  // The bundle's item menu lists the first FOUR consumables in the order she got them. With a Smoke Bomb
+  // and an Escape Crystal in front, Hi-Potion and Elixir never showed in a fight; and an Escape Crystal does
+  // nothing in a fight but was used up and cost the turn. The menu lists what works in a fight, weakest first.
+  var BT_ITEMS = ['herb', 'potion', 'hiPotion', 'elixir', 'smokeBomb'];
+  function btItemMenu(bs) {
+    if (bs.__qokItemMenu || !bs.showItemMenu) return;
+    bs.__qokItemMenu = true;
+    var orig = bs.showItemMenu;
+    bs.showItemMenu = function () {
+      orig.apply(this, arguments);
+      var self = this, p = player();
+      if (!p || !p.getItemCount) return;
+      this.itemMenuItems.forEach(function (o) { o.destroy(); });
+      this.itemMenuItems = BT_ITEMS.filter(function (id) { return p.getItemCount(id) > 0; }).concat('__cancel__').map(function (id) {
+        return self.add.text(0, 0, '').setVisible(false).setData('itemId', id).setData('isMenu', true);
+      });
+    };
+  }
+
   function renderBattle() {
     var bs = getScene('BattleScene'), p = player(), st = pstate();
     if (!bs || !p || !st) return;
+    btItemMenu(bs);
     var phase = bs.phase, loc = locale();
     var isQuiz = (phase === 'playerQuiz' || phase === 'enemyQuiz') && bs.quizQuestion;
 
@@ -2764,7 +2944,7 @@ window.__QOK_D4_UI__ = true;
       var kq = bs.quizQuestion;
       kpSync(bs);
       var kqtext = (kq.questionText && (kq.questionText[loc] || kq.questionText.en)) || '';
-      var ktimer = st.timerEnabled ? '<div class="qtimer" id="qok-qtimer"><i style="width:100%;"></i></div>' : '';
+      var ktimer = st.timerEnabled ? quizTimerHtml(bs) : '';
       var kPromptKey = bs.quizForPlayer ? 'quiz.answerToAttack' : 'quiz.answerToDefend';
       content = '<div class="qcard panel kp">' + ktimer +
         btQuizHead(bs, kPromptKey) +
@@ -2775,7 +2955,7 @@ window.__QOK_D4_UI__ = true;
       var q = bs.quizQuestion;
       var qtext = (q.questionText && (q.questionText[loc] || q.questionText.en)) || '';
       var ans = q.answers || [];
-      var timer = st.timerEnabled ? '<div class="qtimer" id="qok-qtimer"><i style="width:100%;"></i></div>' : '';
+      var timer = st.timerEnabled ? quizTimerHtml(bs) : '';
       var ah = '';
       for (var a = 0; a < ans.length; a++) {
         var at = (ans[a].text && (ans[a].text[loc] || ans[a].text.en)) || '';
@@ -2871,13 +3051,25 @@ window.__QOK_D4_UI__ = true;
     if (isQuiz) { updateQuizTimer(bs); npPlace(); }
     runBattleFx(bs); // spawn damage number / hit-flash / crit / shake (after paint, into the FX layer)
   }
+  // The quiz timer bar. Every keypad press repaints the quiz card, so the bar is born at the time left
+  // NOW (owner 2026-12-09: "the timer moves around when the player types"): it was born full and slid
+  // back down on each keystroke. check keypad.cjs k16.
+  function quizTimerRatio(bs) {
+    try { if (bs && bs.quizTimerBar && bs.quizTimerBarFullWidth) return Math.max(0, Math.min(1, bs.quizTimerBar.displayWidth / bs.quizTimerBarFullWidth)); } catch (e) {}
+    return 1;
+  }
+  function quizTimerFill(r) { return r > 0.5 ? 'linear-gradient(90deg,#5fd089,#2f9c5b)' : (r > 0.25 ? 'linear-gradient(90deg,#f0c969,#c79a3f)' : 'linear-gradient(90deg,#ef6a60,#bb3a32)'); }
+  function quizTimerHtml(bs) {
+    var r = quizTimerRatio(bs);
+    return '<div class="qtimer" id="qok-qtimer"><i style="width:' + (r * 100) + '%;background:' + quizTimerFill(r) + ';"></i></div>';
+  }
   function updateQuizTimer(bs) {
     try {
       var el = document.querySelector('#qok-qtimer i');
       if (el && bs.quizTimerBar && bs.quizTimerBarFullWidth) {
-        var r = Math.max(0, Math.min(1, bs.quizTimerBar.displayWidth / bs.quizTimerBarFullWidth));
+        var r = quizTimerRatio(bs);
         el.style.width = (r * 100) + '%';
-        el.style.background = r > 0.5 ? 'linear-gradient(90deg,#5fd089,#2f9c5b)' : (r > 0.25 ? 'linear-gradient(90deg,#f0c969,#c79a3f)' : 'linear-gradient(90deg,#ef6a60,#bb3a32)');
+        el.style.background = quizTimerFill(r);
       }
     } catch (e) {}
   }
@@ -2885,6 +3077,14 @@ window.__QOK_D4_UI__ = true;
   // ============================================================
   //  TITLE / LANDING SCREEN (TitleScene mode==='title')
   // ============================================================
+  // PAINTED TITLE (owner's pick, 23 Dec 2026: "Starry night"). titleArt: 0 still loading (the night's own blue), 1 shown, -1 off or
+  // failed (the hero in her box, as before). Switch: localStorage qok-title-art=0.
+  var titleArt = 0, TITLE_ART = 'acts-hifi/title/title-stars.webp';
+  (function () {
+    var on = true; try { on = localStorage.getItem('qok-title-art') !== '0'; } catch (e) {}
+    if (!on) { titleArt = -1; return; }
+    var im = new Image(); im.onload = function () { titleArt = 1; }; im.onerror = function () { titleArt = -1; }; im.src = TITLE_ART;
+  })();
   function renderTitle() {
     var ts = getScene('TitleScene');
     if (!ts) return;
@@ -2894,13 +3094,13 @@ window.__QOK_D4_UI__ = true;
     var ja = isJa();
     var heroColor = (ts.colorOptions && ts.colorOptions[ts.colorIndex || 0]) || 'gray';
     // spread vertically: title group at top, big hero in the middle, action buttons in the bottom thumb zone
-    var h = '<div class="t-screen">' +
+    var h = '<div class="t-screen' + (titleArt < 0 ? '' : ' art' + (titleArt ? ' on' : '')) + '">' + (titleArt < 0 ? '' : '<div class="t-art" aria-hidden="true"></div>') +
         '<div class="t-head">' +
-          '<div class="title-kicker">✦ &nbsp;Quest of Knowledge&nbsp; ✦</div>' +
+          (ja ? '<div class="title-kicker">✦ &nbsp;Quest of Knowledge&nbsp; ✦</div>' : '') +   // the English name over the Japanese one; in English it said the same title twice (AUDIT 22 Dec)
           '<div class="title-name">' + esc(Z('title.gameName')) + '</div>' +
           '<div class="scene-s">' + esc(Z('title.subtitle')) + '</div>' +
         '</div>' +
-        '<div class="t-hero">' + heroImg(160, heroColor) + '</div>' +
+        (titleArt < 0 ? '<div class="t-hero">' + heroImg(160, heroColor) + '</div>' : '') +
         '<div class="t-actions">' +
           (SV ? '<button class="btn btn-gold" data-act="titleSlots" style="width:100%;font-size:18px;">' + use('arrow', 'ic') + esc(ja ? J('はじめる', '始める') : 'Start') + '</button>' :
           '<button class="btn btn-gold" data-act="titleNew" style="width:100%;font-size:18px;">' + use('arrow', 'ic') + esc(Z('title.newGame')) + '</button>' +
@@ -2929,7 +3129,7 @@ window.__QOK_D4_UI__ = true;
           '<button class="btn btn-slate" data-act="titleNewCancel">' + esc(tNo) + '</button>' +
         '</div></div></div>';
     }
-    var sig = 'title|' + ja + '|k' + kanji() + '|' + hasSave + '|' + heroColor + '|' + (ts.ngPlus ? 1 : 0) + '|c' + (titleConfirm ? 1 : 0);
+    var sig = 'title|' + ja + '|k' + kanji() + '|' + hasSave + '|' + heroColor + '|' + (ts.ngPlus ? 1 : 0) + '|c' + (titleConfirm ? 1 : 0) + '|a' + titleArt;
     activate('title', false);
     paint(h, sig);
   }
@@ -2977,9 +3177,9 @@ window.__QOK_D4_UI__ = true;
       var p = info.newest.player || {};
       h = '<div class="t-screen slots"><div class="scene-h">' + esc(p.name || '') + ' · ' + esc(Z('menu.level')) + ' ' + (p.level || 1) + '</div>' +
         '<div class="slotlist">';
-      if (info.auto) h += '<button class="slotcard sel" data-act="slotLoad" data-i="0"><span class="sn">' + esc(ja ? 'オートセーブ' : 'Auto save') + '</span>' +
+      if (info.auto) h += '<button class="slotcard sel" data-act="slotLoad" data-i="0"><span class="sn">' + esc(ja ? J('つづける（オートセーブ）', '続ける（オートセーブ）') : 'Continue from auto save') + '</span>' +
         '<span class="sr1"><b>' + esc(SV.placeName(info.auto.player.position, info.auto.player.storyFlags)) + '</b></span><span class="sr2">' + esc(fmtWhen(info.auto.timestamp)) + ' · ' + esc(Z('menu.level')) + ' ' + (info.auto.player.level || 1) + '</span></button>';
-      if (info.save) h += '<button class="slotcard" data-act="slotLoad" data-i="1"><span class="sn">' + esc(ja ? J('さいごの セーブ', '最後の セーブ') : 'Last save') + '</span>' +
+      if (info.save) h += '<button class="slotcard" data-act="slotLoad" data-i="1"><span class="sn">' + esc(ja ? J('つづける（さいごの セーブ）', '続ける（最後の セーブ）') : 'Continue from last save') + '</span>' +
         '<span class="sr1"><b>' + esc(SV.placeName(info.save.player.position, info.save.player.storyFlags)) + '</b></span><span class="sr2">' + esc(fmtWhen(info.save.timestamp)) + ' · ' + esc(Z('menu.level')) + ' ' + (info.save.player.level || 1) + '</span></button>';
       h += '</div>';
       if (info.clear) h += '<button class="btn btn-gold slotng" data-act="slotNgPlus">★ ' + esc(T3('New Game+', 'つよくてニューゲーム', '強くてニューゲーム')) + '</button>' +
@@ -3279,7 +3479,7 @@ window.__QOK_D4_UI__ = true;
       if (!shopConfirm) return;
       var qit = find(shopConfirm.id), qst = pstate();
       var step = parseInt(el.getAttribute('data-d'), 10) || 0;
-      var qmax = shopConfirmMax(qit, qst);
+      var qmax = shopConfirm.sell ? shopSellMax(shopConfirm.id) : shopConfirmMax(qit, qst);
       shopConfirm.qty = Math.max(1, Math.min(qmax, shopConfirm.qty + step));
     } else if (act === 'shopConfirmBuy') {
       if (!shopConfirm) return;
@@ -3289,13 +3489,26 @@ window.__QOK_D4_UI__ = true;
       // one shipped purchase per unit: it re-checks gold and inventory space every time, so a
       // stack that stops being affordable or does not fit stops itself, with its own message.
       for (var b = 0; b < n; b++) ss.buyItem();
+      // Owner, 23 Dec 2026: children bought better gear and never put it on.
+      if (cit && SLOTS.indexOf(cit.type) >= 0 && equipUpgradeIds().indexOf(cit.id) >= 0) ss.message = (ss.message || '') + ' ' + T3('To wear it, open Menu, then ' + Z('menu.equip') + '.', 'メニューの「' + Z('menu.equip') + '」で みに つけよう！', 'メニューの「' + Z('menu.equip') + '」で 身に つけよう！');
       shopConfirm = null;
     } else if (act === 'shopCancel') {
       shopConfirm = null;
     } else if (act === 'shopNoop') {
       return;                                  // taps inside the card must not reach the backdrop
     } else if (act === 'shopSell') {
-      ss.mode = 'sell'; ss.listIndex = i; ss.sellItem();
+      // Play test, 23 Dec 2026: six quick taps sold four herbs. Selling asks first, like buying.
+      var srow = shopSellList()[i]; if (!srow) return;
+      ss.mode = 'sell'; ss.listIndex = i; ss.message = '';
+      shopConfirm = { id: srow.itemId, index: i, qty: 1, sell: true };
+    } else if (act === 'shopConfirmSell') {
+      if (!shopConfirm || !shopConfirm.sell) return;
+      var want = shopConfirm; shopConfirm = null;
+      for (var sn = 0; sn < want.qty; sn++) {   // one shipped sale per unit; the row is found again each time, so a sold-out stack stops
+        var at = shopSellList().findIndex(function (x) { return x.itemId === want.id; });
+        if (at < 0) break;
+        ss.mode = 'sell'; ss.listIndex = at; ss.sellItem();
+      }
     } else if (act === 'shopLeave') {
       ss.leave();
     }
@@ -3313,6 +3526,7 @@ window.__QOK_D4_UI__ = true;
     else if (act === 'introGrade') { ts.difficultyIndex = i; }
     else if (act === 'introLang') { ts.createRow = 'language'; ts.toggleLanguage(); }
     else if (act === 'introKanji') { ts.createRow = 'kanji'; ts.toggleKanji(); }
+    else if (act === 'introFuri') { setFuri(!furiPref()); }
     else if (act === 'introBack') {
       // return to the title screen (overlay auto-switches to renderTitle when mode==='title')
       ts.mode = 'title';
@@ -3454,7 +3668,13 @@ window.__QOK_D4_UI__ = true;
     var ms = getScene('MenuScene');
     if (!ms) return;
     if (act !== 'tab' && act !== 'close' && act.indexOf('jump') === 0) { if (testersOn()) routeJump(act, i); return; }
-    if (act === 'tab' || act === 'close') jumpView = null;
+    if (act === 'tab' || act === 'close') { jumpView = null; privacyAt = null; }
+    if (act === 'privOpen') {
+      privacyAt = ms.sys.settings.startTime;
+      var pb = stage && stage.querySelector('.body'); if (pb) pb.scrollTop = 0;   // paint() carries the scroll across; the policy starts at its top
+      return;
+    }
+    if (act === 'privClose') { privacyAt = null; return; }
     if (act === 'tab') {
       ms.tabIndex = i; ms.currentTab = ms.tabs[i]; ms.listIndex = 0;
       ms.equipMode = 'equipped'; ms.equipSlotIndex = 0; ms.equipInventoryIndex = 0; ms.equipTypeFilter = 'weapon'; ms.equipScrollOffset = 0;
@@ -3481,8 +3701,11 @@ window.__QOK_D4_UI__ = true;
       settingsQuitConfirm = true;
     } else if (act === 'menuSave') {
       var SV = window.__QOK_SAVES__, kj = !!(pstate() && pstate().kanjiMode), ja = isJa();
-      if (SV && SV.inTown() && SV.manualSave()) {
+      var town = !!(SV && SV.inTown());
+      if (town && SV.manualSave()) {
         showToast(ja ? 'セーブしました！' : 'Saved!');
+      } else if (town) {
+        showToast(T3('Could not save. The device may be full.', 'セーブできません でした。たんまつの あきが ないかも しれません。', 'セーブできませんでした。端末の空きがないかもしれません。'));
       } else {
         showToast(ja ? (kj ? '町の 中で セーブできます。' : 'まちの なかで セーブできます。') : 'You can save in a town.');
       }
@@ -3550,7 +3773,7 @@ window.__QOK_D4_UI__ = true;
     var d = document.createElement('div'); d.id = 'qok-quest-completion'; d.hidden = true;
     d.innerHTML = '<section class="qqc-card" role="dialog" aria-modal="true" aria-labelledby="qqc-heading">' +
       '<svg class="qqc-emblem" viewBox="0 0 64 64" aria-hidden="true"><path d="m32 4 8 18 20 2-15 14 4 21-17-11-17 11 4-21L4 24l20-2Z"/><path d="m22 32 7 7 14-16"/></svg>' +
-      '<h2 id="qqc-heading"></h2><p class="qqc-title"></p><div class="qqc-rewards"></div><p class="qqc-received"></p><button type="button" class="qqc-dismiss"></button></section>';
+      '<h2 id="qqc-heading"></h2><p class="qqc-title"></p><p class="qqc-say" hidden></p><div class="qqc-rewards"></div><p class="qqc-received"></p><button type="button" class="qqc-dismiss"></button></section>';
     (document.body || document.documentElement).appendChild(d);
     var dismiss = d.querySelector('.qqc-dismiss');
     ['pointerdown','pointerup','touchstart','touchend','click'].forEach(function (type) {
@@ -3568,6 +3791,12 @@ window.__QOK_D4_UI__ = true;
     }, true);
     questCompletion = d; return d;
   }
+  // KID6 (22 Dec 2026): the person's thanks for the quest being handed in. The card opens at once and the thanks dialogue is bypassed
+  // (patchFieldScene), so no player ever read these lines; they stand on the card now. Set only while the hand-in runs.
+  var questThanks = null;
+  function questThanksOf(wm, npc) {
+    try { var f = window.__QOK_ACTS_THANKS__, t = f && f(npc); return t ? { who: wm.getNpcDisplayName ? wm.getNpcDisplayName(npc.id) || '' : '', text: t } : null; } catch (e) { return null; }
+  }
   function showQuestCompletion(title, rewards) {
     var st = pstate() || {}, completed = st.completedQuests || [];
     if (st !== questCompletionState) { questCompletionState = st; lastQuestCompletionSig = null; }
@@ -3577,6 +3806,7 @@ window.__QOK_D4_UI__ = true;
     var d = ensureQuestCompletion(), copy = questUiCopy(), rows = questRewardRows(rewards);
     d.querySelector('#qqc-heading').textContent = copy.complete;
     d.querySelector('.qqc-title').textContent = title;
+    var say = d.querySelector('.qqc-say'); say.hidden = !questThanks; say.innerHTML = questThanks ? (questThanks.who ? '<b>' + esc(questThanks.who) + '</b>' : '') + esc(questThanks.text) : '';
     d.querySelector('.qqc-received').textContent = copy.received;
     d.querySelector('.qqc-dismiss').textContent = copy.continue;
     d.querySelector('.qqc-rewards').innerHTML = rows.map(function (row) {
@@ -3652,7 +3882,9 @@ window.__QOK_D4_UI__ = true;
         if (typeof showDialogSequence !== 'function') return handleNpcInteraction.apply(scene, arguments);
         scene.showDialogSequence = function (lines, callback) {
           if (!intercepted && typeof callback === 'function' && questReadyForNpc(npc)) {
-            intercepted = true; callback(); return;
+            intercepted = true; questThanks = questThanksOf(scene, npc);
+            try { callback(); } finally { questThanks = null; }
+            return;
           }
           return showDialogSequence.apply(scene, arguments);
         };
@@ -3661,10 +3893,18 @@ window.__QOK_D4_UI__ = true;
       };
     }
   }
+  // A finished quest said only "Quest objectives complete!". The compass does not lead back to the person (owner, 3 Dec),
+  // so the list says who is waiting and where. A name or town missing from the tables = the old line.
+  function questReportLine(quest) {
+    var who = Z('npc.' + quest.turnInNpcId + '.name'), town = Z('map.' + quest.turnInMapId);
+    if (!quest.turnInNpcId || !quest.turnInMapId || !who || !town || who.charAt(0) === '[' || town.charAt(0) === '[') return '';
+    if (!isJa()) return 'Done! Go and tell ' + (/^(Soldier|Veteran|Archaeologist|Forgemaster)$/.test(who) ? 'the ' : '') + who + ' in ' + town + '.';
+    return (pstate() || {}).kanjiMode ? 'できた！ ' + town + 'の ' + who + 'に 話そう。' : 'できた！ ' + town + 'の ' + who + 'に はなそう。';
+  }
   function questProgressMarkup(quest, qm, st) {
     var progress = qm.getObjectiveProgress(quest.id, st) || [], next = null;
     for (var i = 0; i < progress.length; i++) if (progress[i].current < progress[i].target) { next = progress[i]; break; }
-    if (!next) return '<p class="qfq-objective qfq-ready">' + esc(Z('quest.objectivesComplete')) + '</p>';
+    if (!next) return '<p class="qfq-objective qfq-ready">' + esc(questReportLine(quest) || Z('quest.objectivesComplete')) + '</p>';
     var count = next.target > 1 ? '<span>' + Math.min(next.current, next.target) + ' / ' + next.target + '</span>' : '';
     return '<p class="qfq-objective">' + esc(Z(next.objective.descriptionKey)) + '</p>' + (count ? '<p class="qfq-progress">' + count + '</p>' : '');
   }
@@ -3737,19 +3977,35 @@ window.__QOK_D4_UI__ = true;
       else if (now >= wm.__qokQuestPeekUntil) { wm.__qokQuestPeekUntil = 0; if (!wm.__qokQuestManual) wm.questTrackerCollapsed = true; }
     }
   }
+  // NO OPEN QUEST (owner, 23 Dec 2026). "No active quests" left a child with nowhere to go right after the elder sent her to
+  // Millbrook. The list now names the place the compass points at, and the elder before she has talked to him.
+  function questNextLine() {
+    var st = pstate(), id = null, name;
+    try {
+      if (st && st.storyFlags && !st.storyFlags['elder.gaveMap'] && getScene('WorldMapScene').currentMapId === 'greenhollow') {
+        name = Z('npc.elder.name'); return T3('Talk to Elder Rowan', name + 'と はなそう', name + 'と 話そう');
+      }
+      id = window.__QOK_NEXT_PLACE__ && window.__QOK_NEXT_PLACE__();
+    } catch (e) {}
+    if (!id) return questUiCopy().empty;
+    name = Z('map.' + id); if (!name || name === 'map.' + id || name.charAt(0) === '[') return questUiCopy().empty;
+    return T3('Next: go to ' + name, 'つぎは ' + name + 'へ いこう', '次は ' + name + 'へ 行こう');
+  }
   function renderFieldQuests(wm) {
     if (!fieldQuest || !fieldQuestContent) return;
     var gs = GS(), st = pstate(), qm = gs && gs.questManager, quests = [], state = 'ready';
     if (!qm || !st || typeof qm.getActiveQuests !== 'function' || typeof qm.getObjectiveProgress !== 'function') state = 'loading';
     else { try { quests = qm.getActiveQuests(st) || []; } catch (e) { state = 'error'; } }
     var sig = state + '|' + locale() + '|' + !!(st && st.kanjiMode) + '|' + (st && JSON.stringify(st.questProgress || {})) + '|' + quests.map(function (q) { return q.id; }).join(',');
+    var viaPlace = state === 'ready' && quests.length && window.__QOK_NEXT_DETOUR__ && window.__QOK_NEXT_DETOUR__();   // the needle leads somewhere else first
+    var nextLine = state === 'ready' && (!quests.length || viaPlace) ? questNextLine() : ''; sig += '|' + nextLine;
     if (sig !== fieldQuestSig) {
       var focusedEntry = document.activeElement && document.activeElement.closest ? document.activeElement.closest('.qfq-entry') : null;
       var focusedId = focusedEntry && focusedEntry.getAttribute('data-quest-id');
       fieldQuestSig = sig;
       if (state !== 'ready') fieldQuestContent.innerHTML = '<p class="qfq-state">' + esc(state === 'loading' ? questUiCopy().loading : questUiCopy().unavailable) + '</p>';
-      else if (!quests.length) fieldQuestContent.innerHTML = '<p class="qfq-state">' + esc(questUiCopy().empty) + '</p>';
-      else fieldQuestContent.innerHTML = quests.map(function (quest, i) {
+      else if (!quests.length) fieldQuestContent.innerHTML = '<p class="qfq-state">' + esc(nextLine) + '</p>';
+      else fieldQuestContent.innerHTML = (nextLine ? '<p class="qfq-state qfq-via">' + esc(nextLine) + '</p>' : '') + quests.map(function (quest, i) {
         var open = fieldQuestOpen[quest.id]; if (open == null) open = i === 0;
         return '<section class="qfq-entry' + (open ? ' open' : '') + '" data-quest-id="' + esc(quest.id) + '">' +
           '<button type="button" class="qfq-title" aria-expanded="' + open + '"><span>' + esc(Z(quest.titleKey)) + '</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="m4 3 3 3-3 3"/></svg></button>' +
@@ -4050,6 +4306,13 @@ window.__QOK_D4_UI__ = true;
           mmPin(ctx, p, (mk[1] - sx + .5) * sc, (mk[2] - sy + .5) * sc);
         }
       }
+    } else if (window.__QOK_ISLES__ && window.__QOK_ISLES__.mini(wm.currentMapId)) {
+      // PAINTED ISLE (acts-runtime.js "painted portal isles"): its own map picture, the fog over it, and the three places as pins.
+      var im = window.__QOK_ISLES__.mini(wm.currentMapId), iq = im.width / W, iw = Math.min(span, W), ih = Math.min(span, H);
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(im, sx * iq, sy * iq, iw * iq, ih * iq, 0, 0, iw * sc, ih * sc);
+      if (amE) amFogBlit(ctx, amE, sx, sy, span, span, 0, 0, css, css);
+      amIslePins(ctx, map, amE, sx, sy, iw, ih, 0, 0, sc);
     } else {
       var col = MM_LATTICE;
       for (var y = sy; y < Math.min(H, sy + span); y++) for (var x = sx; x < Math.min(W, sx + span); x++) {
@@ -4174,6 +4437,12 @@ window.__QOK_D4_UI__ = true;
     e.dirty = true;
     if (e.fog && x1 >= x0 && y1 >= y0) e.fog.getContext('2d').putImageData(e.fd, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
     return true;
+  }
+  // A painted isle's village (6), dungeon (7) and portal (9) as the overworld's own pins, once she has seen them.
+  function amIslePins(ctx, map, e, sx, sy, w, h, X, Y, sc) {
+    var kinds = { 6: 'town', 7: 'dungeon', 9: 'portal' };
+    for (var y = sy; y < sy + h; y++) for (var x = sx; x < sx + w; x++) { var k = map[y] && kinds[map[y][x]]; if (!k || !MM_PIN[k]) continue;
+      if (e && !amSeen(e, x, y)) continue; mmPin(ctx, MM_PIN[k], X + (x - sx + .5) * sc, Y + (y - sy + .5) * sc); }
   }
   // Soft edge: the 1 px per cell fog is scaled up with smoothing, so its border is a one-cell ramp.
   function amFogBlit(ctx, e, sx, sy, sw, sh, dx, dy, dw, dh) {
@@ -4425,6 +4694,47 @@ window.__QOK_D4_UI__ = true;
     out.sort(function (a, b) { return a.floor - b.floor; });
     return out;
   }
+  // PLACE NAMES (owner, 23 Dec 2026): every place she has seen carries its name on the full-screen world map, and the next stop a gold
+  // label. Greedy: the next stop first, then towns, then caves; a name with no free room beside its pin is left out.
+  var amNamesDrawn = [];
+  // When a name found no room, the round is run again with that place chosen earlier (at most three rounds, the fullest one is drawn).
+  function amNames(ctx, e, X, Y, sc, vw, y0, y1, hx, hy) {
+    amNamesDrawn = []; if (!window.__QOK_PLACE_AT__) return;
+    var next = null, list = [], pins = [[hx - 8, hy - 8, 16, 16]], i, k, round, best = null; try { next = window.__QOK_NEXT_PLACE__ && window.__QOK_NEXT_PLACE__(); } catch (err) {}
+    for (i = 0; i < MM_MARKS.length; i++) {
+      var mk = MM_MARKS[i], id = MM_KINDS[mk[0]] !== 'signpost' && amSeen(e, mk[1], mk[2]) ? window.__QOK_PLACE_AT__(mk[1], mk[2]) : null; if (!id) continue;
+      var nm = Z('map.' + id); if (!nm || nm === 'map.' + id || nm.charAt(0) === '[') continue;
+      var px = X + (mk[1] + .5) * sc, py = Y + (mk[2] + .5) * sc, town = mk[0] < 2;
+      pins.push([px - 5, py - 5, 10, 10]); list.push({ id: id, t: String(nm).replace(/\s+/g, isJa() ? '' : ' '), x: px, y: py, town: town, rank: id === next ? 0 : town ? 1 : 2 });
+    }
+    ctx.save(); ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    for (round = 0; round < 3; round++) {
+     list.sort(function (a, b) { return (a.rank && Math.max(.5, a.rank - (a.up || 0))) - (b.rank && Math.max(.5, b.rank - (b.up || 0))); });
+     var taken = pins.slice(), seen = {}, out = [];
+     for (i = 0; i < list.length; i++) {
+      var L = list[i]; if (seen[L.id]) continue;                          // a cave with two mouths is named once
+      var px2 = L.rank === 0 ? 12.5 : L.town ? 11.5 : 10.5; ctx.font = '700 ' + px2 + 'px "Zen Maru Gothic",system-ui,sans-serif';
+      var w = Math.ceil(ctx.measureText(L.t).width) + (L.rank === 0 ? 12 : 2), h = L.rank === 0 ? 18 : 13, g = 7, cx = Math.max(4, Math.min(vw - 4 - w, L.x - w / 2));
+      var at = [[L.x + g, L.y - h / 2], [L.x - g - w, L.y - h / 2], [cx, L.y + g], [cx, L.y - g - h], [L.x + 3, L.y + 5], [L.x + 3, L.y - 5 - h], [L.x - w - 3, L.y + 5], [L.x - w - 3, L.y - 5 - h], [L.x + g, L.y + 1], [L.x + g, L.y - h - 1], [L.x - g - w, L.y + 1], [L.x - g - w, L.y - h - 1], [cx, L.y + g + 5], [cx, L.y - g - h - 5]];
+      for (k = 0; k < at.length; k++) {
+        var B = [at[k][0], at[k][1], w, h]; if (B[0] < 4 || B[0] + w > vw - 4 || B[1] < y0 || B[1] + h > y1) continue;
+        if (taken.some(function (q) { return q[0] < B[0] + B[2] + 1 && q[0] + q[2] + 1 > B[0] && q[1] < B[1] + B[3] && q[1] + q[3] > B[1]; })) continue;
+        taken.push(B); seen[L.id] = 1; out.push({ id: L.id, text: L.t, next: L.rank === 0, town: L.town, font: ctx.font, box: B });
+        break;
+      }
+     }
+     if (!best || out.length > best.length) best = out;
+     var left = list.filter(function (q) { return !seen[q.id]; }); if (!left.length) break;
+     left.forEach(function (q) { q.up = (q.up || 0) + 1.5; });                // before the towns, after the next stop
+    }
+    best.forEach(function (n) {
+      var B = n.box, h = B[3]; ctx.font = n.font;
+      if (n.next) { ctx.fillStyle = '#c9a961'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(B[0], B[1], B[2], h, 9); else ctx.rect(B[0], B[1], B[2], h); ctx.fill(); ctx.fillStyle = '#15161c'; ctx.fillText(n.text, B[0] + 6, B[1] + h / 2 + .5); }
+      else { ctx.lineWidth = 3.2; ctx.strokeStyle = 'rgba(10,11,15,.88)'; ctx.strokeText(n.text, B[0] + 1, B[1] + h / 2); ctx.fillStyle = n.town ? '#f4ead0' : '#d9d5ca'; ctx.fillText(n.text, B[0] + 1, B[1] + h / 2); }
+    });
+    amNamesDrawn = best;
+    ctx.restore();
+  }
   function amDrawFull(wm) {
     if (!amFullEl || !amFull) return;
     var k = amKind(wm), dng = k === 'dng', view = amView || amFullKey, e = dng ? amPeek(view) : amEntryFor(wm);
@@ -4463,23 +4773,28 @@ window.__QOK_D4_UI__ = true;
     }
     ctx.fillStyle = '#0b0d12'; ctx.fillRect(X, Y, W * sc, H * sc);
     var baked = wm.currentMapId === 'overworld' && W === MM_W && H === MM_H ? mmImage() : null;
+    var isleIm = view === amFullKey && window.__QOK_ISLES__ ? window.__QOK_ISLES__.mini(wm.currentMapId) : null;   // PAINTED ISLE: its own map picture
     if (baked) { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(baked, X, Y, W * sc, H * sc); }
+    else if (isleIm) { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(isleIm, X, Y, W * sc, H * sc); }
     else if (wm.currentMapId !== 'overworld' || mmImgState === 3) {
       var map = wm.mapData;
       for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) { if (!e.ex[y * W + x]) continue; var t = map[y] && map[y][x] != null ? map[y][x] : 2; ctx.fillStyle = MM_LATTICE[t] || '#111111';
         var lx = Math.floor(X + x * sc), ly = Math.floor(Y + y * sc); ctx.fillRect(lx, ly, Math.floor(X + (x + 1) * sc) - lx, Math.floor(Y + (y + 1) * sc) - ly); }
     }
     amFogBlit(ctx, e, 0, 0, W, H, X, Y, W * sc, H * sc);
+    if (isleIm) amIslePins(ctx, wm.mapData, e, 0, 0, W, H, X, Y, sc);
     if (baked) for (var o = 0; o < MM_ORDER.length; o++) {
       var kind = MM_ORDER[o], p = MM_PIN[kind], ki = MM_KINDS.indexOf(kind);
       for (var mI = 0; mI < MM_MARKS.length; mI++) { var mk = MM_MARKS[mI]; if (mk[0] !== ki || !amSeen(e, mk[1], mk[2])) continue; mmPin(ctx, p, X + (mk[1] + .5) * sc, Y + (mk[2] + .5) * sc); }
     }
     ctx.strokeStyle = 'rgba(201,169,97,.35)'; ctx.lineWidth = 1; ctx.strokeRect(X - .5, Y - .5, W * sc + 1, H * sc + 1);
     mmHero(ctx, X + (wm.heroTileX + .5) * sc, Y + (wm.heroTileY + .5) * sc);
-    if (baked) amPinsOverHero(ctx, e, X, Y, sc, 0, 0, X + (wm.heroTileX + .5) * sc, Y + (wm.heroTileY + .5) * sc);
+    if (baked) { var hX = X + (wm.heroTileX + .5) * sc, hY = Y + (wm.heroTileY + .5) * sc;
+      amPinsOverHero(ctx, e, X, Y, sc, 0, 0, hX, hY); amNames(ctx, e, X, Y, sc, vw, top - 6, Y + H * sc + 14, hX, hY); }
   }
   // Verification surface (scripts/auto/checks/automap.cjs) and the save layer's flush hook.
   window.__QOK_AUTOMAP__ = {
+    names: function () { return amNamesDrawn; },
     off: function () { return AM_OFF; },
     flush: function () { if (!AM_OFF) amFlush(); },
     mode: function () { var wm = getScene('WorldMapScene'); return amFull ? 'full' : (wm && wm.minimapCollapsed ? 'icon' : 'corner'); },
@@ -4758,6 +5073,136 @@ window.__QOK_D4_UI__ = true;
      of "Thank you for playing!" (round 1 census, M2). Owner on the first mockup: "better but the
      screen is way too cluttered" -- so this is deliberately sparse: title, hero, one line, one
      small results line, two buttons. The scene's own confirmChoice() still does the work. */
+  /* CLOSING STORY AND CREDITS (owner 2026-12-22). VictoryScene opens on six short pages, then the credits, then the
+     result card below with New Game+ and Title Screen. Only a layer over the scene: the clear is recorded before page 1
+     (renderVictory), the scene's own music keeps playing, and nothing here touches the save. A tap anywhere (or Enter)
+     turns the page, Skip goes straight to the result card. Every picture is one the game already ships: the towns'
+     painted plates, battle backdrops, townspeople sheets and the crystal icons. Off: localStorage qok-ending-story=0.
+     A page: plate (picture), wide (a town plate, much larger than the screen) or not (a backdrop), focus [x, y] in % of
+     the picture, cast [[sheet | 'hero' | 'crystal', x, y]] with the feet at x, y in % of the picture. */
+  var ending = null, END_MIN_MS = 450, END_PAGES = 6;   // pages before the credits
+  var END_TOWN = 'act1-hifi/town/', END_BG = 'assets/backgrounds/bg-';
+  function endPages() {
+    var n = (pstate() || {}).name || T3('hero', 'ゆうしゃ', '勇者'), elder = Z('npc.elder.name');
+    return [
+      { plate: END_BG + 'boss_demon_king.webp', focus: [50, 50], cast: [['crystal', 50, 48], ['hero', 50, 63]],
+        text: T3('The five shards become one. The Crystal of Math Knowledge shines again!',
+          '5つの かけらが ひとつに なった。さんすうのクリスタルが また かがやきだした！',
+          '5つの かけらが 一つに なった。算数のクリスタルが また 輝きだした！') },
+      { plate: END_TOWN + 'millbrook-screen.png', wide: 1, focus: [50, 42], cast: [['millbrook-sage', 47, 41], ['millbrook-miller', 53.5, 39.5], ['millbrook-herbalist', 56, 45]],
+        text: T3('Words and numbers come back to every book. Everyone can learn again!',
+          'まっしろだった ほんに もじと すうじが もどった。みんな また まなべるように なった！',
+          '真っ白だった 本に 文字と 数字が 戻った。みんな また 学べるように なった！') },
+      { plate: END_BG + 'grass_plains.webp', focus: [50, 52], cast: [['millbrook-sage', 40, 55], ['ironkeep-gordo', 50, 53.5], ['portSapphire-drake', 60, 55], ['greenhollow-kiki', 40, 65], ['hero', 50, 66.5], ['oasisHaven-luna', 60, 65]],
+        text: T3('Everyone you helped is here to cheer. "Thank you, ' + n + '!"',
+          'たすけた みんなが あつまって てを ふっている。「ありがとう、' + n + '！」',
+          '助けた みんなが 集まって 手を 振っている。「ありがとう、' + n + '！」') },
+      { plate: END_TOWN + 'greenhollow-screen.png', wide: 1, focus: [50, 62], cast: [['hero', 50, 65]],
+        text: T3('Your long journey is over. Welcome home to Greenhollow!',
+          'ながい たびが おわった。グリーンホロウむらに かえってきた！',
+          '長い 旅が 終わった。グリーンホロウ村に 帰ってきた！') },
+      { plate: END_TOWN + 'greenhollow-screen.png', wide: 1, focus: [49.5, 36], cast: [['greenhollow-elder', 49.5, 33.5], ['greenhollow-villager1', 43.5, 35], ['greenhollow-kiki', 55.5, 35], ['hero', 49.5, 39.5]], who: elder,
+        text: T3('You did it, ' + n + '! Your grandmother would be so proud of you.',
+          'よく やったのう、' + n + '！おばあさんも きっと ほこりに おもっておるぞ。',
+          'よく やったのう、' + n + '！おばあさんも きっと 誇りに 思っておるぞ。') },
+      { plate: END_TOWN + 'greenhollow-screen.png', wide: 1, focus: [49.5, 36], cast: [['greenhollow-elder', 49.5, 33.5], ['greenhollow-villager1', 43.5, 35], ['greenhollow-kiki', 55.5, 35], ['hero', 49.5, 39.5]], who: elder,
+        text: T3('You never stopped learning. That is how you saved the world!',
+          'おまえは まなぶことを やめなかった。だから せかいを すくえたのじゃ！',
+          'お前は 学ぶことを やめなかった。だから 世界を 救えたのじゃ！') }
+    ];
+  }
+  // Notices the licences ask for: the game bundle's own parts, the iOS shell and the font. Names as their licence files give them.
+  var END_MADE = [['Phaser', '© Richard Davey, Phaser Studio Inc.', 'MIT'], ['Tone.js', '© Yotam Mann', 'MIT'], ['Capacitor', '© Drifty Co.', 'MIT'], ['Zen Maru Gothic', '© The Zen Maru Gothic Project Authors', 'OFL 1.1']];
+  var END_MIT = ['Phaser: Copyright (c) 2024 Richard Davey, Phaser Studio Inc.', 'Tone.js: Copyright (c) 2014-2020 Yotam Mann', 'Capacitor: Copyright (c) 2017-present Drifty Co.',
+    'standardized-audio-context, automation-events: Copyright (c) Christoph Guttandin', 'eventemitter3: Copyright (c) 2014 Arnout Kazemier', 'matter-js: Copyright (c) Liam Brummitt and contributors', 'rbush: Copyright (c) 2016 Vladimir Agafonkin'];
+  var END_MIT_TEXT = ['Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:',
+    'The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.',
+    'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.'];
+  var END_ISC = ['earcut: Copyright (c) Mapbox', 'Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.',
+    'THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.'];
+  function endOfl() {   // the font's licence ships beside the font: shown from that file
+    if (ending.ofl !== undefined) return ending.ofl;
+    ending.ofl = '';
+    var e = ending, x = new XMLHttpRequest();
+    x.onload = function () { if ((x.status === 200 || x.status === 0) && /SIL OPEN FONT LICENSE/i.test(x.responseText || '')) { e.ofl = x.responseText; lastSig = null; } };
+    try { x.open('GET', 'fonts/OFL.txt', true); x.send(); } catch (er) {}
+    return '';
+  }
+  function endLive(vs) {
+    if (!btOn('qok-ending-story')) return false;
+    var at = vs.sys.settings.startTime;
+    if (!ending || ending.scene !== vs || ending.started !== at) ending = { scene: vs, started: at, page: 0, t: Date.now(), done: false, lic: false, imgs: {} };
+    return !ending.done;
+  }
+  function endLoad(src) {   // held so the next page's picture is decoded before it is shown
+    if (!src || ending.imgs[src]) return;
+    var im = new Image(); im.src = src; ending.imgs[src] = im;
+  }
+  function endCast(c, color) {
+    var st = 'left:' + c[1] + '%;top:' + c[2] + '%;';
+    if (c[0] === 'hero') return '<div class="end-who" style="' + st + '">' + heroImg(64, color) + '</div>';
+    if (c[0] === 'crystal') {
+      var sh = ''; for (var i = 0; i < 5; i++) sh += '<i style="--a:' + (i * 72) + 'deg;"><img src="assets/item-icons/shadowCrystal.webp" alt=""></i>';
+      return '<div class="end-crystal" style="' + st + '">' + sh + '<img class="big" src="assets/item-icons/crystalOfKnowledge.webp" alt=""></div>';
+    }
+    return '<div class="end-who" style="' + st + '"><span class="end-npc" style="background-image:url(' + END_TOWN + 'npc/' + c[0] + '-4x3-64.png);"></span></div>';
+  }
+  function renderEnding() {
+    var pages = endPages(), i = ending.page, color = (pstate() || {}).heroColor || 'gray', h, sig = 'ending|' + locale() + '|' + kanji() + '|' + i;
+    if (i < pages.length) {
+      var p = pages[i], cast = '', dots = '', k;
+      endLoad(p.plate); if (pages[i + 1]) endLoad(pages[i + 1].plate);
+      for (k = 0; k < p.cast.length; k++) cast += endCast(p.cast[k], color);
+      for (k = 0; k < pages.length; k++) dots += '<i' + (k === i ? ' class="on"' : '') + '></i>';
+      h = '<div class="end" data-act="endNext"><div class="end-view' + (p.wide ? ' wide' : '') + '">' +
+          '<div class="end-plate" style="--fx:' + p.focus[0] + '%;--fy:' + p.focus[1] + '%;background-image:url(' + p.plate + ');">' + cast + '</div></div>' +
+        '<button class="btn btn-slate end-skip" data-act="endSkip">' + esc(T3('Skip', 'とばす', 'とばす')) + '</button>' +
+        '<div class="end-box">' + (p.who ? '<div class="end-name">' + esc(p.who) + '</div>' : '') +
+          '<div class="end-text">' + esc(p.text) + '</div><div class="end-foot"><span class="end-dots">' + dots + '</span><b class="end-more">▼</b></div></div></div>';
+      sig += '|' + (pstate() || {}).name + '|' + (getHeroSrc(color) ? 1 : 0);
+    } else if (ending.lic) {
+      var ofl = endOfl();
+      h = '<div class="end lic"><div class="end-licbody" data-nofuri>' +
+        '<h3>MIT License</h3>' + END_MIT.map(function (x) { return '<p class="c">' + esc(x) + '</p>'; }).join('') + END_MIT_TEXT.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') +
+        '<h3>ISC License</h3>' + END_ISC.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') +
+        '<h3>Zen Maru Gothic</h3>' + (ofl ? '<p class="pre">' + esc(ofl) + '</p>' : '<p>Copyright 2021 The Zen Maru Gothic Project Authors (https://github.com/googlefonts/zen-marugothic). SIL Open Font License, Version 1.1.</p>') +
+        '</div><div class="end-acts"><button class="btn btn-gold" data-act="endLicBack">' + esc(T3('Back', 'もどる', '戻る')) + '</button></div></div>';
+      sig += '|lic|' + (ofl ? 1 : 0);
+    } else {
+      h = '<div class="end cred"><div class="end-credbody"><div class="title-kicker">' + esc(T3('The End', 'おしまい', 'おしまい')) + '</div>' +
+        '<div class="title-name">' + esc(Z('title.gameName')) + '</div>' +
+        '<div class="end-by">' + esc(T3('A ChalkMap game', 'ChalkMapの ゲーム', 'ChalkMapの ゲーム')) + '</div>' +
+        '<div class="end-hero">' + heroImg(96, color) + '</div>' +
+        '<div class="end-thanks">' + esc(Z('victory.thanks')) + '</div>' +
+        '<div class="end-made"><h3>' + esc(T3('Made with', 'つかっている もの', '使っている もの')) + '</h3>' +
+          END_MADE.map(function (m) { return '<p><b>' + esc(m[0]) + '</b> <span>' + esc(m[1]) + '</span> <em>' + esc(m[2]) + '</em></p>'; }).join('') + '</div></div>' +
+        '<div class="end-acts"><button class="btn btn-gold" data-act="endNext">' + esc(T3('Next', 'つぎへ', '次へ')) + '</button>' +
+          '<button class="btn btn-slate" data-act="endLic">' + esc(T3('Licenses', 'ライセンス', 'ライセンス')) + '</button></div></div>';
+      sig += '|cred|' + (getHeroSrc(color) ? 1 : 0);
+    }
+    activate('victory', false);
+    paint(h, sig);
+  }
+  function routeEnding(act) {
+    var now = Date.now();
+    if (act === 'endSkip') { ending.done = true; ending.imgs = {}; }
+    else if (act === 'endLic' || act === 'endLicBack') { ending.lic = act === 'endLic'; }
+    else if (act === 'endNext') {
+      if (now - ending.t < END_MIN_MS) return;   // the tap that ended the battle, or a double tap, never turns two pages
+      if (ending.page >= END_PAGES) { ending.done = true; ending.imgs = {}; } else ending.page++;
+    } else return;
+    ending.t = now;
+  }
+  function endKeyGuard(e) {
+    if (curScreen !== 'victory' || !ending || ending.done || !sceneActive('VictoryScene')) return;
+    var k = e.key;
+    e.stopImmediatePropagation();
+    if (e.repeat) return;
+    if (k === 'Escape') routeEnding(ending.lic ? 'endLicBack' : 'endSkip');
+    else if (k === 'Enter' || k === ' ' || k === 'z' || k === 'Z' || k === 'ArrowRight') { e.preventDefault(); routeEnding(ending.lic ? 'endLicBack' : 'endNext'); }
+    else return;
+    lastSig = null; try { tick(); } catch (er) {}
+  }
   var victoryStats = null;
   function renderVictory() {
     var vs = getScene('VictoryScene'); if (!vs) return;
@@ -4771,11 +5216,12 @@ window.__QOK_D4_UI__ = true;
         pct: pct, grade: st.quizDifficulty, color: st.heroColor || 'gray' };
       try { if (window.__QOK_SAVES__) window.__QOK_SAVES__.recordClear(); } catch (e3) {}
     }
+    if (endLive(vs)) { renderEnding(); return; }
     var v = victoryStats;
     function tile(lab, val) { return '<div class="vic-stat"><b>' + esc(val) + '</b><span>' + esc(lab) + '</span></div>'; }
     var line = tile(T3('Time', 'じかん', '時間'), v.time) +
       tile(T3('Correct', 'せいかい', '正解'), v.pct === null ? '–' : (v.pct + '%')) +
-      (v.grade ? tile(T3('Grade', 'がくねん', '学年'), String(Z('grade.' + v.grade)).replace(/\s*Grade$/, '').replace(/年生$/, '年').replace(/ねんせい$/, 'ねん')) : '');
+      (v.grade ? tile(T3('Grade', 'がくねん', '学年'), String(Z('grade.' + v.grade)).replace(/\s*Grade$/, '').replace(/ねんせい$/, 'ねん')) : '');
     // Celebration dressing: deterministic confetti so the paint key stays stable between ticks.
     var fx = '', cols = ['#f0cd78', '#fff6d8', '#c9a961', '#6fd3c0', '#e8788a', '#a99cf0'];
     for (var ci = 0; ci < 34; ci++) {
@@ -4803,7 +5249,9 @@ window.__QOK_D4_UI__ = true;
   }
   function routeVictory(act) {
     var vs = getScene('VictoryScene'); if (!vs || !sceneActive('VictoryScene')) return;
+    if (endLive(vs)) { routeEnding(act); return; }
     if (act !== 'victoryNgPlus' && act !== 'victoryTitle') return;
+    if (act === 'victoryNgPlus' && pstate() && window.__QOK_SAVES__) window.__QOK_SAVES__.ngGrade(pstate().quizDifficulty);
     vs.menuIndex = (act === 'victoryNgPlus') ? 0 : 1;
     try { vs.confirmChoice(); } catch (e) { if (window.console) console.error('[ui] victory ' + e); }
   }
@@ -4879,6 +5327,7 @@ window.__QOK_D4_UI__ = true;
     if (!ensure()) return;
     measureSafeArea();
     if (!QOK() || !GS()) { deactivate(); return; }
+    ensureKanji();
     hookScenes();
     syncFieldNav();
     flushFieldOpen();
@@ -4894,6 +5343,7 @@ window.__QOK_D4_UI__ = true;
     if (sceneActive('BattleScene')) { renderBattle(); return; }
     if (sceneActive('GameOverScene')) { renderGameOver(); return; }
     if (sceneActive('VictoryScene')) { renderVictory(); return; }
+    if (ending) ending = null;
     var ts = getScene('TitleScene');
     if (ts && sceneActive('TitleScene')) {
       // The New-Game confirm card belongs to the title screen only: whatever moved the scene on
@@ -4924,4 +5374,116 @@ window.__QOK_D4_UI__ = true;
   function startLoop() { tick(); setInterval(tick, 50); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startLoop);
   else startLoop();
+})();
+/* ---- FURIGANA (owner 2026-12-09: "furigana for all kanji"; 2026-12-10: Japanese is always kanji and the Settings row
+   ふりがな turns these on or off, see JAPANESE IS ALWAYS KANJI above;
+   mockup https://claude.ai/artifact/Hz5MRbdLFyP4wcVTBBxvj7) ----
+   Every kanji run in the DOM UI gets its reading in a <ruby> above it while the game is in Japanese with the
+   kanji text setting on. One MutationObserver annotates text as the overlay paints it, so every screen (battle,
+   menus, talk, signs, quests, map, toasts) is covered without touching each renderer. Readings: FURI_DATA, built
+   by scripts/furigana/build_furigana.cjs from the game's own kana twin of each line (kuromoji where a line has
+   none, hand readings over both). Lookup: prev|run|next, run|next, prev|run, run, then the longest known
+   pieces of the run. Text inside [data-nofuri], inputs, scripts and the notepad is left alone.
+   Switch: localStorage qok-furigana=0 turns it off (for comparisons; players have no switch).
+   Check: scripts/auto/checks/furigana.cjs. */
+(function () {
+  /* FURI-DATA-BEGIN (generated: do not edit by hand) */
+  var FURI_DATA = {"w":{"装備":"そうび","外":"はず","固定":"こてい","知識":"ちしき","冒険":"ぼうけん","学":"まな","初":"はじ","続":"つづ","設定":"せってい","勇者":"ゆうしゃ","名前":"なまえ","入":"い","色":"いろ","出":"だ","灰色":"はいいろ","青":"あお","黒":"くろ","問題":"もんだい","難":"むずか","言葉":"ことば","戻":"もど","音":"おと","音量":"おんりょう","時間無制限":"じかんむせいげん","変更":"へんこう","幼稚園":"ようちえん","年生":"ねんせい","攻撃":"こうげき","防御":"ぼうぎょ","道具":"どうぐ","逃":"に","現":"あらわ","身":"み","守":"まも","素早":"すばや","答":"こた","防":"ふせ","力":"ちから","減":"へ","戦":"たたか","勝":"か","経験値":"けいけんち","手":"て","上":"あ","倒":"たお","使":"つか","回復":"かいふく","毒":"どく","霧":"きり","放":"はな","張":"は","消":"き","溜":"た","激怒":"げきど","攻撃力":"こうげきりょく","正解":"せいかい","欠片":"かけら","閉":"と","速":"はや","次":"つぎ","正解率":"せいかいりつ","進行中":"しんこうちゅう","完了":"かんりょう","新":"あたら","報酬":"ほうしゅう","目標達成":"もくひょうたっせい","受":"う","後":"あと","武器":"ぶき","鎧":"よろい","盾":"たて","兜":"かぶと","持":"も","物":"もの","移動":"いどう","話":"はな","満":"み","何":"なん","求":"もと","買":"か","売":"う","金":"かね","足":"た","来":"き","若":"わか","村":"むら","長老":"ちょうろう","暗":"くら","時代":"じだい","魔王":"まおう","世界":"せかい","盗":"ぬす","本":"ほん","真":"ま","白":"しろ","学者":"がくしゃ","覚":"おぼ","闇":"やみ","覆":"おお","前":"まえ","知恵":"ちえ","取":"と","強":"つよ","国":"くに","旅":"たび","手下":"てした","東":"ひがし","洞窟":"どうくつ","向":"む","店":"みせ","準備":"じゅんび","運命":"うんめい","昔々":"むかしむかし","算数":"さんすう","砕":"くだ","包":"つつ","今":"いま","一人":"ひとり","光":"ひかり","蘇":"よみがえ","気":"き","水晶":"すいしょう","道":"みち","開":"ひら","薬草":"やくそう","古":"いにしえ","風車":"ふうしゃ","回":"まわ","畑":"はたけ","行":"い","港":"みなと","寄":"よ","育":"そだ","野生":"やせい","見":"み","必要":"ひつよう","北":"きた","棲":"す","結界":"けっかい","封":"ふう","恐":"おそ","南":"みなみ","地下室":"ちかしつ","大事":"だいじ","釣":"つ","竿":"ざお","忘":"わす","大":"おお","西":"にし","封印":"ふういん","解":"と","最初":"さいしょ","山道":"さんどう","激":"はげ","風":"かぜ","吹":"ふ","荒":"あ","誰":"だれ","通":"とお","嵐":"あらし","原因":"げんいん","止":"と","鉄":"てつ","鉱山":"こうざん","町":"まち","南西":"なんせい","巣":"す","操":"あやつ","氷":"こおり","湖":"みずうみ","危":"あぶ","南東":"みなみひがし","化":"ば","森":"もり","鬱蒼":"うっそう","霜":"しも","滑":"すべ","門番":"もんばん","抜":"ぬ","側":"がわ","先":"さき","影":"かげ","登山家":"とざんか","夜":"よる","幻":"まぼろし","鹿":"しか","村人":"むらびと","我":"われ","住":"す","勇気":"ゆうき","者":"しゃ","魔物":"まもの","近":"ちか","方":"かた","安全":"あんぜん","広":"ひろ","捻":"ねじ","木":"き","証拠":"しょうこ","砂漠":"さばく","墓":"はか","番人":"ばんにん","火山地帯":"かざんちたい","山賊":"さんぞく","親分":"おやぶん","崖":"がけ","噂":"うわさ","遺跡":"いせき","秘密":"ひみつ","何ヶ月":"なんかげつ","発掘中":"はっくつちゅう","焼":"や","一緒":"いっしょ","探検":"たんけん","勇敢":"ゆうかん","人":"ひと","欲":"ほ","深":"ふか","不思議":"ふしぎ","感":"かん","遺物":"いぶつ","調":"しら","待":"ま","早":"はや","君":"きみ","歴史":"れきし","残":"のこ","文明":"ぶんめい","全部":"ぜんぶ","変":"か","本当":"ほんとう","高地":"こうち","回廊":"かいろう","進":"すす","火山":"かざん","鍛冶場":"かじば","着":"つ","炎":"ほのお","巨人":"きょじん","領土":"りょうど","塞":"ふさ","隠":"かく","下":"した","昔":"むかし","掘":"ほ","溶岩":"ようがん","追":"お","熱":"あつ","火":"ひ","吐":"は","暁":"あけぼの","聖域":"せいいき","眠":"ねむ","天空":"てんくう","祠":"ほこら","城":"しろ","迷路":"めいろ","挑":"いど","大地":"だいち","端":"はし","伝説":"でんせつ","宝":"たから","探":"さが","塔":"とう","頂上":"ちょうじょう","山脈":"さんみゃく","治":"おさ","叡智":"えいち","冠":"かんむり","神殿":"しんでん","剣":"けん","簡単":"かんたん","譲":"ゆず","狭間":"はざま","先生":"せんせい","船長":"せんちょう","粉挽":"こなひ","薬草師":"やくそうし","水兵":"すいへい","漁師":"りょうし","賢者":"けんじゃ","兵士":"へいし","鍛冶屋":"かじや","避難民":"ひなんみん","考古学者":"こうこがくしゃ","探検家":"たんけんか","傭兵":"ようへい","鍛冶":"かじ","親方":"おやかた","溶岩坑夫":"ようがんこうふ","歴戦":"れきせん","勇士":"ゆうし","巫女":"みこ","騎士":"きし","予言者":"よげんしゃ","回復師":"かいふくし","商人":"しょうにん","空":"そら","怪我":"けが","元気":"げんき","全回復":"ぜんかいふく","要":"い","記録":"きろく","宝箱":"たからばこ","落":"お","入口":"いりぐち","飲":"の","込":"こ","潜":"もぐ","中":"なか","飛":"と","濃":"こ","重":"おも","足音":"あしおと","地面":"じめん","揺":"ゆ","巨大":"きょだい","鳴":"な","声":"こえ","退":"しりぞ","晴":"は","始":"はじ","崩":"くず","壁":"かべ","海":"うみ","水":"みず","潮":"しお","腐":"くさ","匂":"にお","漂":"ただよ","割":"わ","貝殻":"かいがら","散":"ち","濁":"にご","沈":"しず","静":"しず","冷":"つめ","奥":"おく","海蛇":"うみへび","動":"うご","水面":"すいめん","姿":"すがた","温":"あたた","雷":"かみなり","登":"のぼ","体":"からだ","稲妻":"いなずま","部屋":"へや","貫":"つらぬ","羽":"はね","舞":"ま","鋭":"するど","叫":"さけ","響":"ひび","爪":"つめ","降":"お","翼":"つばさ","優":"やさ","波動":"はどう","突":"つ","刺":"さ","足元":"あしもと","凍":"こお","蛇":"へび","破":"やぶ","咆哮":"ほうこう","再":"ふたた","山":"やま","赤":"あか","目覚":"めざ","一番奥":"いちばんおく","燃":"も","爪跡":"つめあと","洞窟全体":"どうくつぜんたい","目":"め","離":"はな","頭":"あたま","流":"なが","周":"まわ","砂":"すな","魔法":"まほう","震":"ふる","天井":"てんじょう","石":"いし","組":"く","立":"た","拳":"こぶし","瓦礫":"がれき","松明":"たいまつ","笑":"わら","傷":"きず","男":"おとこ","唸":"うな","俺":"おれ","参":"まい","好":"す","床":"ゆか","踏":"ふ","廊下":"ろうか","切":"き","罠":"わな","解除":"かいじょ","暑":"あつ","耐":"た","細":"ほそ","溝":"みぞ","噴":"ふ","巻":"ま","輝":"かがや","睨":"にら","溶":"と","少":"すこ","熱波":"ねっぱ","押":"お","岩":"いわ","波":"なみ","送":"おく","決意":"けつい","四":"よっ","門":"もん","最後":"さいご","王座":"おうざ","座":"すわ","孫":"まご","間":"あいだ","気配":"けはい","同":"おな","大虫":"おおむし","闇狼":"やみおおかみ","用心棒":"ようじんぼう","短剣使":"たんけんづか","茨":"いばら","主":"ぬし","洞窟蜘蛛":"どうくつぐも","妖精":"ようせい","魔導士":"まどうし","暗黒騎士":"あんこくきし","骸骨":"がいこつ","人魚":"にんぎょ","氷狼":"こおりおおかみ","精霊":"せいれい","影人":"かげびと","悪魔":"あくま","亡霊":"ぼうれい","守護者":"しゅごしゃ","山賊弓士":"さんぞくゆみし","海月":"くらげ","海星":"ひとで","飛竜":"ひりゅう","大王烏賊":"だいおういか","猛禽":"もうきん","雲":"くも","追跡者":"ついせきしゃ","氷河":"ひょうが","守衛":"しゅえい","古代":"こだい","虚空":"こくう","君主":"くんしゅ","苔":"こけ","珊瑚":"さんご","鉱石":"こうせき","巨像":"きょぞう","砂蛇":"すなへび","女王":"じょおう","灰":"はい","甲虫王":"かぶとおう","魔軍将":"まぐんしょう","虚無":"きょむ","捕食者":"ほしょくしゃ","脱出":"だっしゅつ","煙玉":"けむりだま","木製":"もくせい","銅":"どう","丈夫":"じょうぶ","鋼":"はがね","見事":"みごと","鍛":"きた","作":"つく","聖":"せい","悪":"あく","打":"う","払":"はら","聖剣":"せいけん","布":"ぬの","服":"ふく","防具":"ぼうぐ","皮":"かわ","鎖帷子":"くさりかたびら","鎖":"くさり","軽":"かる","硬":"かた","竜鱗":"りゅうりん","鱗":"うろこ","神聖":"しんせい","加護":"かご","強化":"きょうか","帽子":"ぼうし","鉄兜":"てつかぶと","裂":"さ","跳":"は","返":"かえ","深海":"しんかい","疾風":"しっぷう","弓":"ゆみ","矢":"や","永遠":"えいえん","竜心":"りゅうしん","心臓":"しんぞう","砂嵐":"すなあらし","織":"お","元素":"げんそ","奪":"うば","当":"あ","無敵":"むてき","一度":"いちど","再開":"さいかい","誇":"ほこ","思":"おも","遊":"あそ","時間":"じかん","難易度":"なんいど","走":"はし","暴風":"ぼうふう","怒":"いか","穏":"おだ","強烈":"きょうれつ","従":"したが","歩":"あゆ","計":"はか","結晶":"けっしょう","気温":"きおん","一気":"いっき","冬":"ふゆ","去":"さ","古代神殿":"こだいしんでん","文字":"もじ","千年":"せんねん","示":"しめ","辞儀":"じぎ","聖物":"せいぶつ","蠢":"うごめ","出口":"でぐち","境目":"さかいめ","渦":"うず","星":"ほし","裁":"さば","微笑":"ほほえ","昇":"のぼ","差":"さ","扉":"とびら","限":"かぎ","学問":"がくもん","研究":"けんきゅう","呪":"のろ","困":"こま","一番":"いちばん","革表紙":"かわひょうし","奴":"やつ","研究室":"けんきゅうしつ","二度":"にど","心":"こころ","遠":"とお","暖":"あたた","冒険者":"ぼうけんしゃ","卵":"たまご","修行":"しゅぎょう","実":"じつ","食料":"しょくりょう","匹":"ひき","認":"みと","褒美":"ほうび","今回":"こんかい","約束":"やくそく","調子":"ちょうし","乗":"の","助":"たす","番":"ばん","大陸":"たいりく","渡":"わた","船":"ふね","直":"なお","連":"つ","荷物":"にもつ","半分":"はんぶん","岩場":"いわば","自分":"じぶん","引":"ひ","生活":"せいかつ","礼":"れい","仕事":"しごと","誓":"ちか","一":"ひと","忠告":"ちゅうこく","貿易路":"ぼうえきろ","占":"し","四大陸一":"よんたいりくいち","任":"まか","材料":"ざいりょう","鉄鉱山":"てつこうざん","獣":"けもの","弟子":"でし","危険":"きけん","鉄鉱石":"てっこうせき","最高":"さいこう","出来":"でき","振":"ふ","私":"わたし","星読":"ほしよ","教":"おし","最近":"さいきん","理由":"りゆう","地図":"ちず","奥深":"おくふか","道筋":"みちすじ","読":"よ","対抗":"たいこう","予言":"よげん","未完成":"みかんせい","歌":"うた","喜":"よろこ","贈":"おく","夜空":"よぞら","語":"かた","星明":"ほしあ","天体地図":"てんたいちず","一部":"いちぶ","極熱":"ごくねつ","純粋":"じゅんすい","脅威":"きょうい","報告":"ほうこく","挑戦状":"ちょうせんじょう","全部倒":"ぜんぶたお","匹倒":"ひきたお","通路":"つうろ","頼":"たの","集":"あつ","峠":"とうげ","補給路":"ほきゅうろ","焦":"こ","鍛冶師":"かじし","粉":"こ","黒曜石":"こくようせき","魔族":"まぞく","殲滅":"せんめつ","兵舎":"へいしゃ","敵":"てき","数":"すう","体倒":"たいたお","救":"すく","復活":"ふっかつ","照":"て","常":"つね","指":"さ","家":"いえ","聞":"き","圧力":"あつりょく","一歩":"いっぽ","間違":"まちが","生還者":"せいかんしゃ","自動":"じどう","鉄壁":"てっぺき","階段":"かいだん","自由":"じゆう","別":"べつ","完全":"かんぜん","階":"かい","鍵":"かぎ","発見":"はっけん","風除":"かぜよ","鎮":"しず","阻":"はば","谷道":"たにみち","触":"ふ","順番":"じゅんばん","望":"のぞ","調和":"ちょうわ","明":"あか","全":"すべ","共鳴":"きょうめい","柱":"はしら","正":"ただ","緑":"みどり","黄色":"きいろ","紫":"むらさき","高":"たか","石碑":"せきひ","方法":"ほうほう","運":"はこ","方向":"ほうこう","選":"えら","息":"いき","暗闇":"くらやみ","襲":"おそ","油断":"ゆだん","島":"しま","試練":"しれん","他":"ほか","起":"お","床一面":"ゆかいちめん","看板":"かんばん","書":"か","繋":"つな","偽":"にせ","盗賊":"とうぞく","仲間意識":"なかまいしき","稀":"まれ","覚悟":"かくご","歪":"ゆが","場所":"ばしょ","左":"ひだり","右":"みぎ","信":"しん","呻":"うめ","急":"いそ","囁":"ささや","耳":"みみ","傾":"かたむ","根":"ね","蔓":"つる","絡":"から","合":"あ","樹皮":"じゅひ","茸":"きのこ","胞子":"ほうし","撒":"ま","土":"つち","還":"かえ","溜息":"ためいき","生":"い","浅瀬":"あさせ","聳":"そび","叩":"たた","坑道":"こうどう","幽霊":"ゆうれい","蹄":"ひづめ","青白":"あおじろ","角":"つの","突進":"とっしん","金色":"きんいろ","煌":"きら","宝石":"ほうせき","模様":"もよう","描":"えが","燻":"くすぶ","戦士":"せんし","漏":"も","甲虫":"かぶとむし","顎":"あご","万華鏡":"まんげきょう","映":"うつ","三":"みっ","首":"くび","三重":"さんじゅう","威圧的":"いあつてき","魔軍":"まぐん","知":"し","現実":"げんじつ","空気":"くうき","形":"かたち","存在":"そんざい","呑":"の","無":"む","口":"くち","目以上":"めいじょう","滅":"ほろ","反射":"はんしゃ","感覚":"かんかく","命":"いのち","曲":"ま","元":"もと","軍隊":"ぐんたい","浅":"あさ","目的":"もくてき","意志":"いし","平和":"へいわ","収":"おさ","月":"つき","枝":"えだ","宝物":"たからもの","浮":"う","跪":"ひざまず","火花":"ひばな","探索":"たんさく","貴重":"きちょう","鉱物":"こうぶつ","千":"せん","虹色":"にじいろ","膝":"ひざ","馬鹿":"ばか","軍":"ぐん","地域":"ちいき","弱":"よわ","特異点":"とくいてん","内包":"ないほう","安定":"あんてい","亀裂":"きれつ","堅":"かた","凄":"すご","頑張":"がんば","順風満帆":"じゅんぷうまんぱん","俺様":"おれさま","愚":"おろ","小僧":"こぞう","尽":"つ","記憶":"きおく","考":"かんが","大空":"おおぞら","拒":"こば","千人":"せんにん","魂":"たましい","時":"とき","遅":"おそ","黄金":"おうごん","廃墟":"はいきょ","場":"ば","王":"おう","死":"し","与":"あた","軍団":"ぐんだん","率":"ひき","終":"お","勝利":"しょうり","要塞":"ようさい","館":"やかた","安":"やす","砦":"とりで","安息":"あんそく","淵":"ふち","海岸":"かいがん","珊瑚礁":"さんごしょう","深淵":"しんえん","諸島":"しょとう","古代神殿村":"こだいしんでんむら","手伝":"てつだ","残念":"ざんねん","画面":"がめん","針":"はり","北東":"ほくとう","見張":"みは","安心":"あんしん","北西":"ほくせい","大丈夫":"だいじょうぶ","働":"はたら","今度":"こんど","鏡":"かがみ","替":"か","大切":"たいせつ","似合":"にあ","休":"やす","託":"たく","穴":"あな","杭":"くい","石板":"せきばん","板":"いた","並":"なら","違":"ちが","鳥":"とり","二度目":"にどめ","届":"とど","怖":"こわ","拾":"ひろ","食":"た","塊":"かたまり","橋":"はし","鐘":"かね","窓":"まど","足場":"あしば","帰":"かえ","負":"ま","小":"ちい","端末":"たんまつ","保存":"ほぞん","結果":"けっか","広告":"こうこく","課金":"かきん","行動":"こうどう","追跡":"ついせき","位置情報":"いちじょうほう","写真":"しゃしん","連絡先":"れんらくさき","削除":"さくじょ","場合":"ばあい","子":"こ","保護者":"ほごしゃ","情報":"じょうほう","一切集":"いっさいあつ","値段":"ねだん","全部消":"ぜんぶけ","身構":"みがま","世界地図":"せかいちず","数字":"すうじ","長":"なが","学年":"がくねん","達成":"たっせい","分":"ふん","何分":"なんぷん","何倍":"なんばい","秒":"びょう","何秒":"なんびょう","百":"ひゃく","位":"くらい","十":"じゅう","辺":"ぺん","正方形":"せいほうけい","面積":"めんせき","最大公約数":"さいだいこうやくすう","最小公倍数":"さいしょうこうばいすう","平均":"へいきん","底辺":"ていへん","三角形":"さんかくけい","時速何":"じそくなん","時速":"じそく","何時間":"なんじかん","分速":"ふんそく","分速何":"ふんそくなん","増":"ふ","日本語":"にほんご","横":"よこ","彫":"ほ","太陽":"たいよう","葦":"あし","壺":"つぼ","仕掛":"しか","弾":"はじ","跡":"あと","付":"つ","薄":"うす","転":"ころ","炉":"ろ","型":"かた","岸":"きし","途中":"とちゅう","固":"かた","捕":"つか","枠":"わく","水門":"すいもん","堀":"ほり","水路":"すいろ","目標":"もくひょう","革":"かわ","全体":"ぜんたい","以上":"いじょう","表示":"ひょうじ","第":"だい","章":"しょう","操作":"そうさ","合計":"ごうけい","所持金":"しょじきん","今日":"きょう","北南東西":"きたみなみひがしにし","全快":"ぜんかい","圧":"あつ","感圧":"かんあつ"},"c":{"出|る":"で","に|出":"で","満|タ":"まん","何|を":"なに","！|何":"なに","何|も":"なに","出|か":"で","ら|出":"で","出|て":"で","古|い":"ふる","話|だ":"はなし","い|話":"はなし","何|か":"なに","。|何":"なに","上|を":"うえ","の|上":"うえ","入|っ":"はい","方|が":"ほう","た|方":"ほう","入|る":"はい","治|し":"なお","空|っ":"から","は|空":"から","…|何":"なに","潜|ん":"ひそ","に|潜":"ひそ","で|何":"なに","光|っ":"ひか","ら|光":"ひか","上|で":"うえ","上|か":"うえ","凍|え":"こご","が|凍":"こご","冷|め":"さ","し|冷":"さ","熱|が":"ねつ","い|熱":"ねつ","冷|え":"ひ","が|冷":"ひ","く|熱":"ねつ","間|に":"ま","う|剣":"つるぎ","足|の":"あし","た|足":"あし","の|主|に":"あるじ","下|が":"さ","に|下":"さ","温|も":"ぬく","の|温":"ぬく","消|し":"け","、|消":"け","足|を":"あし","に|足":"あし","光|り":"ひか","金|の":"きん","て|何":"なに","歩|く":"ある","を|歩":"ある","光|る":"ひか","で|入":"はい","数|を":"かず","の|数":"かず","上|の":"うえ","外|に":"そと","…|外":"そと","古代|の":"いにしえ","た|者":"もの","後|ろ":"うし","…|後":"うし","く|光":"ひか","出|た":"で","み|出":"で","捻|じ":"ね","が|捻":"ね","新|た":"あら","が|新":"あら","で|古":"ふる","ど|冷":"さ","者|！":"もの","我|が":"わ","は|我":"わ","を|出":"で","の|金":"きん","方|へ":"ほう","0|体":"たい","体|も":"たい","外|の":"そと","。|外":"そと","覚|ま":"さ","を|覚":"さ","な|何":"なに","の|消":"け","消|す":"け","つ|消":"け","「|消":"け","||取":"と","||取|り":"と","何|k":"なん","き|声":"ごえ","び|声":"ごえ","い|声":"ごえ","1|分":"ぷん","3|分":"ぷん","4|分":"ぷん","6|分":"ぷん","8|分":"ぷん","0|分":"ぷん","分|の":"ぶん","分|か":"わ","分|け":"わ","分|速":"ふん"}};
+  /* FURI-DATA-END */
+  var KJ = /[一-鿿々〆ヶ]/, RUN = /[一-鿿々〆ヶ]+/g;
+  var SKIP = { RUBY: 1, RT: 1, RP: 1, SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, CANVAS: 1, SVG: 1, svg: 1, NOSCRIPT: 1 };
+  function on() {
+    try {
+      if (window.localStorage.getItem('qok-furigana') === '0') return false;   // developer switch only (no Settings row, by the owner's choice)
+      var q = window.__QOK, loc = q && q.loc ? q.loc() : 'en';
+      if (loc !== 'ja' || window.localStorage.getItem('qok-kana-mode') === '1') return false;
+      var p = window.__QOK_FURI_PREF__; return p ? !!p() : true;   // the player's ふりがな setting (owner 2026-12-10)
+    } catch (e) { return false; }
+  }
+  function ctx(ch) { return ch === ' ' ? ' ' : ch; }
+  function read(run, prev, next) {
+    var c = FURI_DATA.c, w = FURI_DATA.w;
+    return c[prev + '|' + run + '|' + next] || c[run + '|' + next] || c[prev + '|' + run] || w[run] || null;
+  }
+  // [[text, reading|null], ...] for one kanji run: whole run first, else the longest known pieces
+  function pieces(run, prev, next) {
+    var r = read(run, prev, next);
+    if (r) return [[run, r]];
+    var out = [], i = 0;
+    while (i < run.length) {
+      var j = run.length, got = null;
+      for (; j > i; j--) { got = read(run.slice(i, j), i ? run.charAt(i - 1) : prev, j < run.length ? run.charAt(j) : next); if (got) break; }
+      if (got) { out.push([run.slice(i, j), got]); i = j; } else { out.push([run.charAt(i), null]); i++; }
+    }
+    return out;
+  }
+  var cache = {}, cacheN = 0, missing = {};
+  function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function html(text) {
+    if (cache[text] !== undefined) return cache[text];
+    var out = '', last = 0, m;
+    RUN.lastIndex = 0;
+    while ((m = RUN.exec(text))) {
+      out += esc(text.slice(last, m.index));
+      var prev = ctx(text.charAt(m.index - 1)), next = ctx(text.charAt(m.index + m[0].length));
+      pieces(m[0], prev, next).forEach(function (p) {
+        // the reading is CSS-generated (rt::before), so textContent, widths read by code and the checks see only the kanji
+        if (p[1]) out += '<ruby class="qf">' + esc(p[0]) + '<rt data-r="' + p[1] + '"></rt></ruby>';
+        else { out += esc(p[0]); missing[p[0]] = (missing[p[0]] || 0) + 1; }
+      });
+      last = m.index + m[0].length;
+    }
+    out += esc(text.slice(last));
+    if (++cacheN > 4000) { cache = {}; cacheN = 0; }
+    return (cache[text] = out);
+  }
+  function skip(node) {
+    for (var e = node.parentNode; e && e.nodeType === 1; e = e.parentNode) {
+      // .qfw: already annotated (a kanji with no known reading stays plain text in it: never take it again,
+      // which looped forever on a line holding one)
+      if (SKIP[e.nodeName] || (e.classList && e.classList.contains('qfw')) || e.id === 'qok-notepad' || e.isContentEditable || (e.hasAttribute && e.hasAttribute('data-nofuri'))) return true;
+    }
+    return false;
+  }
+  function annotate(node) {
+    if (!node || node.nodeType !== 3 || !KJ.test(node.nodeValue) || !node.parentNode || skip(node)) return;
+    // one span in the text's place: in a flex or grid box (buttons, pills) loose ruby and text pieces would each
+    // become an item of their own and be pushed apart by the box's gap
+    var sp = document.createElement('span');
+    sp.className = 'qfw'; sp.innerHTML = html(node.nodeValue);
+    node.parentNode.replaceChild(sp, node);
+  }
+  function walk(root) {
+    if (!root) return;
+    if (root.nodeType === 3) { annotate(root); return; }
+    if (root.nodeType !== 1 || SKIP[root.nodeName]) return;
+    var tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), list = [], n;
+    while ((n = tw.nextNode())) if (KJ.test(n.nodeValue)) list.push(n);
+    for (var i = 0; i < list.length; i++) annotate(list[i]);
+  }
+  var live = false;
+  // turned off (the ふりがな switch): put the plain text back everywhere at once
+  function unwrapAll() {
+    var list = document.querySelectorAll('span.qfw');
+    for (var i = 0; i < list.length; i++) { var sp = list[i]; if (sp.parentNode) sp.parentNode.replaceChild(document.createTextNode(sp.textContent), sp); }
+  }
+  // Deferred by one microtask: the words layer (acts-runtime.js) rewrites some overlay text nodes from its own
+  // observer, which is called after this one; it must see the plain text node first. Still before the frame paints.
+  var mo = new MutationObserver(function (muts) { Promise.resolve().then(function () { handle(muts); }); });
+  function handle(muts) {
+    if (!on()) { if (live) unwrapAll(); live = false; return; }
+    if (!live) { live = true; walk(document.body); return; }   // just switched on: everything already on screen
+    for (var i = 0; i < muts.length; i++) {
+      var mu = muts[i];
+      if (mu.type === 'characterData') annotate(mu.target);
+      else for (var j = 0; j < mu.addedNodes.length; j++) walk(mu.addedNodes[j]);
+    }
+  }
+  function start() {
+    mo.observe(document.body, { childList: true, subtree: true, characterData: true });
+    // the setting can flip with nothing repainted yet: look again now and then
+    setInterval(function () { if (on() && !live) { live = true; walk(document.body); } else if (!on()) { if (live) unwrapAll(); live = false; } }, 200);
+  }
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+  window.__QOK_FURI__ = { on: on, html: html, read: read, missing: function () { return missing; }, size: function () { return Object.keys(FURI_DATA.w).length; } };
 })();

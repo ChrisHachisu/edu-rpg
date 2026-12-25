@@ -64,6 +64,9 @@
     touch-action: manipulation; z-index: 12; }
   /* Hit-target only while visible: an invisible pill must never swallow a tap meant for the map. */
   #prompt[data-show="true"] { opacity: 1; pointer-events: auto; }
+  ruby.qf { ruby-position: over; ruby-align: center; }   /* the parent's furigana (ui-overhaul.css), on the Talk button */
+  ruby.qf rt::before { content: attr(data-r); }
+  ruby.qf rt { font-size: .5em; font-weight: 700; line-height: 1; opacity: .92; }
   #prompt:active { background: rgba(24,42,58,.92); }
   /* 2026-08-14, from device: the owner reported "Talk to X" hidden under the bottom tab bar. It
      was never actually moved to clear it -- this rule still read 12px + env(safe-area-inset-bottom),
@@ -357,6 +360,16 @@ const SPEED = walkable.movement?.movementSpeed ?? 52;  // world px / second
 const HERO_EDGE_REVEAL_X = Math.max(0, HERO_H / 2 - (walkable.actorFootRadius ?? 0));
 const cellToWorld = c => ({ x: c[0] * CELL_W, y: c[1] * CELL_W });
 
+// The save crystal (the dungeons' own prop) on the save spot: `saveCrystal` in the town json is the cell of its foot; the foot
+// itself is a hole in the walkable json, so she saves standing in front of it. No picture, no crystal: the town still opens.
+const crystalImg = Array.isArray(town.saveCrystal) ? await loadImage('../props/dqprop-save-point-128.png').catch(() => null) : null;
+const CRYSTAL = crystalImg && { x: town.saveCrystal[0] * CELL_W, y: town.saveCrystal[1] * CELL_W, sx: 32, sy: 11, sw: 64, sh: 106, h: 3.4 * CELL_W };
+function drawCrystal() {
+  const c = CRYSTAL, w = c.sw * c.h / c.sh;
+  ctx.fillStyle = 'rgba(0,0,0,.35)';
+  ctx.beginPath(); ctx.ellipse(c.x, c.y - 4, w * 0.52, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.drawImage(crystalImg, c.sx, c.sy, c.sw, c.sh, c.x - w / 2, c.y - c.h, w, c.h);
+}
 // NPC sheets are 3 cols x 4 rows of 64. The owner made these stationary, so only column 0 /
 // row 0 -- the front-facing idle -- is ever drawn; the other rows exist but are unused.
 const NPC_FRAME = 64;
@@ -473,6 +486,21 @@ const endPad = e => {
 };
 pad.addEventListener('pointerup', endPad);
 pad.addEventListener('pointercancel', endPad);
+// A finger still on the pad when she walks out of a town: this page is unloaded under the touch, and Chromium then
+// sends the NEXT town touchstart events with no pointerdown at all, so its pad and Talk button were dead until a
+// reload (22 Dec 2026). A pointerdown always comes before its touchstart; when none came, the touch itself is used.
+let pointerDownAt = -1e9;
+addEventListener('pointerdown', () => { pointerDownAt = performance.now(); }, true);
+addEventListener('touchstart', e => {
+  if (performance.now() - pointerDownAt < 500) return;
+  const t = e.changedTouches[0]; if (!t) return;
+  if (talking) { e.preventDefault(); talking = null; dialogueEl.dataset.open = 'false'; return; }
+  if (promptEl.contains(t.target)) { e.preventDefault(); interact(); return; }
+  if (pad.contains(t.target) && !movementBlocked()) { e.preventDefault(); padId = 'touch' + t.identifier; movePad(t); }
+}, { capture: true, passive: false });
+const touchOfPad = e => [...e.changedTouches].find(t => 'touch' + t.identifier === padId);
+addEventListener('touchmove', e => { const t = touchOfPad(e); if (t) { e.preventDefault(); movePad(t); } }, { capture: true, passive: false });
+for (const type of ['touchend', 'touchcancel']) addEventListener(type, e => { if (touchOfPad(e)) endPad({ pointerId: padId }); }, true);
 function movePad(e) {
   if (movementBlocked()) { resetTownInput(); return; }
   const r = pad.getBoundingClientRect();
@@ -520,7 +548,9 @@ const startCell = atParam.length === 2 && atParam.every(Number.isFinite)
 let position = cellToWorld(startCell);
 // T4: a start that is legal ground but inside a person's space (the opening in front of the elder, a save made beside
 // someone before the space grew) steps straight out of it, south first, instead of falling back to the gate.
-if (!isInsideWalkable(position, walkable) && isInsideWalkable(position, walkableBare)) {
+// (Or a save made where the save crystal's foot is now.)
+if (!isInsideWalkable(position, walkable) && (isInsideWalkable(position, walkableBare)
+    || (CRYSTAL && Math.abs(position.x - CRYSTAL.x) < 20 && Math.abs(position.y - CRYSTAL.y) < 22))) {
   search: for (let r = 2; r <= 48; r += 2) {
     for (const a of [90, 60, 120, 30, 150, 0, 180, -30, -150, -60, -120, -90]) {
       const p = { x: position.x + r * Math.cos(a * Math.PI / 180), y: position.y + r * Math.sin(a * Math.PI / 180) };
@@ -829,6 +859,7 @@ function draw(time) {
   // Painter's order by foot Y, so a character in front of a building overlaps correctly.
   const actors = [...npcs.map(n => ({ y: n.point.y, draw: () =>
       drawActor(n.sheet, n.point, 0, 0, NPC_FRAME, time, false) })),
+    ...(CRYSTAL ? [{ y: CRYSTAL.y - 4, draw: drawCrystal }] : []),
     ...occluders.map(o => ({ y: o.y, draw: () => drawOccluder(o) })),
     { y: position.y, draw: () => drawActor(heroSheet, position,
         state.moving ? [0, 1, 0, 2][Math.floor(time / locks.walkPoseMs) % 4] : 0,
@@ -913,10 +944,22 @@ function cameraYTarget(height) {
 }
 function cameraTarget() {
   const width = canvas.clientWidth, height = canvas.clientHeight;
-  return {
-    x: cameraAxisTarget(position.x, width, camera.zoom, WORLD, HERO_EDGE_REVEAL_X),
-    y: cameraYTarget(height),
-  };
+  const x = cameraAxisTarget(position.x, width, camera.zoom, WORLD, HERO_EDGE_REVEAL_X), y = cameraYTarget(height);
+  const lean = padLean(width, height, y), most = WORLD + HERO_EDGE_REVEAL_X - width / camera.zoom;
+  return { x: lean ? Math.max(Math.min(x, -HERO_EDGE_REVEAL_X), Math.min(Math.max(x, most), x + lean)) : x, y };
+}
+// VP-12 (22 Dec 2026): just inside a south gate the camera rests at the map's end, she stands low on the screen, and on a phone the
+// joystick's ring reaches the middle column, so it lay over her arm on every arrival. While her feet are level with the ring
+// the view leans sideways by just what clears her sprite (28 px on a 390 px screen, 35 on an iPhone SE, 0 on a tablet) and
+// comes back over the next 40 px of her walk north. Joystick in the middle: no lean can clear it, none is made. Old: qok-f2-old=townpad.
+const PAD_LEAN_OFF = F2_OLD('townpad');
+function padLean(width, height, camY) {
+  const side = document.body.dataset.ctrl === 'left' ? -1 : document.body.dataset.ctrl === 'center' ? 0 : 1;
+  if (PAD_LEAN_OFF || !side || !pad.offsetWidth) return 0;
+  const z = camera.zoom, over = width / 2 + 15 * z + 6 - (width - 20 - pad.offsetWidth);          // her sprite's half width and 6 px of air against the ring's near edge
+  if (over <= 0) return 0;
+  const feet = (position.y - camY) * z + 2 * z, top = height - saBottomPx - 76 - pad.offsetHeight;
+  return side * over / z * Math.max(0, Math.min(1, (feet - top + 40) / 40));
 }
 Object.assign(camera, cameraTarget());
 
@@ -927,7 +970,7 @@ Object.assign(camera, cameraTarget());
 // band) and comes home when they have moved away. 6 px of room to leave, 14 px to return, so it does not flutter.
 // Old fixed pill: qok-f2-old=pill.
 const PROMPT_FIXED = F2_OLD('pill');
-let promptLift = 0;
+let promptLift = 0; let promptShown = '';
 function spriteBox(point) {                       // an actor's drawn box in CSS px (36 px sprite, feet at row 58 of 64)
   const z = camera.zoom, x = (point.x - camera.x) * z, y = (point.y - camera.y) * z;
   return { l: x - 15 * z, r: x + 15 * z, t: y - 31 * z, b: y + 2 * z };
@@ -1041,7 +1084,12 @@ function frame(now) {
     : nearNpc ? ((typeof tl === 'function' && tl('talk', npcName, nearNpc.nameKey)) || `Talk to ${npcName}`)
     : null;
   promptEl.dataset.show = label ? 'true' : 'false';
-  if (label) promptEl.textContent = label;
+  if (label) {
+    // The button gets the readings every other Japanese line has (「キキと 話す」 had none; 話 is a grade 2 kanji).
+    let furi = null; try { furi = parent.__QOK_FURI__; furi = furi && furi.on() ? furi : null; } catch (e) { furi = null; }
+    const shown = (furi ? 'f:' : 't:') + label;
+    if (shown !== promptShown) { promptShown = shown; if (furi) promptEl.innerHTML = furi.html(label); else promptEl.textContent = label; }
+  }
   placePrompt(Boolean(label));
   if (debugEl && search.has('debug')) {
     debugEl.textContent = `cell ${(position.x / CELL_W).toFixed(1)}, ${(position.y / CELL_W).toFixed(1)}`

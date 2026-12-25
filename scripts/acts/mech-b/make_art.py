@@ -7,7 +7,7 @@ one that has no sheet tile (the Void Rift block). Output: public/acts-dungeons/m
 Deterministic; no hand work. Sheets are 3x3 objects on magenta."""
 import os, sys
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -102,13 +102,40 @@ def void_block(size=144, lip=22, seed=7):
     return Image.fromarray(np.dstack([np.clip(rgb, 0, 255), a * 255]).astype(np.uint8), "RGBA")
 
 
+def off_the_pad(im):
+    """The push-ice boulder without the square tile it was painted on: the ball and its ring of snow stay, the
+    tile's corners go, and a soft shadow grounds it. Same 112 x 108 canvas, so the module's sizes hold."""
+    p = np.asarray(im.convert("RGBA")).astype(np.float32); h, w = p.shape[:2]; q = 4
+    ball = [(235, 4), (290, 12), (337, 48), (367, 95), (380, 140), (378, 190), (357, 237), (322, 277), (277, 302), (235, 310), (190, 302),
+            (148, 277), (108, 237), (83, 190), (77, 145), (83, 103), (108, 63), (150, 28), (195, 8)]
+    b = Image.new("L", (w * q, h * q), 0); ImageDraw.Draw(b).polygon(ball, fill=255)
+    b = np.asarray(b.resize((w, h), Image.LANCZOS)).astype(np.float32) / 255
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32); ang = np.arctan2((y - 68) / 21, (x - 57) / 44)
+    edge = 1 + 0.045 * np.sin(ang * 7 + 1) + 0.035 * np.sin(ang * 13 + 2)                       # a drift, not a drawn oval
+    r = np.hypot((x - 57) / 44, (y - 68) / 21) / edge
+    snow = np.clip((1 - r) / 0.10, 0, 1)
+    rim = np.clip((r - 0.66) / 0.25, 0, 1)[..., None] * (1 - b)[..., None]                       # the ring's outer part: snow over the tile's joints
+    lum = ndimage.gaussian_filter(p[..., :3] @ np.array([.3, .59, .11], np.float32), 1.2)[..., None]
+    rgb = p[..., :3] * (1 - 0.75 * rim) + (np.array([206, 224, 246], np.float32) * (0.72 + 0.32 * lum / 200)) * 0.75 * rim
+    fig = np.maximum(b, snow)
+    sh = 0.42 * np.exp(-np.clip(np.hypot((x - 59) / 50, (y - 73) / 24), 0, 9) ** 6)
+    a = fig + sh * (1 - fig)
+    out = np.where(a[..., None] > 0, (rgb * fig[..., None] + np.array([10, 24, 52], np.float32) * (sh * (1 - fig))[..., None]) / np.maximum(a, 1e-3)[..., None], 0)
+    k = 1.15                                                                                     # the tile gone, ball and snow fill the cell she pushes against
+    pre = np.dstack([out * a[..., None], a * 255])
+    W, H = round(w * k), round(h * k); x0, y0 = round(57 * k - w / 2), 0
+    big = np.stack([np.asarray(Image.fromarray(pre[..., i].astype(np.float32), "F").resize((W, H), Image.LANCZOS)) for i in range(4)], 2)[y0:y0 + h, x0:x0 + w]
+    al = np.clip(big[..., 3:] / 255, 0, 1)
+    return Image.fromarray(np.dstack([np.clip(big[..., :3] / np.maximum(al, 1e-3), 0, 255), al * 255]).astype(np.uint8), "RGBA")
+
+
 def main():
     A, B = objects("mech-tiles-a.png"), objects("mech-tiles-b.png")
     # crust bridges: a crusted tile and a molten tile, one cell each (the module flips them per cell)
     save(fit(top_face(A[8]), 96, 96), "crust.png")
     save(fit(top_face(A[7]), 96, 96), "molten.png")
     # push-ice: the block (two cells a side, drawn a little taller) and the frozen bridge tile
-    save(fit(A[5], 112), "ice-block.png")
+    save(off_the_pad(fit(A[5], 112)), "ice-block.png")
     save(fit(top_face(A[6], 0.86), 96, 96), "ice-bridge.png")
     # portals: stone ring + a white swirl the module tints per pair colour
     g = np.asarray(B[1]).astype(np.float32)

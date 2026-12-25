@@ -102,7 +102,7 @@ async function fight(page, maxMs = 120000) {
     await inject(page);
     const has = await page.evaluate(m => window.__KIDA.has(m), mech);
     if (!has) { rec.notes.push('no adapter for ' + mech); save(); continue; }
-    const setup = async () => { await inject(page); return page.evaluate(([m, p, seed, cells, margin]) => { const K = window.__KID; K.setProfile(p, seed); const ad = window.__KIDA.make(m); K.setAdapter(ad); if (ad.setRoute) ad.setRoute(cells); window.__KG = { ad, gate: K.makeGate(ad, cells, margin), cells, margin }; return { input: K.inputPath(), cue: ad.cue, commit: ad.commit }; }, [mech, prof, +seedArg * 1000 + f, cells, MARGIN]); };
+    const setup = async () => { await inject(page); return page.evaluate(([m, p, seed, cells, margin, oldKid]) => { const K = window.__KID; K.setProfile(p, seed); const ad = window.__KIDA.make(m); K.setAdapter(ad); if (ad.setRoute) ad.setRoute(cells); window.__KG = { oldKid, ad, gate: K.makeGate(ad, cells, margin), cells, margin }; return { input: K.inputPath(), cue: ad.cue, commit: ad.commit }; }, [mech, prof, +seedArg * 1000 + f, cells, MARGIN, process.env.FEEL_OLD_KID === '1']); };
     const info = await setup(); rec.cue = info.cue; rec.commit = info.commit;
     await page.evaluate(() => window.__KID.stick(0, 0)); rec.inputPath = await page.evaluate(() => window.__KID.inputPath());
     await L.shot(page, `_tmp`).catch(() => {});
@@ -130,7 +130,7 @@ async function fight(page, maxMs = 120000) {
         let cells = G.cells, gate = G.gate, w = null, mildSeen = mil(f0), replans = 0; const events = []; const sevBase = sev(f0);
         for (;;) {
           const pts = cells.map(c => [c[0] * 48 + 24, c[1] * 48 + 24]);
-          w = await K.walk(pts, { xform: ad.xform, gate, abort: () => sev(ad.fails()) > sevBase || mil(ad.fails()) > mildSeen, maxMs: 60000 });
+          w = await K.walk(pts, { xform: ad.xform, gate: ad.hide && !G.oldKid ? null : gate, hide: ad.hide && !G.oldKid ? ad.hide(G.cells[G.cells.length - 1]) : null, abort: () => sev(ad.fails()) > sevBase || mil(ad.fails()) > mildSeen, maxMs: 60000 });
           if (w.why === 'abort' && sev(ad.fails()) === sevBase && replans < 6) {
             const la = gate.approaches[gate.approaches.length - 1]; events.push({ phase: w.phase, edgeState: la && la.edgeState, perceived: la && la.perceived, at: K.soles().map(Math.round), ms: Math.round(K.now() - t0) });
             mildSeen = mil(ad.fails()); replans++;

@@ -60,14 +60,20 @@
   A['guard-lanterns'] = () => {
     const c = ctx(), S = c.state, lg = c.mod.logic, M = S.M;
     // cells a lantern can ever light (the child learns where the halls are): the union over the beat
-    const ever = {}; for (const g of M.guards) for (let t = 0; t < M.period; t++) for (const k in lg.litBy(c, M, g, t)) ever[k] = 1;
-    const near = (lit, x, y) => { for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (lit[(x + dx) + ',' + (y + dy)]) return true; return false; };
+    const ever = {}, cones = !!M.cones;
+    if (cones) { for (let y = 0; y < c.plan.height; y++) for (let x = 0; x < c.plan.width; x++) if (c.terrain(x, y) === '.') for (let t = 0; t < M.period; t++) if (lg.cellSeen(c, M, t, x, y)) { ever[x + ',' + y] = 1; break; } }
+    else for (const g of M.guards) for (let t = 0; t < M.period; t++) for (const k in lg.litBy(c, M, g, t)) ever[k] = 1;
+    // the vision cones (10 Dec 2026): the cells the drawn polygon touches (their middle or a point 15 px in from an edge)
+    const coneCells = poly => { const out = {}; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const q of poly) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+      for (let y = Math.floor(y0 / T); y <= Math.floor(y1 / T); y++) for (let x = Math.floor(x0 / T); x <= Math.floor(x1 / T); x++) for (let k = 0; k < 9; k++) if (lg.inPoly(poly, x * T + 24 + ((k % 3) - 1) * 9, y * T + 24 + (Math.floor(k / 3) - 1) * 9)) { out[x + ',' + y] = 1; break; }
+      return out; };
+    const near = (lit, x, y) => { if (cones) return !!lit[x + ',' + y]; for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (lit[(x + dx) + ',' + (y + dy)]) return true; return false; };
     return {
       commit: false, look: 2,
       cue: 'the lantern light drawn on the floor (the lit cells ARE the trigger) + the guard sprite walking its beat',
-      visible(cam) { if (!S.spr || S.drawn < 0) return null; const lit = {}; let any = false;
+      visible(cam) { if (!S.spr || (cones ? !S.vis : S.drawn < 0)) return null; const lit = {}; let any = false;
         const gp = []; const a = ((Math.floor(S.tick) % M.period) + M.period) % M.period;
-        for (const g of M.guards) { if (g.gone) continue; const L = lg.litBy(c, M, g, S.drawn); for (const k in L) { const q = k.split(','); if (inCam(cam, +q[0], +q[1])) { lit[k] = 1; any = true; } }
+        for (const g of M.guards) { if (g.gone) continue; const L = cones ? (S.vis[g.id] ? coneCells(S.vis[g.id]) : {}) : lg.litBy(c, M, g, S.drawn); for (const k in L) { const q = k.split(','); if (inCam(cam, +q[0], +q[1])) { lit[k] = 1; any = true; } }
           const p = g.seq[a]; if (inCam(cam, p[0], p[1])) gp.push([p[0], p[1]]); }   // the guard sprite where it is drawn
         return { lit, gp }; },
       unitAt(cx, cy) { return ever[cx + ',' + cy] ? 'c' + cx + ',' + cy : null; },
@@ -77,6 +83,24 @@
       threat(vis, here) { return !!vis && (near(vis.lit, here[0], here[1]) || (vis.gp || []).some(p => Math.max(Math.abs(p[0] - here[0]), Math.abs(p[1] - here[1])) <= 1)); },
       fails() { return { 'caught by a guard (battle)': S.battles || 0 }; },
       busy() { return ctx().state === S && !!S.busy; },
+      // what a sensible child does here (kid.js opts.hide): the light within 2 cells of her, or on the next 4 cells of her way, or the
+      // demon within 3 cells scares her; she then goes to the nearest dark corner on her screen, round the light if she can.
+      hide(goal) { const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], open = (x, y) => '.=gtzqh'.indexOf(c.terrain(x, y)) >= 0, dark = (x, y) => open(x, y) && !ever[x + ',' + y];
+        return { goal, solid: (c.plan.assets || []).filter(q => q.kind !== 'guard').map(q => [q.x, q.y]),
+          look(vis, me, pts, i) { const lit = (vis && vis.lit) || {}, d = dark(me[0], me[1]), r = d ? 1 : 2; let scare = false;
+            for (let dx = -r; dx <= r && !scare; dx++) for (let dy = -r; dy <= r; dy++) if (lit[(me[0] + dx) + ',' + (me[1] + dy)] && open(me[0] + dx, me[1] + dy)) { scare = true; break; }
+            for (let k = i; k < Math.min(pts.length, i + 4) && !scare; k++) if (lit[Math.floor(pts[k][0] / T) + ',' + Math.floor(pts[k][1] / T)]) scare = true;
+            if (!scare) scare = ((vis && vis.gp) || []).some(p => Math.max(Math.abs(p[0] - me[0]), Math.abs(p[1] - me[1])) <= (d ? 2 : 3));
+            return { scare, dark: d }; },
+          path(vis, me, cam) { const lit = (vis && vis.lit) || {}, gp = (vis && vis.gp) || [];
+            const bfs = avoid => { const prev = new Map([[me.join(), null]]), q = [me]; for (let h = 0; h < q.length; h++) { const u = q[h]; if (dark(u[0], u[1]) && inCam(cam, u[0], u[1])) { const o = []; let v = u; while (v) { o.push(v); v = prev.get(v.join()); } return o.reverse(); }
+              for (const e of D4) { const n = [u[0] + e[0], u[1] + e[1]], k = n.join(); if (prev.has(k) || !open(n[0], n[1]) || !inCam(cam, n[0], n[1]) || (avoid && lit[k]) || gp.some(p => Math.max(Math.abs(p[0] - n[0]), Math.abs(p[1] - n[1])) <= 1)) continue; prev.set(k, u); q.push(n); } } return null; };
+            const far = n => gp.length ? Math.min(...gp.map(p => Math.hypot(p[0] - n[0], p[1] - n[1]))) : 99, d0 = far(me);
+            let p = bfs(true); if (p) return p;
+            p = bfs(false); if (p && p.every(n => far(n) >= d0 - 1)) return p;   // through the light, but never toward the demon
+            // no dark corner on the screen: away from the demon along the corridor
+            let best = me, bd = -1; for (const e of D4) { const n = [me[0] + e[0], me[1] + e[1]]; if (!open(n[0], n[1])) continue; const g = gp[0], dd = g ? Math.hypot(g[0] - n[0], g[1] - n[1]) : lit[n.join()] ? 0 : 1; if (dd > bd) { bd = dd; best = n; } }
+            return [me, best]; } }; },
       naive: true,   // a dark hall looks like a dark hall: the light is the cue, not knowledge of the beat
     };
   };

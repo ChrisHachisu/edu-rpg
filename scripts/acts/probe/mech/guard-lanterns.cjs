@@ -3,7 +3,7 @@
 // eyes, cut by walls, turning with it; the drawn polygon is the trigger), played like a player: in by the overworld mouth; through
 // every guard hall in the dark (the probe's planner reads the lantern light a few beats ahead
 // through the module's own patrol, and she waits behind the pillars as a careful player does), the
-// stairs, War General Malachar, the way out. Also: walking into the light on floor 2 (the rule, a
+// stairs, War General Gorath, the way out. Also: walking into the light on floor 2 (the rule, a
 // battle, and that guard is gone for good), and Save -> Continue right after it.
 //   NODE_PATH=/opt/node-tools/node_modules PROBE_URL=http://127.0.0.1:5260/ PROBE_OUT=<dir> \
 //     flock /home/user/work/e2/heavy.lock.$((RANDOM%2)) node scripts/acts/probe/mech/guard-lanterns.cjs
@@ -44,7 +44,11 @@ const EXTRA = `(() => { const B = window.__B, D = window.__QOK_DNG2__;
         await R.ev(() => window.__B.clearMsgs());
         const cz = await R.ev(() => window.__BM.cones());
         R.rec('f2: the guards throw vision cones (drawn polygons), not lit cells', cz.on && cz.look === 3 && cz.drawn >= 1, cz);
-        const b = await R.ev(m => window.__BM.blunder([-1, 0, 1].flatMap(dx => [-1, 0, 1].map(dy => [m[0] + dx, m[1] + dy]))), mid); await R.shot('f2-seen');
+        const b = await R.ev(m => window.__BM.blunder([-1, 0, 1].flatMap(dx => [-1, 0, 1].map(dy => [m[0] + dx, m[1] + dy]))), mid);
+        // 22 Dec plans (two-wide corridors): she can reach the middle of the hall between two sweeps; standing there in the open,
+        // the guard's turn finds her within one beat, as it would a child who stops in the corridor
+        if (b.why === 'arrived') b.caughtStanding = await page.waitForFunction(() => !!window.__B.mstate().busy || !!window.__B.state().battle, { timeout: 20000, polling: 50 }).then(() => true).catch(() => false);
+        await R.shot('f2-seen');
         const seenIn = await R.ev(() => { const S = window.__B.mstate(), lg = window.__B.mod().logic; return S.seenAt ? !!S.seenDrawn && S.seenPolys.every(p => lg.inPoly(p, S.seenAt[0], S.seenAt[1])) : null; });
         R.rec('f2: she was caught at a point inside a drawn cone', seenIn === true, { seenIn });
         const said = await R.ev(() => window.__B.msgs().slice(-1)[0] || null);
@@ -52,7 +56,7 @@ const EXTRA = `(() => { const B = window.__B, D = window.__QOK_DNG2__;
         const g1 = await R.ev(() => window.__BM.guards()), gone = g1.filter(g => g.gone).map(g => g.id), fl = await R.ev(() => window.__B.d2flags());
         s = await R.st();
         R.rec('f2: walking into a lantern\'s light tells the rule and starts a battle; won, that guard is gone (flag gone.<id>)',
-          (b.why === 'until' || b.why === 'message') && /light|seen|guard/i.test(said || '') && fr.entered && fr.won && gone.length >= 1 && gone.every(id => fl[`d2.${ID}.f2.gone.${id}`]) && s.field && s.map === ID,
+          (b.why === 'until' || b.why === 'message' || b.caughtStanding) && /light|seen|guard/i.test(said || '') && fr.entered && fr.won && gone.length >= 1 && gone.every(id => fl[`d2.${ID}.f2.gone.${id}`]) && s.field && s.map === ID,
           { b, said, fr, was: g0, now: g1 });
         await R.shot('f2-guard-gone');
         const rc = await R.saveContinue(), g2 = await R.ev(() => window.__BM.guards()), a = await R.st(), clk0 = await R.ev(() => window.__B.mstate().clk0);

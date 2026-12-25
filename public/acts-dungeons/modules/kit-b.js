@@ -20,6 +20,23 @@
 
   // ---- strings: every key carries en, ja (kana, spaced, for ages 6-8) and jaKanji -----------------
   var STR = {
+    // Said once, on the first floor, before a child can fail (T3 text list, MECHANIC-HINTS.md): hintOnce() below.
+    'd2.hint.ice': {
+      en: 'On the ice you slide until a rock stops you. Look where you will stop before you step on.',
+      ja: 'こおりの うえは いわに あたるまで すべる。どこで とまるか みてから のろう。',
+      jaKanji: '氷の 上は 岩に 当たるまで 滑る。どこで 止まるか 見てから 乗ろう。' },
+    'd2.hint.gust': {
+      en: 'When a window glows, wind is coming. Wait for it to pass, then cross.',
+      ja: 'まどが ひかったら かぜが くる。やんでから わたろう。',
+      jaKanji: '窓が 光ったら 風が くる。やんでから 渡ろう。' },
+    'd2.hint.forge': {
+      en: 'Turn the troughs so they join from the furnace to the mold. Then pull the lever.',
+      ja: 'みぞを まわして ろから かたまで つなげよう。それから レバーを ひこう。',
+      jaKanji: '溝を 回して 炉から 型まで つなげよう。それから レバーを 引こう。' },
+    'd2.hint.blocks': {
+      en: 'Step onto a stone block when it touches the ledge. It will carry you across.',
+      ja: 'いしの あしばが ふちに ついたら のろう。むこうまで はこんでくれる。',
+      jaKanji: '石の 足場が ふちに 着いたら 乗ろう。向こうまで 運んでくれる。' },
     'd2.hp.lost': { en: '-{n} HP', ja: 'HP -{n}', jaKanji: 'HP -{n}' },
     'd2.crust.caught': {
       en: 'The crust melts under your feet!\nYou scramble back to the bank. -{n} HP',
@@ -30,15 +47,15 @@
     'd2.forge.filled': {
       en: 'Molten iron runs down the troughs, fills the mold\nand cools into a bridge!',
       ja: 'とけた てつが みぞを ながれて かたを みたし、\nひえて はしに なった！',
-      jaKanji: '溶けた鉄が 溝を 流れて 型を 満たし、\n冷えて 橋に なった！' },
+      jaKanji: '溶けた 鉄が 溝を 流れて 型を 満たし、\n冷えて 橋に なった！' },
     'd2.forge.pooled': {
       en: 'The iron stops short, pools and cools.\nTurn the troughs and pour again.',
       ja: 'てつは とちゅうで とまり、 ひえて かたまった。\nみぞを まわして もういちど ながそう。',
       jaKanji: '鉄は 途中で 止まり、冷えて 固まった。\n溝を 回して もう一度 流そう。' },
     'd2.forge.done': {
       en: 'The iron runs down, but every mold it reaches\nis already a bridge.',
-      ja: 'てつは ながれたが、 そのさきの かたは\nもう はしに なっている。',
-      jaKanji: '鉄は 流れたが、その先の 型は\nもう 橋に なっている。' },
+      ja: 'てつは ながれたが、 その さきの かたは\nもう はしに なっている。',
+      jaKanji: '鉄は 流れたが、その 先の 型は\nもう 橋に なっている。' },
     'd2.guard.seen': {
       en: "A guard's lantern finds you!",
       ja: 'みはりの ランタンに てらされた！',
@@ -47,27 +64,27 @@
     'd2.ice.bell': {
       en: 'The frost bell rings.\nThe ice blocks form again where they started.',
       ja: 'こおりの かねが なった。\nこおりの かたまりが もとの ばしょに あらわれた。',
-      jaKanji: '氷の鐘が 鳴った。\n氷の塊が 元の場所に 現れた。' },
+      jaKanji: '氷の 鐘が 鳴った。\n氷の 塊が 元の 場所に 現れた。' },
     'd2.ice.bellIdle': {
       en: 'The frost bell rings.\nEvery ice block is already in its place.',
       ja: 'こおりの かねが なった。\nこおりの かたまりは みな もとの ばしょに ある。',
-      jaKanji: '氷の鐘が 鳴った。\n氷の塊は みな 元の場所に ある。' },
+      jaKanji: '氷の 鐘が 鳴った。\n氷の 塊は みな 元の 場所に ある。' },
     'd2.ice.bridge': {
       en: 'The block slides into the water\nand freezes into a bridge!',
       ja: 'こおりが みずに すべりこみ、\nこおって はしに なった！',
       jaKanji: '氷が 水に 滑りこみ、\n凍って 橋に なった！' },
     'd2.storm.struck': {
-      en: 'Lightning strikes!\nYou are thrown back. -{n} HP',
-      ja: 'かみなりが おちた！\nうしろへ はじきとばされた。 HP -{n}',
-      jaKanji: '雷が 落ちた！\n後ろへ 弾き飛ばされた。 HP -{n}' },
+      en: 'Lightning! -{n} HP\nStand where the stone stays dark.',
+      ja: 'かみなりが おちた！ HP -{n}\nひかっていない いしに のろう。',
+      jaKanji: '雷が 落ちた！ HP -{n}\n光っていない 石に 乗ろう。' },
     'd2.hunter.wakes': {
       en: 'Somewhere in the maze, stone eyes open...',
       ja: 'めいろの どこかで、 いしの めが ひらいた…',
-      jaKanji: '迷路の どこかで、石の目が 開いた…' },
+      jaKanji: '迷路の どこかで、石の 目が 開いた…' },
     'd2.hunter.caught': {
       en: 'The stone guardian has caught you!',
       ja: 'いしの ばんにんに つかまった！',
-      jaKanji: '石の番人に 捕まった！' }
+      jaKanji: '石の 番人に 捕まった！' }
   };
   function pstate() { var gs = window.__GAME_STATE__; return gs && gs.player && gs.player.state; }
   function variant() {
@@ -153,6 +170,16 @@
     return n;
   }
 
+  // A mechanic's rule in one line, once per save, on its first floor, when she has stood there a moment and nothing else is
+  // being said. Called every tick with the frame's ms; true on the tick that says it.
+  function hintOnce(ctx, key, dt) {
+    var S = ctx.state, f = ctx.flags(), k = 'd2.told.' + key; if (S.hinted || (ctx.scene.currentFloor || 1) !== 1) return false;
+    if (f[k]) { S.hinted = true; return false; }
+    if (!onField(ctx) || (ctx.busy && ctx.busy())) { S.hintT = 0; return false; }
+    S.hintT = (S.hintT || 0) + Math.min(dt || 16, 100); if (S.hintT < 500) return false;
+    S.hinted = true; f[k] = true; ctx.say(text(key)); return true;
+  }
+
   // ---- battle ---------------------------------------------------------------------------------------
   // The bundle's own start path (flash, fade, BattleScene, pause), with a monster rolled from the
   // dungeon's own encounter zone; `want` names the one that fits the mechanic when the zone has it.
@@ -217,6 +244,6 @@
 
   window.__QOK_D2KIT_B__ = { TILE: TILE, TICK_MS: TICK_MS, STR: STR, text: text, variant: variant, getFlag: getFlag, setFlag: setFlag,
     tickMs: tickMs, clock: clock, soles: soles, placeSoles: placeSoles, trail: trail, trailBack: trailBack, DIRV: DIRV,
-    hurt: hurt, floatText: floatText, hazard: hazard, ZONE: ZONE, monsterFor: monsterFor, battle: battle, onField: onField,
+    hurt: hurt, floatText: floatText, hazard: hazard, hintOnce: hintOnce, ZONE: ZONE, monsterFor: monsterFor, battle: battle, onField: onField,
     tex: tex, art: art, monsterTex: monsterTex, canvasTex: canvasTex, sortDepth: sortDepth, quiet: quiet, inRect: inRect, cellRect: cellRect };
 })();

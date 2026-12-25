@@ -7,8 +7,8 @@
    34
   ],
   "millbrook": [
-   32.62,
-   32.5
+   37,
+   33.6
   ],
   "portSapphire": [
    34.9,
@@ -97,12 +97,12 @@
     "exit": 24
    },
    "save": {
-    "miller": 199.5,
-    "sage": 203.4,
-    "herbalist": 117.1,
-    "shop": 277.1,
-    "healer": 484.4,
-    "exit": 435.6
+    "miller": 187.3,
+    "sage": 280.8,
+    "herbalist": 55.7,
+    "shop": 339.6,
+    "healer": 422.1,
+    "exit": 446.6
    }
   },
   "portSapphire": {

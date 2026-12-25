@@ -43,7 +43,7 @@
       return null;
     },
     tick:function(ctx,dt){
-      var st=ctx.state, sl=st.slide; if(!sl||!K.onField(ctx)) return;
+      var st=ctx.state, sl=st.slide, B=window.__QOK_D2KIT_B__; if(!sl&&B&&B.hintOnce(ctx,'d2.hint.ice',dt)) return; if(!sl||!K.onField(ctx)) return;
       sl.t+=st.speed*Math.min(dt,100)/1000;
       var f=sl.len>0?Math.min(1,sl.t/sl.len):1, g=Math.min(1,sl.t/(TILE*0.75));   // the sideways offset is taken up within the first cell
       var x,y;
